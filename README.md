@@ -55,7 +55,7 @@ Each version of Minecraft has a branch of its own.
 | Minecraft | State | Download | Source |
 |---|---|---|---|
 | **1.21.4** | Beta | [Beta 4](https://github.com/jayden0903/weft/releases/tag/1.21.4-beta.4) | [`ver/1.21.4`](https://github.com/jayden0903/weft/tree/ver/1.21.4) |
-| **1.20.1** | Beta | [Beta 1](https://github.com/jayden0903/weft/releases/tag/1.20.1-beta.1) | [`ver/1.20.1`](https://github.com/jayden0903/weft/tree/ver/1.20.1) |
+| **1.20.1** | Beta | [Beta 2](https://github.com/jayden0903/weft/releases/tag/1.20.1-beta.2) | [`ver/1.20.1`](https://github.com/jayden0903/weft/tree/ver/1.20.1) |
 
 1.21.11, 26.3, 26.4.1 and 26.2 are planned. What follows is about 1.21.4, which this branch has too.
 
