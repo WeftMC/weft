@@ -22,7 +22,7 @@ If even the random numbers have to match Paper, use Paper's code with `-Dweft.al
 
 **Faults that could stop the server** (beta 4, only with several tick threads):
 
-- **Very many entities in one place:** with more than about 16,000 entities (dropped items count) in one area, the server stood still. In a test with 20,000 dropped items beta 4 stood still for 10 seconds and went on with one thread. Beta 5 stays at 20 ticks per second on several threads.
+- **Very many entities in one place:** with more than about 16,000 entities (dropped items count) in one area, the server stood still or ended. In a test with 20,000 dropped items and 3 GB of memory, beta 4 ran out of memory and ended after a few seconds. Beta 5 stays at 20 ticks per second on several threads.
 - **A group teleported out of a crowd:** this could end in an exception that stopped the server. It was seen with Weft 1.20.1. We could not make it happen with 1.21.4, whose code was the same.
 - **An exception in the very first tick on several threads** ended the server. Now it goes on with one thread, as with later ones.
 
@@ -64,10 +64,10 @@ With bots, like everything here.
 
 - **Weft's own tests:** 427 tests with the default settings, with all comparisons switched on, and with one thread. None failed.
 - **Every release of Skript:** 101 scripts and four clients in a fixed sequence, on Paper and on Weft, for each of the 24 releases. What the clients got (337 lines) and what the scripts did (253 lines) was the same every time. Weft's shortcuts were compared with Skript's own code 75 million times, no difference.
-- **Items taken away while players use their hands:** a plugin takes the items of players far away all the time. With beta 4, 192 stacks came back after swapping hands, 284 from armor stands, and 560 blocks too many were placed. With beta 5 none, as on Paper.
+- **Items taken away while players use their hands:** a plugin takes the items of players far away all the time. In 45 seconds each with beta 4, 102 stacks came back after swapping hands, 151 from armor stands, and 481 blocks too many were placed. With beta 5 none, as on Paper.
 - **Items in frames, on armor stands and in campfires,** the same test, before and after the last repairs: 110 of about 4,800 items came back from frames, 49 of about 8,000 on armor stands were lost, and one from a campfire was there twice. After: none.
 - **Blocks that a plugin breaks or sets in just the moment in which they break, fall or land,** before and after the last repairs: in each run of 35 to 45 seconds 11 to 144 of 9,000 to 123,000 blocks were there twice (cactus, torches in water, TNT, sand, coral, rails and redstone, daylight detectors, blocks in front of pistons), and sand overwrote 3,775 of 23,772 blocks that had just been placed. After: none.
-- **20,000 dropped items in one place, 16 clients:** beta 4 stood still for 10 seconds and went on with one thread. Beta 5 stayed at 20 ticks per second on several threads, and all items were still there.
+- **20,000 dropped items in one place, 16 clients:** beta 4 ran out of memory (3 GB) and ended after a few seconds. Beta 5 stayed at 20 ticks per second on several threads, and all items were still there.
 - **Players sent to another world 6,900 times** by plugins, by listeners that change the target, and by respawns, 32 clients: everybody was where he had been sent, and only once. In the runs before the last repair a sound could end in an error message while somebody died. After it: none.
 - **An armor stand spawned beside each player who has just joined:** with the build before, 15 of 16 were not valid for one or two ticks. Now, in 10 runs with 160 of them, 6 were not valid in the tick of the join and valid in the next one. Paper does the same: 1 of 64.
 - **Carts and other things that lose the boat or shulker they stand on:** 78 pairs, on Paper 0 carts in the air afterwards, with beta 4 10, with beta 5 0.
