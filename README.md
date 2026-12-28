@@ -35,24 +35,27 @@
 </p>
 
 <p align="center">
-  <sub>Averages of two runs with the same world, the same bots and the same Java options. <a href="docs/benchmarks.md">Method and all numbers</a></sub>
+  <sub>Averages of two runs with the same world, the same bots and the same Java options. Measured with beta 4 and older betas, not again with beta 5. <a href="docs/benchmarks.md">Method and all numbers</a></sub>
 </p>
 
 | On the same server | Paper | **Weft** |
 |---|---|---|
 | 400 players in a town | 6 ticks per second | **20 ticks per second** |
 | 120 players spread out, several tick threads | 4 ticks per second | **20 ticks per second** |
-| PvP with 18 plugins and scripts, most fighters at 20 ticks per second | 65 | **170** |
+| PvP with 18 plugins and scripts, most fighters at 20 ticks per second, one tick thread | 65 | **170** |
 | 20 players spread out, CPU of the whole server | 1.0 cores | **0.5 cores** |
 
 > [!WARNING]
-> This is a beta. It has been tested with bots only, not yet on a server with many real players. Back up your worlds before you try it. Weft is a working title.
+> This is a beta. It has been tested with bots only, not yet on a server with many real players. Back up your worlds before you try it.
+
+This branch is Weft for **Minecraft 1.21.4**, now **beta 5**. It repairs faults of beta 4 that could stop the server: please update. [What changed](docs/compatibility.md#changed-in-beta-5) · Weft for 1.20.1 is on the branch [`ver/1.20.1`](https://github.com/jayden0903/weft/tree/ver/1.20.1).
 
 ## Features
 
 - **Your plugins stay as they are.** Drop in ordinary Paper plugins. As on Paper, plugin code runs on the main thread only.
 - **Faster on a single thread.** Weft cuts work that Paper repeats every tick for nothing. All numbers above are with one tick thread, unless the table says otherwise.
 - **Checked against Paper.** We ran the same scenes on both and compared the world state 910 times, with no differences. Random ticks and natural spawning draw other random numbers, so we compared their odds statistically. [Details](docs/compatibility.md)
+- **Less work for Skript.** Weft knows 24 releases, from 2.10.0 to 2.16.2, and runs their triggers faster. Your scripts and the plugin file stay as they are, and other releases run unchanged.
 - **Optimizations can be switched off.** Most have a switch of their own. Turn a suspicious one off with `-Dweft.<name>=false`, or all of them with `-Dweft.all=false`.
 - **The main tick on several threads.** Always on with 4 or more processors, from the start of the server to its end. With 120 players spread out on 8 vCPUs, ticks got almost 5 times shorter. In one big crowd it can cost more than it brings, and one line in a file turns it off. [Details](docs/options.md#several-threads)
 
@@ -63,7 +66,7 @@
 **To build it yourself**, you need Git and Java 21:
 
 ```sh
-git clone https://github.com/jayden0903/weft.git
+git clone --branch ver/1.21.4 https://github.com/jayden0903/weft.git
 cd weft
 ./gradlew applyAllPatches
 ./gradlew createMojmapPaperclipJar
@@ -97,3 +100,5 @@ Found a bug or a plugin that does not work? Please open an [issue](https://githu
 ## License
 
 Weft is based on [Paper](https://github.com/PaperMC/Paper) and inherits its GPL-3.0 license. See [LICENSE.md](LICENSE.md).
+
+This project is not related to [Panda-GGuy/weft](https://github.com/Panda-GGuy/weft), a mod for NeoForge with the same name.

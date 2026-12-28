@@ -14,19 +14,59 @@ There are three kinds of optimizations.
 - **Spawn attempts:** Run inside Weft, alternating with Paper's spawning code. With about 4.15 million groups on each side, the difference was +0.05% (±0.18) in the overworld and 0.00% (±0.22) in the Nether. In the End it was +0.02% (±0.28), with about 3.15 million mobs on each side.
 - **Limits:** This does not prove that there is no difference. Rare events such as growing saplings could be off by a few percent without this test noticing. Places where players crowd together, daytime, and spawn rules from datapacks have not been compared yet.
 
-**With several threads**, random numbers are drawn in another order, and things far from each other happen in another order. What a mob or a block may do does not change. The comparisons above are with one thread. Since the version after beta 4, several threads are always at work with 4 or more processors, so this is the normal case. With `one-thread=true` it is as in the comparisons.
+**With several threads**, random numbers are drawn in another order, and things far from each other happen in another order. What a mob or a block may do does not change. The comparisons above are with one thread. Since beta 5, several threads are always at work with 4 or more processors, so this is the normal case. With `one-thread=true` it is as in the comparisons.
 
 If even the random numbers have to match Paper, use Paper's code with `-Dweft.all=false`. With this setting, 910 comparisons in the same scenes were all identical too.
 
-## Changed after beta 4
+## Changed in beta 5
 
-- **Citizens:** in beta 4, some kinds of mobs (bats, squid, fish) could stop spawning around player NPCs while helper threads were at work. Fixed: in a scene with 10 NPCs as many mobs spawn as on Paper. One difference is left with helpers: an NPC of type player does not count as a player for random ticks and natural spawning. Where a real player is near, that changes nothing you would notice. Chunks that only an NPC is near do not get random ticks or new mobs then. With `one-thread=true` it is as on Paper.
+**Faults that could stop the server** (beta 4, only with several tick threads):
+
+- **Very many entities in one place:** with more than about 16,000 entities (dropped items count) in one area, the server stood still. In a test with 20,000 dropped items beta 4 stood still for 10 seconds and went on with one thread. Beta 5 stays at 20 ticks per second on several threads.
+- **A group teleported out of a crowd:** this could end in an exception that stopped the server. It was seen with Weft 1.20.1. We could not make it happen with 1.21.4, whose code was the same.
+- **An exception in the very first tick on several threads** ended the server. Now it goes on with one thread, as with later ones.
+
+**Items and players:**
+
+- **Items that came back or doubled:** if a plugin took the items of a player in the same moment in which that player swapped hands, used an armor stand, or placed, threw or used an item, the items could come back. What a player does with his hands is now one step, as on Paper. In tests in which a plugin cleared inventories all the time this happened hundreds of times in 45 seconds with beta 4, and not once with beta 5.
+- **A hit is one step** whichever of its events a plugin listens to, and nobody dies twice of one hit.
+- **After a teleport or a change of worlds** by a plugin, a player is known in the new place at once. Before, such a teleport could make Weft go back to one thread.
+- **What a plugin spawns beside a player who has just joined** (a pet, a hologram) was not valid for one or two ticks if the server had put off his first tick, and some plugins then spawn a second one. Now it is as on Paper: at most in the tick of the join itself.
+- **Time played** and the other clocks in the statistics of a player were a little too low in the file if it was written in the middle of a tick.
+- **Minecarts** that rested on a boat or a shulker stayed in the air when that was taken away. Now they fall.
+
+**The world:**
+
+- **A chunk whose data could not be made** when it was saved counted as saved. Now it is saved again later.
+- **Animals of new land:** two could get the same UUID, and then the second did not come into the world. Paper has the same gap, but it was more likely with Weft, where more threads make land.
+- **Loot tables that read `/data` storage** could find nothing in the moment in which a command wrote there.
+- **Blocks that a plugin's `BlockPopulator` or an event captured** could go to the wrong list when several threads were at work.
+- **Sounds:** if an area played a sound for the players near it in the moment in which somebody died, left or changed the world, the turn of that mob or player could end in an exception.
+- **A list of entities that grew** in the moment in which another thread looked through it ended the work on several threads until the restart.
+- **Memory:** players who had left were kept in memory until others took their place.
+
+- **Citizens:** in beta 4, some kinds of mobs (bats, squid, fish) could stop spawning around player NPCs while helper threads were at work. Fixed: in a scene with 10 NPCs as many mobs spawn as on Paper. NPCs of type player count as players for random ticks and natural spawning, as on Paper.
 - **Shared tables:** with helper threads, beta 4 could read some tables while the main thread was changing them. All of these are fixed, and none of them affects `one-thread=true`.
   - The table of chunks with scheduled ticks could break when players far from each other loaded new chunks. The server then wrote an error and went on with one thread until the next start. Seen once, with 100 spread-out bots.
   - If a plugin hides entities from players, the list of a player could be left with a wrong entry. Seen in a test.
   - Two threads could each make their own Bukkit object for the same registry entry, so a comparison with `==` could fail. Seen once that two threads wrote at the same time, not what it did.
   - Found only by reading the code: block updates far away that got lost while a plugin's `BlockPopulator` ran, End crystals destroyed far from the dragon, the table of players, the boards of players, and the check of the world border.
 - **Several threads all the time:** they used to come and go by themselves, now they stay. 1.07 million plugin events of up to 88 kinds, joins and leaves in a rush, `/reload` and restarts with 60 players online, with helpers at work from the first player on: all plugin code ran on the main thread, and nobody lost data.
+
+## Checked for beta 5
+
+With bots, like everything here.
+
+- **Weft's own tests:** 423 tests with the default settings, with all comparisons switched on, and with one thread. None failed.
+- **Every release of Skript:** 101 scripts and four clients in a fixed sequence, on Paper and on Weft, for each of the 24 releases. What the clients got (337 lines) and what the scripts did (253 lines) was the same every time. Weft's shortcuts were compared with Skript's own code 75 million times, no difference.
+- **Items taken away while players use their hands:** a plugin takes the items of players far away all the time. With beta 4, 192 stacks came back after swapping hands, 284 from armor stands, and 560 blocks too many were placed. With beta 5 none, as on Paper.
+- **20,000 dropped items in one place, 16 clients:** beta 4 stood still for 10 seconds and went on with one thread. Beta 5 stayed at 20 ticks per second on several threads, and all items were still there.
+- **Players sent to another world 6,900 times** by plugins, by listeners that change the target, and by respawns, 32 clients: everybody was where he had been sent, and only once. In the runs before the last repair a sound could end in an error message while somebody died. After it: none.
+- **An armor stand spawned beside each player who has just joined:** with the build before, 15 of 16 were not valid for one or two ticks. Now, in 10 runs with 160 of them, 6 were not valid in the tick of the join and valid in the next one. Paper does the same: 1 of 64.
+- **Carts and other things that lose the boat or shulker they stand on:** 78 pairs, on Paper 0 carts in the air afterwards, with beta 4 10, with beta 5 0.
+- **A plugin that does about 65 kinds of things in far places in the middle of events**, 40 clients, 15 runs of two to three minutes: no crash, no return to one thread, and no packet that a client could not read. In one more run the server hung after the plugin had unloaded a world inside an event that came in the middle of unloading a chunk. Plain Paper hung in the same way. 564 things through Nether and End portals: the same number arrived as on Paper.
+- **Shortcuts against Paper's way:** 373 million comparisons in two runs. 1,312 of them differed, all for one reason: a player who is moved far away in the middle of a tick, for example a spectator who follows somebody, counts for sounds and mobs at his new place one tick later than on Paper.
+- **Not repeated for beta 5:** the scenes with the same random numbers, the fights with GrimAC, and the long runs. What stands below was checked with beta 4.
 
 ## Checked for beta 4
 
@@ -72,7 +112,7 @@ With bots, like everything here.
 
 Most of these ran with the build right before the last three small repairs. The scenes, the unit tests, the 700 joins and part of the comparisons were repeated with the final code.
 
-**Skript's alias error:** `Could not load aliases concurrently` is a fault in Skript 2.14.3 that also happens on stock Paper. Skript reads its aliases on a second thread while add-ons such as SkBee change the same tables. Weft now prevents it without touching the plugin file. With an add-on that provokes the error, 34 of 42 starts failed on Paper and 0 of 40 on Weft.
+**Skript's alias error:** `Could not load aliases concurrently` is a fault in Skript (seen in 2.14.3) that also happens on stock Paper. Skript reads its aliases on a second thread while add-ons such as SkBee change the same tables. Weft now prevents it without touching the plugin file. With an add-on that provokes the error, 34 of 42 starts failed on Paper and 0 of 40 on Weft.
 
 ## Checked for the first beta
 

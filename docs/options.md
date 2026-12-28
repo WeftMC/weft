@@ -51,7 +51,8 @@ With 4 or more processors, Weft ticks the world on several threads. They are at 
 | `-Dweft.leave.queue=false` | All players who leave at once are handled in the same tick again |
 | `-Dweft.gen.giveway.short=false` | World generation no longer steps back when the main thread lacks a processor. Land appears sooner when many players join, but there are more long ticks |
 | `-Dweft.giveback=false` | No garbage collection to give memory back when nobody is online (30 seconds after the start, 2 minutes after the last player left). It only works if `-Xms` is smaller than `-Xmx` |
-| `-Dweft.skript.start=false` | Leaves the loading of aliases in Skript 2.14.3 as it is |
+| `-Dweft.skript=false` | Leaves Skript as it is. Weft knows the releases 2.10.0 to 2.16.2 (24 of them) and never touches others |
+| `-Dweft.skript.start=false` | Leaves only the loading of aliases in Skript as it is |
 
 ## Measuring and checking
 

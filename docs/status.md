@@ -1,8 +1,15 @@
 # Status
 
-Beta 4 is out. Finished features are first collected and reviewed together on `next` and move to `main` after the review. The [releases](https://github.com/jayden0903/weft/releases) are built from `main`.
+This is beta 5 for Minecraft 1.21.4. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches.
 
-## What is in beta 4
+## New in beta 5
+
+- **Repairs:** two faults that could stop the server with several tick threads, items that came back or doubled, and more. [The list](compatibility.md#changed-in-beta-5)
+- **Skript:** 24 releases are known, from 2.10.0 to 2.16.2. Beta 4 knew two.
+- **Several tick threads are always at work** with 4 or more processors. Weft no longer measures and switches them on and off.
+- No measurements of speed were made with beta 5. The numbers in [Benchmarks](benchmarks.md) are from beta 4 and older betas.
+
+## What is in it
 
 | Feature | Default |
 |---|---|
@@ -11,12 +18,12 @@ Beta 4 is out. Finished features are first collected and reviewed together on `n
 | Saving that keeps up when many players leave at once, and no saving of unchanged chunks | on |
 | Player files and `level.dat` saved on another thread | on |
 | Cheaper mob pathfinding (same results as Paper) | on |
-| Fixes for slow spots on servers with a lot of Skript (2.14.3, 2.16.2) and ProtocolLib (5.4.0) | on |
+| Fixes for slow spots on servers with a lot of Skript (24 releases, 2.10.0 to 2.16.2) and ProtocolLib (5.4.0) | on |
 | Loading of Java 25 classes | on |
 | Less work for the network threads: packets that no plugin acts on go past it, shortcuts for GrimAC 2.3.74 and ViaVersion 5.13.2 | on |
 | Cheap sending in crowds even if a plugin looks at every packet | on |
-| Compiled Skript triggers (Skript 2.14.3 only) | on |
-| Fix for Skript 2.14.3 sometimes failing to load its aliases | on |
+| Compiled Skript triggers (the same 24 releases) | on |
+| Fix for Skript sometimes failing to load its aliases | on |
 | Less memory in use, and memory given back when nobody is online | on |
 | Fewer long ticks when chunks load and when many players join or leave | on |
 | The world split into areas that tick on several threads (plugin code stays on the server thread) | always on with 4 or more processors |
@@ -29,15 +36,15 @@ Beta 4 is out. Finished features are first collected and reviewed together on `n
 ## Reviews
 
 - **Everything joined together:** each beta got a review of all its changes, and the faults found were fixed. What was checked is in [Compatibility](compatibility.md).
-- **Ticking on several threads:** On by default since beta 4, after a review of its own. The test fight that ended differently on 6 threads is explained: the test plugin decided by how many ticks a player had been standing there, and that depends on how fast land loads. One thread differs from itself in the same way. With repeatable decisions, 1, 3, 4 and 6 threads end the same.
+- **Ticking on several threads:** On by default since beta 4, after a review of its own. Two more reviews, for Weft 1.20.1 and 1.21.11, found the faults that beta 5 repairs. The test fight that ended differently on 6 threads is explained: the test plugin decided by how many ticks a player had been standing there, and that depends on how fast land loads. One thread differs from itself in the same way. With repeatable decisions, 1, 3, 4 and 6 threads end the same.
 - **Not done yet:** servers with real players, servers with 16 or more processors, Windows, and processors with two threads per core (only simulated).
 
 ## In progress
 
-- PvP with 200 fighters on 4 vCPUs: held in 11 of 16 runs so far
-- Other Minecraft versions, beginning with 1.20.1
-- Crowded places on several cores: about 3 times faster is the limit of the present design. Another design for PvP with many plugins, split by kind of work instead of by place, was tried on `next`: at most 1.4 times faster by calculation, so only its cheap parts stay
+- PvP with 200 fighters on 4 vCPUs: held in 11 of 16 runs with beta 4
+- Other Minecraft versions. 1.20.1 is out as a beta, 1.21.11 is next
+- Crowded places on several cores: about 3 times faster is the limit of the present design. Another design for PvP with many plugins, split by kind of work instead of by place, was tried: at most 1.4 times faster by calculation, so only its cheap parts stay
 
 ## Other branches
 
-`areas`, `team` and `saves` are earlier states of features that are now on `main`.
+`next`, `areas`, `team` and `saves` are earlier states of what is now here.
