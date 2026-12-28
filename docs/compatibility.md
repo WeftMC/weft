@@ -63,7 +63,10 @@ If even the random numbers have to match Paper, use Paper's code with `-Dweft.al
 With bots, like everything here.
 
 - **Weft's own tests:** 427 tests with the default settings, with all comparisons switched on, and with one thread. None failed.
-- **Every release of Skript:** 101 scripts and four clients in a fixed sequence, on Paper and on Weft, for each of the 24 releases. What the clients got (337 lines) and what the scripts did (253 lines) was the same every time. Weft's shortcuts were compared with Skript's own code 75 million times, no difference.
+- **An hour on Linux** with 8 processors, 60 bots, 22 plugins and 101 scripts: 20 ticks per second, no crash, always on several threads, and no player kept in memory by Weft. A world made by beta 4 opened with all its blocks and entities, and on Paper again afterwards. After a stop in the middle of a tick with 40 bots, no block differed in 3,162 chunks and none of 1,124 entities was missing.
+- **A fight of 100 bots,** ten minutes, 24 plugins with GrimAC, 169 scripts: 20 ticks per second. The server and the scripts counted the same 2,181 kills for every player. Of 168 marked items none was doubled. 9 were lost when a plugin cancelled a throw while the inventory was full.
+- **The same with Weft's own checks on,** 60 bots, five minutes: 2.69 billion comparisons with the original code, no difference. A town with 40 bots, 23 plugins and 101 scripts: 1.76 billion, no difference.
+- **Every release of Skript:** 101 scripts and four clients in a fixed sequence, on Paper and on Weft, for each of the 24 releases. What the clients got (337 lines) and what the scripts did (253 lines) was the same every time. Weft's checks compared 432 million times on the way, no difference.
 - **Items taken away while players use their hands:** a plugin takes the items of players far away all the time. In 45 seconds each with beta 4, 102 stacks came back after swapping hands, 151 from armor stands, and 481 blocks too many were placed. With beta 5 none, as on Paper.
 - **Items in frames, on armor stands and in campfires,** the same test, before and after the last repairs: 110 of about 4,800 items came back from frames, 49 of about 8,000 on armor stands were lost, and one from a campfire was there twice. After: none.
 - **Blocks that a plugin breaks or sets in just the moment in which they break, fall or land,** before and after the last repairs: in each run of 35 to 45 seconds 11 to 144 of 9,000 to 123,000 blocks were there twice (cactus, torches in water, TNT, sand, coral, rails and redstone, daylight detectors, blocks in front of pistons), and sand overwrote 3,775 of 23,772 blocks that had just been placed. After: none.
@@ -73,7 +76,15 @@ With bots, like everything here.
 - **Carts and other things that lose the boat or shulker they stand on:** 78 pairs, on Paper 0 carts in the air afterwards, with beta 4 10, with beta 5 0.
 - **A plugin that does about 65 kinds of things in far places in the middle of events**, 40 clients, 15 runs of two to three minutes: no crash, no return to one thread, and no packet that a client could not read. In one more run the server hung after the plugin had unloaded a world inside an event that came in the middle of unloading a chunk. Plain Paper hung in the same way. 564 things through Nether and End portals: the same number arrived as on Paper.
 - **Shortcuts against Paper's way:** 373 million comparisons in two runs. 1,312 of them differed, all for one reason: a player who is moved far away in the middle of a tick, for example a spectator who follows somebody, counts for sounds and mobs at his new place one tick later than on Paper.
-- **Not repeated for beta 5:** the scenes with the same random numbers, the fights with GrimAC, and the long runs. What stands below was checked with beta 4.
+- **Not repeated for beta 5:** the scenes with the same random numbers, and runs of more than an hour. What stands below was checked with beta 4.
+
+## Known and open in beta 5
+
+All three are rare and only possible with several tick threads. `one-thread=true` avoids them.
+
+- **A player who is moved in the middle of a tick** by a plugin, or by following somebody as a spectator, counts for sounds, mobs and distances at his new place one tick later than on Paper.
+- **Two wardens** that are computed at the same moment share one small object of Minecraft. The worst we expect from reading the code is that a warden begins to count the time until it digs itself in one turn later. Seen once in 414,676 checks.
+- **A plugin that listens only to `EntityPoseChangeEvent`** can act once, after a start, in the middle of what a player does with his hands. From then on Weft knows the event. Seen once in 71,225 actions.
 
 ## Checked for beta 4
 
