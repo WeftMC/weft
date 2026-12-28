@@ -97,6 +97,40 @@ index e801e79fa57c44b2e5d359647c920f88064826f1..6e9c61965feeccc81efd2ac709555fb3
          long now = System.currentTimeMillis();
          if ("verbon".equalsIgnoreCase(arg)) {
              Timings.setVerboseTimingsEnabled(true);
+diff --git a/src/main/java/co/aikar/timings/UnsafeTimingHandler.java b/src/main/java/co/aikar/timings/UnsafeTimingHandler.java
+index 632c4961515f5052551f841cfa840e60bba7a257..92b03ec4fc2c42a0fb2fd35e28f9393a0e5ae419 100644
+--- a/src/main/java/co/aikar/timings/UnsafeTimingHandler.java
++++ b/src/main/java/co/aikar/timings/UnsafeTimingHandler.java
+@@ -32,22 +32,26 @@ class UnsafeTimingHandler extends TimingHandler {
+         super(id);
+     }
+ 
+-    private static void checkThread() {
++    // Weft start - lane - the server's own code runs on every tick thread. Only the server thread measures: the counters and the stack are not made for more, and the times of several threads are no part of its tick
++    private static boolean checkThread() {
+         if (!Bukkit.isPrimaryThread()) {
++            if (weft.api.TickThreads.isTickThread()) return false;
+             throw new IllegalStateException("Calling Timings from Async Operation");
+         }
++        return true;
+     }
++    // Weft end - lane
+ 
+     @NotNull
+     @Override
+     public Timing startTiming() {
+-        checkThread();
++        if (!checkThread()) return this; // Weft - lane
+         return super.startTiming();
+     }
+ 
+     @Override
+     public void stopTiming() {
+-        checkThread();
++        if (!checkThread()) return; // Weft - lane
+         super.stopTiming();
+     }
+ }
 diff --git a/src/main/java/com/destroystokyo/paper/event/profile/FillProfileEvent.java b/src/main/java/com/destroystokyo/paper/event/profile/FillProfileEvent.java
 index 71f36e9cae209ec6861835a5e76e018de959040a..01b7c6de56c23a9fcaf960306bc0d5c2c906ea5f 100644
 --- a/src/main/java/com/destroystokyo/paper/event/profile/FillProfileEvent.java
@@ -177,7 +211,7 @@ index 05167fb34e4c42edc67af6e6700a2a3cc0f92769..064dc80474aa9c2debcf89b113fbc42a
      public ServerEvent(boolean isAsync) {
 diff --git a/src/main/java/weft/api/TickThreads.java b/src/main/java/weft/api/TickThreads.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..68d858afd50ee83b9de7ce6bccf35ff61fa01031
+index 0000000000000000000000000000000000000000..4fcf89c364e493fe08eeb9ebfaf904733cde1375
 --- /dev/null
 +++ b/src/main/java/weft/api/TickThreads.java
 @@ -0,0 +1,30 @@
@@ -191,7 +225,7 @@ index 0000000000000000000000000000000000000000..68d858afd50ee83b9de7ce6bccf35ff6
 + * What an event asks in its constructor to find out whether it is an asynchronous one: Weft ticks parts of the world on several threads, and an event that one of
 + * them calls is as synchronous as before. {@link Bukkit#isPrimaryThread()} means the one server thread, on which listeners and tasks run.
 + *
-+ * <p>1.20.1: nobody calls {@link #init} yet, so it is the server thread. That comes with several threads.</p>
++ * <p>1.20.1: aikar's timings ask both. Only the server thread measures, on the others they keep silent.</p>
 + */
 +@ApiStatus.Internal
 +public final class TickThreads {
