@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Your Paper plugins, a third of the tick time.</b><br>
-  A Minecraft server forked from Paper 1.21.4
+  A Minecraft server forked from Paper
 </p>
 
 <p align="center">
@@ -46,7 +46,18 @@
 | 20 players spread out, CPU of the whole server | 1.0 cores | **0.5 cores** |
 
 > [!WARNING]
-> This is a beta. It has been tested with bots only, not yet on a server with many real players. Back up your worlds before you try it. Weft is a working title.
+> This is a beta. It has been tested with bots only, not yet on a server with many real players. Back up your worlds before you try it.
+
+## Versions
+
+Each version of Minecraft has a branch of its own.
+
+| Minecraft | State | Download | Source |
+|---|---|---|---|
+| **1.21.4** | Beta | [Beta 4](https://github.com/jayden0903/weft/releases/tag/1.21.4-beta.4) | [`ver/1.21.4`](https://github.com/jayden0903/weft/tree/ver/1.21.4) |
+| **1.20.1** | Test builds | [One tick thread](https://github.com/jayden0903/weft/releases/tag/1.20.1-test.2), [several](https://github.com/jayden0903/weft/releases/tag/1.20.1-test.3) | [`ver/1.20.1`](https://github.com/jayden0903/weft/tree/ver/1.20.1) |
+
+1.21.11, 26.3, 26.4.1 and 26.2 are planned. What follows is about 1.21.4, which this branch has too.
 
 ## Features
 
@@ -97,3 +108,5 @@ Found a bug or a plugin that does not work? Please open an [issue](https://githu
 ## License
 
 Weft is based on [Paper](https://github.com/PaperMC/Paper) and inherits its GPL-3.0 license. See [LICENSE.md](LICENSE.md).
+
+This project is not related to [Panda-GGuy/weft](https://github.com/Panda-GGuy/weft), a mod for NeoForge with the same name.
