@@ -23,6 +23,7 @@ import weft.area.Here;
 import weft.entity.ClassInfo;
 import weft.entity.Unsafely;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -125,6 +126,118 @@ class CardsTest {
         list.add(owner);
         cards.isAsBefore();
         assertTrue(!plan.follow(2, 1) || CardPlan.missedBy(plan, 2) == 0);
+    }
+
+    /** Two that come together, one on the other, are one for the plan: whoever reaches the rider waits for those who reach the vehicle. */
+    @Test
+    void whoeverReachesTheRiderOfOneThatIsNewReachesTheVehicle() throws ReflectiveOperationException {
+        final ServerLevel level = Unsafely.allocate(ServerLevel.class);
+        Unsafely.set(ServerLevel.class, "chunkSource", level, Mockito.mock(ServerChunkCache.class));
+        final IteratorSafeOrderedReferenceSet<Entity> list = new IteratorSafeOrderedReferenceSet<>();
+        final int before = 3;
+        for (int i = 0; i < before; ++i) {
+            final ItemEntity item = entity(level, ItemEntity.class, EntityType.ITEM);
+            final AABB box = new AABB(i * 40.0, 0.0, 0.0, i * 40.0 + 0.25, 0.25, 0.25); // the first at the rider, the second at the vehicle, the third at nobody
+            Unsafely.set(Entity.class, "bb", item, box);
+            Unsafely.set(Entity.class, "position", item, box.getCenter());
+            list.add(item);
+        }
+        final Cards cards = new Cards(list);
+        cards.update();
+        final CardPlan plan = new CardPlan();
+        final Member member = new Member(0);
+        plan.prepare(cards, before, 1, 1.0);
+        plan.enter(member);
+        plan.use(0);
+        plan.link(member, 1);
+        assertTrue(plan.waits[0] == 0 && plan.waits[1] == 0 && plan.waits[2] == 0);
+        final ItemEntity vehicle = entity(level, ItemEntity.class, EntityType.ITEM);
+        final AABB there = new AABB(40.0, 0.0, 0.0, 40.25, 0.25, 0.25);
+        Unsafely.set(Entity.class, "bb", vehicle, there);
+        Unsafely.set(Entity.class, "position", vehicle, there.getCenter());
+        final ItemEntity rider = entity(level, ItemEntity.class, EntityType.ITEM);
+        Unsafely.set(Entity.class, "passengers", vehicle, ImmutableList.of(rider));
+        Unsafely.set(Entity.class, "vehicle", rider, vehicle);
+        list.add(vehicle);
+        list.add(rider);
+        cards.isAsBefore();
+        assertTrue(plan.follow(before + 2, 1));
+        assertEquals(0, CardPlan.missedBy(plan, before + 2));
+        assertEquals(1, plan.waits[0] + plan.waits[1]);
+        assertEquals(0, plan.waits[2]);
+    }
+
+    /** Up to 16 new ones among 60, some on others, in a place where they touch each other now and then: the plan that follows them knows what a new one would know. */
+    @Test
+    void whoComesLaterIsKnownAsIfHeHadBeenThere() throws ReflectiveOperationException {
+        final ServerLevel level = Unsafely.allocate(ServerLevel.class);
+        Unsafely.set(ServerLevel.class, "chunkSource", level, Mockito.mock(ServerChunkCache.class));
+        final java.util.Random random = new java.util.Random(263L);
+        int followed = 0;
+        int ridden = 0;
+        for (int round = 0; round < 3_000; ++round) {
+            final IteratorSafeOrderedReferenceSet<Entity> list = new IteratorSafeOrderedReferenceSet<>();
+            final double wide = 4.0 + random.nextInt(4) * 12.0;
+            final int before = 1 + random.nextInt(60);
+            final java.util.List<Entity> all = new java.util.ArrayList<>();
+            for (int i = 0; i < before; ++i) {
+                all.add(somewhere(level, random, wide));
+                if (i > 0 && random.nextInt(6) == 0) {
+                    rides(all.get(i), all.get(random.nextInt(i)));
+                }
+                list.add(all.get(i));
+            }
+            final Cards cards = new Cards(list);
+            cards.update();
+            final CardPlan plan = new CardPlan();
+            final Member member = new Member(0);
+            plan.prepare(cards, before, 1, 1.0);
+            plan.enter(member);
+            for (int piece = 0; piece < plan.pieceCount; ++piece) {
+                plan.use(piece);
+            }
+            plan.link(member, 1);
+            final int end = before + 1 + random.nextInt(16);
+            int riders = 0;
+            for (int i = before; i < end; ++i) {
+                all.add(somewhere(level, random, wide));
+                if (i > before && random.nextInt(3) == 0) {
+                    riders += rides(all.get(i), all.get(before + random.nextInt(i - before))) ? 1 : 0;
+                } else if (random.nextInt(200) == 0) {
+                    rides(all.get(i), all.get(random.nextInt(before))); // the plan has to be made again
+                }
+            }
+            final java.util.List<Entity> late = all.subList(before, end);
+            java.util.Collections.shuffle(late, random); // the rider can come first
+            late.forEach(list::add);
+            cards.isAsBefore();
+            if (plan.follow(end, 1)) {
+                assertEquals(0, CardPlan.missedBy(plan, end), "round " + round);
+                ++followed;
+                ridden += riders;
+            }
+        }
+        assertTrue(followed > 1_500 && ridden > 1_500, followed + " followed, " + ridden + " new ones on others");
+    }
+
+    private static Entity somewhere(final ServerLevel level, final java.util.Random random, final double wide) throws ReflectiveOperationException {
+        final Entity entity = random.nextInt(4) == 0 ? entity(level, Boat.class, EntityType.OAK_BOAT) : entity(level, ItemEntity.class, EntityType.ITEM);
+        final double x = random.nextDouble() * wide;
+        final double z = random.nextDouble() * wide;
+        final double size = entity instanceof Boat ? 1.375 : 0.25;
+        final AABB box = new AABB(x, 0.0, z, x + size, size, z + size);
+        Unsafely.set(Entity.class, "bb", entity, box);
+        Unsafely.set(Entity.class, "position", entity, box.getCenter());
+        return entity;
+    }
+
+    private static boolean rides(final Entity rider, final Entity vehicle) throws ReflectiveOperationException {
+        if (vehicle.getRootVehicle() == rider || rider.isPassenger()) {
+            return false;
+        }
+        Unsafely.set(Entity.class, "vehicle", rider, vehicle);
+        Unsafely.set(Entity.class, "passengers", vehicle, ImmutableList.<Entity>builder().addAll(vehicle.getPassengers()).add(rider).build());
+        return true;
     }
 
     /** The things of all who died on a field in five minutes. Each turn comes once, after everybody in the same crowded place who stands before it in the list. */

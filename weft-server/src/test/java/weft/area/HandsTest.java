@@ -1,26 +1,51 @@
 package weft.area;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
+import com.destroystokyo.paper.event.block.BlockDestroyEvent;
+import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
+import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent;
+import io.papermc.paper.configuration.WorldConfiguration;
+import io.papermc.paper.event.entity.EntityDamageItemEvent;
+import io.papermc.paper.event.player.PlayerItemCooldownEvent;
+import io.papermc.paper.event.player.PlayerItemGroupCooldownEvent;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.bukkit.Bukkit;
+import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.player.PlayerBedLeaveEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.plugin.RegisteredListener;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.spigotmc.SpigotWorldConfig;
 import weft.entity.Unsafely;
 import weft.lane.Lane;
+import weft.lane.Steps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -39,12 +64,32 @@ class HandsTest {
         Bootstrap.bootStrap();
         final ServerGamePacketListenerImpl listener = Mockito.mock(ServerGamePacketListenerImpl.class);
         Unsafely.set(ServerGamePacketListenerImpl.class, "weft$packets", listener, new ConcurrentLinkedQueue<>());
+        listener.player = Mockito.mock(ServerPlayer.class);
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final Thread main = new TickThread(() -> {
             assertEquals(List.of("hands area", "move area"), run(listener, null));
             assertEquals(List.of("hands area", "move area"), run(listener, PlayerMoveEvent.getHandlerList()), "that has nothing to do with the hands");
             assertEquals(List.of("hands server", "move area"), run(listener, PlayerSwapHandItemsEvent.getHandlerList()));
             assertEquals(List.of("hands area", "hands server"), called(listener), "an event that is not in the list is in it from the first time on");
+            assertEquals(List.of("first", "second"), handledElsewhere(listener), "once, and in the order in which he has sent them");
+            for (final HandlerList part : List.of(EntityDamageEvent.getHandlerList(), PlayerAttackEntityCooldownResetEvent.getHandlerList(), EntityDamageItemEvent.getHandlerList(), PlayerItemCooldownEvent.getHandlerList(),
+                PlayerItemGroupCooldownEvent.getHandlerList(), PlayerBedLeaveEvent.getHandlerList(), EntityResurrectEvent.getHandlerList())) {
+                assertEquals(List.of(true), isHit(listener, part), "a hit is one step whoever listens to one of its events");
+            }
+            assertEquals(List.of(false), isHit(listener, PlayerMoveEvent.getHandlerList()));
+            assertEquals(List.of(false), isHit(listener, null));
+            for (final HandlerList part : List.of(BlockDestroyEvent.getHandlerList(), EntitySpawnEvent.getHandlerList(), EntityAddToWorldEvent.getHandlerList())) {
+                assertEquals(List.of("server", "true", "server", "false"), breaks(listener, part), "a block that breaks is one step whoever listens to it or to what falls out, and only if it is there still");
+            }
+            assertEquals(List.of("area", "true", "area", "true"), breaks(listener, PlayerMoveEvent.getHandlerList()));
+            assertEquals(List.of("area", "true", "area", "true"), breaks(listener, null));
+            try {
+                assertEquals(List.of("event server", "gone"), falls(listener, EntityChangeBlockEvent.getHandlerList()), "sand that begins to fall is one step, and only if it is there still");
+                assertEquals(List.of("event area", "event area"), falls(listener, null));
+            } catch (final NoSuchFieldException renamed) {
+                throw new AssertionError(renamed);
+            }
+            assertEquals(List.of("called", "never"), fades(listener));
         }, "test main");
         main.setUncaughtExceptionHandler((thread, thrown) -> failure.set(thrown));
         main.start();
@@ -77,7 +122,92 @@ class HandsTest {
                 assertNull(Bukkit.getServer(), "only because there is no server here that could call it");
             }
         };
-        run(listener, Unknown.HANDLERS, List.of(new PacketRound.Queued(listener, true, true, packet), new PacketRound.Queued(listener, true, true, packet)));
+        run(listener, Unknown.HANDLERS, List.of(new PacketRound.Queued(listener, true, true, packet), new PacketRound.Queued(listener, true, true, packet)), null);
+        return ran;
+    }
+
+    private static List<Boolean> isHit(final ServerGamePacketListenerImpl listener, final HandlerList heard) {
+        final List<Boolean> answers = new ArrayList<>();
+        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, () -> answers.add(Steps.isHit()))), null);
+        return answers;
+    }
+
+    /** The same block twice. A listener for somebody else has taken it before the second time, but only the server thread looks at it again. */
+    private static List<String> breaks(final ServerGamePacketListenerImpl listener, final HandlerList heard) {
+        final Thread server = Thread.currentThread();
+        final Level level = Mockito.mock(Level.class);
+        Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(Blocks.CACTUS.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        final List<String> ran = new ArrayList<>();
+        final Runnable breaks = () -> {
+            final boolean step = Steps.isBreak(BlockDestroyEvent.getHandlerList());
+            final java.util.function.BooleanSupplier end = () -> true;
+            ran.add(step ? "server" : "area");
+            ran.add(String.valueOf(step ? Steps.atBlock(level, BlockPos.ZERO, Blocks.CACTUS, () -> Thread.currentThread() == server && end.getAsBoolean()) : end.getAsBoolean()));
+        };
+        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, breaks), new PacketRound.Queued(listener, true, false, breaks)), null);
+        return ran;
+    }
+
+    /** While an area thread waits with a packet, a listener for somebody else takes the player to another area, and there it is handled with the next one before the server thread answers. */
+    private static List<String> handledElsewhere(final ServerGamePacketListenerImpl listener) {
+        final List<String> ran = new ArrayList<>();
+        final PacketRound.Queued first = new PacketRound.Queued(listener, true, true, () -> ran.add("first"));
+        final PacketRound.Queued second = new PacketRound.Queued(listener, true, true, () -> ran.add("second"));
+        listener.weft$packets.add(first);
+        listener.weft$packets.add(second);
+        run(listener, PlayerSwapHandItemsEvent.getHandlerList(), List.of(first, second), () -> {
+            for (PacketRound.Queued next; (next = (PacketRound.Queued)listener.weft$packets.peek()) != null; ) {
+                next.run(); // this is the server thread, but the same happens on that of the other area
+            }
+        });
+        return ran;
+    }
+
+    /** Sand that begins to fall, twice. The second time a listener for somebody else has taken it before. */
+    private static List<String> falls(final ServerGamePacketListenerImpl listener, final HandlerList heard) throws NoSuchFieldException {
+        final Thread server = Thread.currentThread();
+        final List<String> ran = new ArrayList<>();
+        final ServerLevel level = Mockito.mock(ServerLevel.class);
+        Unsafely.set(Level.class, "spigotConfig", level, Mockito.mock(SpigotWorldConfig.class));
+        final WorldConfiguration config = Mockito.mock(WorldConfiguration.class);
+        config.entities = Mockito.mock(WorldConfiguration.Entities.class);
+        config.entities.spawning = Mockito.mock(WorldConfiguration.Entities.Spawning.class);
+        config.entities.spawning.despawnTime = new Reference2ObjectOpenHashMap<>();
+        Mockito.when(level.paperConfig()).thenReturn(config);
+        Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(Blocks.SAND.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        Mockito.when(level.getWorld()).thenAnswer(event -> { // the event asks for it first, and here it ends
+            ran.add("event " + (Thread.currentThread() == server ? "server" : "area"));
+            throw new UnsupportedOperationException();
+        });
+        final Runnable falls = () -> {
+            try {
+                assertTrue(FallingBlockEntity.fall(level, BlockPos.ZERO, Blocks.SAND.defaultBlockState()) != null);
+                ran.add("gone");
+            } catch (final UnsupportedOperationException reached) {
+                // it has got as far as the event
+            }
+        };
+        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, falls), new PacketRound.Queued(listener, true, false, falls)), null);
+        Mockito.verify(level, Mockito.never()).setBlock(Mockito.any(), Mockito.any(), Mockito.anyInt());
+        return ran;
+    }
+
+    /** Coral that dies, twice. The second time somebody else has taken it before the server thread comes to the event. */
+    private static List<String> fades(final ServerGamePacketListenerImpl listener) {
+        final Level level = Mockito.mock(Level.class);
+        final BlockState coral = Blocks.TUBE_CORAL_BLOCK.defaultBlockState();
+        Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(coral, coral, coral, Blocks.AIR.defaultBlockState());
+        final List<String> ran = new ArrayList<>();
+        final Runnable fades = () -> {
+            final BlockFadeEvent event = new BlockFadeEvent(CraftBlock.at(level, BlockPos.ZERO), null);
+            try {
+                Lane.call(Here.now(), event);
+                ran.add(event.isCancelled() ? "never" : "nobody was there");
+            } catch (final NullPointerException none) {
+                ran.add("called"); // there is no server here that could call it
+            }
+        };
+        run(listener, BlockFadeEvent.getHandlerList(), List.of(new PacketRound.Queued(listener, true, false, fades), new PacketRound.Queued(listener, true, false, fades)), null);
         return ran;
     }
 
@@ -88,11 +218,11 @@ class HandsTest {
         for (final boolean hands : new boolean[] {true, false}) {
             packets.add(new PacketRound.Queued(listener, true, hands, () -> ran.add((hands ? "hands " : "move ") + (Thread.currentThread() == server ? "server" : "area"))));
         }
-        run(listener, heard, packets);
+        run(listener, heard, packets, null);
         return ran;
     }
 
-    private static void run(final ServerGamePacketListenerImpl listener, final HandlerList heard, final List<PacketRound.Queued> packets) {
+    private static void run(final ServerGamePacketListenerImpl listener, final HandlerList heard, final List<PacketRound.Queued> packets, @Nullable final Runnable whileItWaits) {
         final Area area = new Area(null, 0, false);
         final AtomicReference<Throwable> thrown = new AtomicReference<>();
         final AtomicBoolean done = new AtomicBoolean();
@@ -124,6 +254,12 @@ class HandsTest {
                     }
                 }
             }, 1);
+            if (whileItWaits != null) {
+                while (!Lane.isCalled() && !done.get()) {
+                    Thread.onSpinWait();
+                }
+                whileItWaits.run();
+            }
             Lane.serveUntil(done::get);
         } finally {
             Crew.withdraw();
