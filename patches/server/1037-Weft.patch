@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Echo <147285862+jayden0903@users.noreply.github.com>
-Date: Mon, 28 Dec 2026 15:34:32 +0900
+Date: Mon, 28 Dec 2026 18:14:03 +0900
 Subject: [PATCH] Weft
 
 The changes of Weft to the server for Minecraft 1.20.1, all in one patch.
@@ -7503,10 +7503,10 @@ index 0133ea6feb1ab88f021f66855669f58367e7420b..eb4539a02a803bcf7d80ae8a34a29bfc
          final int index = this.entityToIndex.remove(entity.getId());
          if (index == Integer.MIN_VALUE) {
 diff --git a/src/main/java/com/destroystokyo/paper/util/misc/AreaMap.java b/src/main/java/com/destroystokyo/paper/util/misc/AreaMap.java
-index 41b9405d6759d865e0d14dd4f95163e9690e967d..2d2164913743975d50583868908eadc343250601 100644
+index 41b9405d6759d865e0d14dd4f95163e9690e967d..dc6ab9f044be9b2cc40a39f574656ffb2aa45aea 100644
 --- a/src/main/java/com/destroystokyo/paper/util/misc/AreaMap.java
 +++ b/src/main/java/com/destroystokyo/paper/util/misc/AreaMap.java
-@@ -52,41 +52,225 @@ public abstract class AreaMap<E> {
+@@ -52,41 +52,226 @@ public abstract class AreaMap<E> {
          this.changeSourceCallback = changeSourceCallback;
      }
  
@@ -7541,6 +7541,7 @@ index 41b9405d6759d865e0d14dd4f95163e9690e967d..2d2164913743975d50583868908eadc3
 +    private boolean weft$noSets() {
 +        if (!this.weft$onlyPlaces) return false;
 +        ++this.weft$changes;
++        this.weft$everybody = null; // when the last one has left nobody asks any more, and it would keep him
 +        return !weft.Weft.VERIFY;
 +    }
 +
@@ -7737,7 +7738,7 @@ index 41b9405d6759d865e0d14dd4f95163e9690e967d..2d2164913743975d50583868908eadc3
          if (oldViewDistance == -1) {
              this.addObject(object, chunkX, chunkZ, Integer.MIN_VALUE, Integer.MIN_VALUE, viewDistance);
              this.addObjectCallback(object, chunkX, chunkZ, viewDistance);
-@@ -98,12 +282,25 @@ public abstract class AreaMap<E> {
+@@ -98,12 +283,25 @@ public abstract class AreaMap<E> {
      }
  
      public final boolean update(final E object, final int chunkX, final int chunkZ, final int viewDistance) {
@@ -7763,7 +7764,7 @@ index 41b9405d6759d865e0d14dd4f95163e9690e967d..2d2164913743975d50583868908eadc3
              this.updateObject(object, oldPos, newPos, oldViewDistance, viewDistance);
              this.updateObjectCallback(object, oldPos, newPos, oldViewDistance, viewDistance);
          }
-@@ -119,6 +316,17 @@ public abstract class AreaMap<E> {
+@@ -119,6 +317,17 @@ public abstract class AreaMap<E> {
      }
  
      public final boolean add(final E object, final int chunkX, final int chunkZ, final int viewDistance) {
@@ -7781,7 +7782,7 @@ index 41b9405d6759d865e0d14dd4f95163e9690e967d..2d2164913743975d50583868908eadc3
          final int oldViewDistance = this.objectToViewDistance.putIfAbsent(object, viewDistance);
          if (oldViewDistance != -1) {
              return false;
-@@ -126,6 +334,7 @@ public abstract class AreaMap<E> {
+@@ -126,6 +335,7 @@ public abstract class AreaMap<E> {
  
          final long newPos = MCUtil.getCoordinateKey(chunkX, chunkZ);
          this.objectToLastCoordinate.put(object, newPos);
@@ -7789,7 +7790,7 @@ index 41b9405d6759d865e0d14dd4f95163e9690e967d..2d2164913743975d50583868908eadc3
          this.addObject(object, chunkX, chunkZ, Integer.MIN_VALUE, Integer.MIN_VALUE, viewDistance);
          this.addObjectCallback(object, chunkX, chunkZ, viewDistance);
  
-@@ -138,6 +347,17 @@ public abstract class AreaMap<E> {
+@@ -138,6 +348,17 @@ public abstract class AreaMap<E> {
      protected void addObjectCallback(final E object, final int chunkX, final int chunkZ, final int viewDistance) {}
  
      public final boolean remove(final E object) {
@@ -7807,7 +7808,7 @@ index 41b9405d6759d865e0d14dd4f95163e9690e967d..2d2164913743975d50583868908eadc3
          final long position = this.objectToLastCoordinate.removeLong(object);
          final int viewDistance = this.objectToViewDistance.removeInt(object);
  
-@@ -145,6 +365,7 @@ public abstract class AreaMap<E> {
+@@ -145,6 +366,7 @@ public abstract class AreaMap<E> {
              return false;
          }
  
@@ -58674,10 +58675,10 @@ index 0000000000000000000000000000000000000000..4a311ee2c863af303b0cee409154a2db
 +}
 diff --git a/src/main/java/weft/area/Area.java b/src/main/java/weft/area/Area.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..0bd5e94b151b7f240b66724aced1e9d1647498bd
+index 0000000000000000000000000000000000000000..81fa1ca97a1db0ae1faafd531501edc0030e7d3c
 --- /dev/null
 +++ b/src/main/java/weft/area/Area.java
-@@ -0,0 +1,839 @@
+@@ -0,0 +1,847 @@
 +package weft.area;
 +
 +import io.papermc.paper.util.maplist.IteratorSafeOrderedReferenceSet;
@@ -59046,6 +59047,14 @@ index 0000000000000000000000000000000000000000..0bd5e94b151b7f240b66724aced1e9d1
 +    boolean isIdle() {
 +        return this.players.isEmpty() && this.entities.weft$entities().size() == 0 && this.tracked.size() == 0 && this.blockEvents.isEmpty()
 +            && this.changedChunks.isEmpty();
++    }
++
++    /**
++     * For {@link AreaMap#nowhere}, when it does not run because it is {@link #isIdle idle}: the list of the tracker is only made anew when it runs. Whoever was here the last time has gone on to land.
++     * When he dies there, his tracker keeps all who saw him then, and the list would keep that until somebody comes here again.
++     */
++    void rest() {
++        this.trackers = null;
 +    }
 +
 +    /** Whoever runs the area. */
@@ -60753,10 +60762,10 @@ index 0000000000000000000000000000000000000000..7775f4a766a1a5e5cf4ef8fb93123d2e
 +}
 diff --git a/src/main/java/weft/area/AreaRun.java b/src/main/java/weft/area/AreaRun.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..3f0c78c457645ba4c784975eb55c5feb1b159f73
+index 0000000000000000000000000000000000000000..0c8e401233fb264792f0a21a720b4abd8f0d92ca
 --- /dev/null
 +++ b/src/main/java/weft/area/AreaRun.java
-@@ -0,0 +1,1303 @@
+@@ -0,0 +1,1305 @@
 +package weft.area;
 +
 +import com.mojang.logging.LogUtils;
@@ -61318,6 +61327,8 @@ index 0000000000000000000000000000000000000000..3f0c78c457645ba4c784975eb55c5feb
 +        map.slate.costs[nowhere.index] = 0L;
 +        if (!nowhere.isIdle()) {
 +            run(Here.now(), nowhere, false, false);
++        } else {
++            nowhere.rest();
 +        }
 +        final long start = Timings.start();
 +        if (map.tablesWait) {
@@ -99403,10 +99414,10 @@ index 0000000000000000000000000000000000000000..249c9f8012238d7db1264f87c23ea87d
 +}
 diff --git a/src/main/java/weft/net/Tape.java b/src/main/java/weft/net/Tape.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..8a5251ded4b7b61f1a44e92f4ccdfe72b650c887
+index 0000000000000000000000000000000000000000..29086091b5c1fd2f896531e81ade731d23dd3d49
 --- /dev/null
 +++ b/src/main/java/weft/net/Tape.java
-@@ -0,0 +1,918 @@
+@@ -0,0 +1,936 @@
 +package weft.net;
 +
 +import io.netty.buffer.ByteBuf;
@@ -100062,12 +100073,32 @@ index 0000000000000000000000000000000000000000..8a5251ded4b7b61f1a44e92f4ccdfe72
 +        }
 +        synchronized (Tape.class) { // a new reader begins with the segment of now, see start()
 +            this.behind.add(last);
-+            final long read = TapeReader.passed(this);
-+            for (Segment segment; (segment = this.behind.peek()) != null && segment.first + segment.size <= read; ) {
-+                this.behind.remove();
-+                segment.next = null;
++            this.cut();
++        }
++    }
++
++    /** With the lock. */
++    private void cut() {
++        final long read = TapeReader.passed(this);
++        for (Segment segment; (segment = this.behind.peek()) != null && segment.first + segment.size <= read; ) {
++            this.behind.remove();
++            segment.next = null;
++        }
++    }
++
++    /** From time to time, by the server thread, when no area runs: nobody holds on to what was sent long ago, nor to those who got it. Also when nothing has been sent since, as after the last player has left. */
++    void clean() {
++        if (this.size != 0) {
++            this.turn();
++        } else if (!this.behind.isEmpty()) {
++            synchronized (Tape.class) {
++                this.cut();
 +            }
 +        }
++    }
++
++    boolean isClean() {
++        return this.size == 0 && this.behind.isEmpty();
 +    }
 +
 +    private void finish(final int index, final Audience audience, final Roster roster) {
@@ -100160,11 +100191,9 @@ index 0000000000000000000000000000000000000000..8a5251ded4b7b61f1a44e92f4ccdfe72
 +        }
 +        MAIN.news = false;
 +        final boolean clean = (++ticks & 63) == 0;
-+        if (clean) { // nobody holds on to what was sent long ago
++        if (clean) {
 +            for (final Tape tape : Tape.all) {
-+                if (tape.size != 0) {
-+                    tape.turn();
-+                }
++                tape.clean();
 +            }
 +            for (final ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
 +                level.getChunkSource().chunkMap.weft$numbers.forgetRoster();
@@ -170145,10 +170174,10 @@ index 0000000000000000000000000000000000000000..19f6993179c9be18a505d3d14852afd2
 +}
 diff --git a/src/test/java/weft/area/AreaForgetTest.java b/src/test/java/weft/area/AreaForgetTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..d6faa499dc25bb51a482c42d69336a74580b5284
+index 0000000000000000000000000000000000000000..0bec4c20b946bd8880945d4e4e879ff7d458b0bc
 --- /dev/null
 +++ b/src/test/java/weft/area/AreaForgetTest.java
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,184 @@
 +package weft.area;
 +
 +import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -170283,6 +170312,20 @@ index 0000000000000000000000000000000000000000..d6faa499dc25bb51a482c42d69336a74
 +        area.join(this.area(5));
 +        area.forget();
 +        assertEquals(List.of(), this.paths(cards));
++    }
++
++    /** The area without land does not run while nothing is in it: its list of trackers stays as it was the last time. */
++    @Test
++    void whoWasNowhereIsNotKept() throws ReflectiveOperationException {
++        final Area area = this.area(6);
++        this.entity.tracker = Mockito.mock(ChunkMap.TrackedEntity.class);
++        area.tracked.add(this.entity);
++        area.trackers().update(new weft.state.SharedIntMap<>(), area.tracked());
++        area.tracked.remove(this.entity);
++        assertEquals(true, area.isIdle());
++        assertEquals(true, !this.paths(area).isEmpty(), () -> "the test finds nobody");
++        area.rest();
++        assertEquals(List.of(), this.paths(area));
 +    }
 +
 +    @Test
@@ -182291,19 +182334,25 @@ index 0000000000000000000000000000000000000000..b6e3a1694c9e9c1c4082086fdba500b4
 +}
 diff --git a/src/test/java/weft/net/TapeEndTest.java b/src/test/java/weft/net/TapeEndTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..9deb5b00f46eff8e02c7aee192c6b42ebd3724ff
+index 0000000000000000000000000000000000000000..72ae65c8762b96dad2614b47eb1c32b9d4ec849b
 --- /dev/null
 +++ b/src/test/java/weft/net/TapeEndTest.java
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,83 @@
 +package weft.net;
 +
 +import io.netty.channel.EventLoop;
++import java.lang.reflect.Field;
 +import java.util.ArrayList;
 +import java.util.List;
++import net.minecraft.SharedConstants;
++import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
++import net.minecraft.server.Bootstrap;
 +import org.junit.jupiter.api.Test;
 +import org.mockito.Mockito;
 +
 +import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
 +
 +/** At the end of a tick every event loop flushes. Not all of them are woken by the server thread. */
 +class TapeEndTest {
@@ -182342,6 +182391,33 @@ index 0000000000000000000000000000000000000000..9deb5b00f46eff8e02c7aee192c6b42e
 +                    assertEquals(1, loop.tasks.size(), count + " event loops, " + stands + " stands");
 +                }
 +            }
++        }
++    }
++
++    /** The last players have left and nobody gets another packet: the tape does not keep them until somebody joins. */
++    @Test
++    void whoHasLeftIsNotKept() throws Exception {
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++        final Tape tape = Tape.create();
++        final Loop loop = new Loop();
++        final Field field = TapeReader.class.getDeclaredField("ALL"); // those of other tests do not read any more
++        field.setAccessible(true);
++        @SuppressWarnings("unchecked") final List<TapeReader> all = (List<TapeReader>) field.get(null);
++        final List<TapeReader> others = List.copyOf(all);
++        all.retainAll(List.of(loop.reader));
++        try {
++            tape.writeSeen(new Roster(new PlayerNumbers()), Audience.NOBODY, new ClientboundRemoveEntitiesPacket(1), true);
++            tape.clean();
++            assertFalse(tape.isClean(), "nobody has read it yet");
++            loop.reader.read(loop.reader.cursors[tape.index], tape.head());
++            loop.reader.flushAll(true);
++            loop.run();
++            tape.clean();
++            assertTrue(tape.isClean());
++        } finally {
++            all.clear();
++            all.addAll(others);
 +        }
 +    }
 +}
@@ -187946,10 +188022,10 @@ index 0000000000000000000000000000000000000000..3eed671d484eb50190468de98d270546
 +}
 diff --git a/src/test/java/weft/world/GeneralAreaTest.java b/src/test/java/weft/world/GeneralAreaTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..4ce48fad2000f7fe8d2f996a3adfa4210ad86e7b
+index 0000000000000000000000000000000000000000..9f518660df2decd61c19b23e9b8e1bc193adc504
 --- /dev/null
 +++ b/src/test/java/weft/world/GeneralAreaTest.java
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,117 @@
 +package weft.world;
 +
 +import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -188049,6 +188125,22 @@ index 0000000000000000000000000000000000000000..4ce48fad2000f7fe8d2f996a3adfa421
 +            ours.check(RADIUS);
 +        }
 +        assertTrue(together > 20_000, "" + together);
++    }
++
++    /** Nobody asks after the last one has left, so nothing would replace the set that he is in. */
++    @Test
++    void whoHasLeftIsNotKept() throws Exception {
++        final java.lang.reflect.Field kept = AreaMap.class.getDeclaredField("weft$everybody");
++        kept.setAccessible(true);
++        final Map map = new Map();
++        map.weft$keepOnlyPlaces();
++        map.add(1, 0, 0, RADIUS);
++        map.add(2, 1, 0, RADIUS);
++        assertEquals(Set.of(1, 2), objects(map.weft$around(0, 0)));
++        map.remove(1);
++        map.remove(2);
++        assertNull(kept.get(map));
++        assertNull(map.weft$around(0, 0));
 +    }
 +}
 diff --git a/src/test/java/weft/world/HazardTest.java b/src/test/java/weft/world/HazardTest.java
