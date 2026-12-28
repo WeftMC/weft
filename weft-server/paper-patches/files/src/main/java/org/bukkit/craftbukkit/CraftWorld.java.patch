@@ -91,6 +91,14 @@
          if (generate) {
              return this.getChunkAt(x, z);
          }
+@@ -389,6 +_,7 @@
+ 
+     @Override
+     public boolean isChunkLoaded(int x, int z) {
++        weft.player.FirstTick.bringChunk(this.world, x, z); // Weft - first tick of a player
+         return this.world.getChunkSource().isChunkLoaded(x, z);
+     }
+ 
 @@ -420,6 +_,17 @@
  
      @Override
@@ -229,7 +237,7 @@
          BlockPos pos = new BlockPos(x, 0, z);
          if (this.world.hasChunkAt(pos)) {
              net.minecraft.world.level.chunk.LevelChunk chunk = this.world.getChunkAt(pos);
-@@ -1027,16 +_,19 @@
+@@ -1027,16 +_,21 @@
  
      @Override
      public Iterable<net.minecraft.world.entity.Entity> getNMSEntities() {
@@ -240,12 +248,14 @@
      @Override
      public void addEntityToWorld(net.minecraft.world.entity.Entity entity, SpawnReason reason) {
 +        weft.lane.Api.level(this.world); // Weft - lane
++        weft.player.FirstTick.bringChunk(this.world, entity.getBlockX() >> 4, entity.getBlockZ() >> 4); // Weft - first tick of a player
          this.getHandle().addFreshEntity(entity, reason);
      }
  
      @Override
      public void addEntityWithPassengers(net.minecraft.world.entity.Entity entity, SpawnReason reason) {
 +        weft.lane.Api.level(this.world); // Weft - lane
++        weft.player.FirstTick.bringChunk(this.world, entity.getBlockX() >> 4, entity.getBlockZ() >> 4); // Weft - first tick of a player
          this.getHandle().tryAddFreshEntityWithPassengers(entity, reason);
      }
  

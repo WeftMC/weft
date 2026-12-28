@@ -423,6 +423,10 @@ public final class TickTable {
             final int row = java.util.concurrent.ThreadLocalRandom.current().nextInt(this.size);
             final LevelChunk chunk = this.chunks[row];
             final boolean ticks = this.paper.test(chunk);
+            if (this.level.weft$areas.hasPlayerMoved()) {
+                Verify.check("marks.moved", true, () -> ""); // known, see there. Only counted
+                continue;
+            }
             if (ticks && !this.ticks(row) && !this.level.weft$areas.isNearSomebodyOnLand(chunk.locX, chunk.locZ)) {
                 Verify.check("marks.withoutland", true, () -> ""); // known, see AreaMap.joinAroundPlayers. Only counted
                 continue;

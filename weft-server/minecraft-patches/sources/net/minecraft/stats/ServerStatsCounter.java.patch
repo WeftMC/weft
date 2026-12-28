@@ -61,7 +61,7 @@
          try {
              FileUtils.writeStringToFile(this.file, this.toJson());
          } catch (IOException var2) {
-@@ -73,15 +_,34 @@
+@@ -73,15 +_,36 @@
          }
      }
  
@@ -69,7 +69,9 @@
 +    /** The first half of {@link #save}: what is to be written. Null if there is nothing. */
 +    @javax.annotation.Nullable
 +    public weft.save.PlayerFiles.Write weft$take() {
-+        return org.spigotmc.SpigotConfig.disableStatSaving ? null : weft.save.PlayerFiles.checked(weft.save.PlayerStatistics.of(this.file, this.stats), "statistics", out -> out.write(this.toJson().getBytes(java.nio.charset.Charset.defaultCharset())));
++        if (org.spigotmc.SpigotConfig.disableStatSaving) return null;
++        this.weft$settle(); // Weft - count without a search - the clocks are in the map only then
++        return weft.save.PlayerFiles.checked(weft.save.PlayerStatistics.of(this.file, this.stats), "statistics", out -> out.write(this.toJson().getBytes(java.nio.charset.Charset.defaultCharset())));
 +    }
 +    // Weft end - files of players on a thread of their own
 +

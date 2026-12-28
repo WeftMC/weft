@@ -110,7 +110,8 @@ public final class Baggage {
     private byte usual;
     private int equipmentAt;
     private int equipmentLook;
-    private boolean equipmentOpen;
+    /** How many compare the equipment right now: a listener for one piece can call something that compares it too. */
+    private int equipmentDepth;
     private boolean equipmentTwice;
     private int equipmentSelected;
     private int handAt;
@@ -374,6 +375,11 @@ public final class Baggage {
 
     /** Once per tick. */
     public void age(final Inventory inventory) {
+        if (this.equipmentDepth != 0) { // somebody has compared the equipment and did not get to the end
+            this.equipmentDepth = 0;
+            this.equipmentTwice = false;
+            this.lookAtEquipmentAgain();
+        }
         if (Weft.VERIFY) {
             for (int place = WORN_FROM; place < PLACES; ++place) {
                 if (this.marks[BY_FACTS + place] == 0) {
@@ -545,11 +551,11 @@ public final class Baggage {
 
     /** With {@link #SLOTS}: somebody is about to compare the equipment, slot by slot. */
     public void equipmentBegin() {
-        if (this.equipmentOpen) { // a listener asks for it once more, or the last time ended with an exception
+        if (this.equipmentDepth != 0) { // a listener asks for it once more, or the last time ended with an exception
             this.lookAtEquipmentAgain();
             this.equipmentTwice = true;
         }
-        this.equipmentOpen = true;
+        ++this.equipmentDepth;
         this.equipmentLook = this.changes;
     }
 
@@ -585,12 +591,17 @@ public final class Baggage {
 
     /** All of it was compared, and copies were made of what was different. */
     public void equipmentDone() {
-        if (this.equipmentTwice || !this.equipmentOpen) { // the outer one keeps copies of what he found before the inner one looked
+        if (this.equipmentDepth > 0) {
+            --this.equipmentDepth;
+        }
+        if (this.equipmentTwice) { // the outer one keeps copies of what he found before the inner one looked
             this.lookAtEquipmentAgain();
         } else {
             this.equipmentAt = this.equipmentLook;
         }
-        this.equipmentOpen = this.equipmentTwice = false;
+        if (this.equipmentDepth == 0) {
+            this.equipmentTwice = false;
+        }
     }
 
     private void lookAtEquipmentAgain() {

@@ -674,6 +674,14 @@
          Set<io.papermc.paper.entity.TeleportFlag.Relative> relativeArguments;
          Set<io.papermc.paper.entity.TeleportFlag> allFlags;
          if (flags.length == 0) {
+@@ -1482,6 +_,7 @@
+         // Grab the To and From World Handles.
+         ServerLevel fromWorld = ((CraftWorld) from.getWorld()).getHandle();
+         ServerLevel toWorld = ((CraftWorld) to.getWorld()).getHandle();
++        weft.lane.Api.at(toWorld, to); // Weft - lane - where a listener sends him
+ 
+         // Close any foreign inventory
+         if (this.getHandle().containerMenu != this.getHandle().inventoryMenu && !allFlags.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_OPEN_INVENTORY)) { // Paper
 @@ -1600,7 +_,7 @@
  
      @Override
@@ -706,6 +714,14 @@
  
          return true;
      }
+@@ -2069,6 +_,7 @@
+         server.getPluginManager().callEvent(new PlayerHideEntityEvent(this, entity));
+     }
+     private void unregisterEntity(Entity other) {
++        weft.net.TapeStrips.inOrder(); // Weft - several threads
+         // Paper end
+         ChunkMap tracker = ((ServerLevel) this.getHandle().level()).getChunkSource().chunkMap;
+         ChunkMap.TrackedEntity entry = tracker.entityMap.get(other.getId());
 @@ -2091,6 +_,7 @@
              return;
          }
@@ -722,6 +738,14 @@
  
          return true;
      }
+@@ -2151,6 +_,7 @@
+         this.trackAndShowEntity(entity, null);
+     }
+     private void trackAndShowEntity(org.bukkit.entity.Entity entity, final @Nullable UUID uuidOverride) {
++        weft.net.TapeStrips.inOrder(); // Weft - several threads
+         // Paper end
+         ChunkMap tracker = ((ServerLevel) this.getHandle().level()).getChunkSource().chunkMap;
+         Entity other = ((CraftEntity) entity).getHandle();
 @@ -2215,6 +_,7 @@
              return;
          }

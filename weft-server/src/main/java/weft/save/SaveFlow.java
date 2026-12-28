@@ -141,10 +141,12 @@ public final class SaveFlow {
         private final Load load;
         private final CallbackCompletable<CompoundTag> completable;
         private final @Nullable Consumer<CompoundTag> then;
+        private @Nullable Runnable failed;
 
+        /** @param failed runs if the data can not be made, on any thread. Null if the chunk is unloaded */
         public Pack(
             final SerializableChunkData chunk, final @Nullable SerializableChunkData before, final @Nullable SerializableChunkData after, final Load load,
-            final CallbackCompletable<CompoundTag> completable, final @Nullable Consumer<CompoundTag> then
+            final CallbackCompletable<CompoundTag> completable, final @Nullable Consumer<CompoundTag> then, final @Nullable Runnable failed
         ) {
             this.chunk = chunk;
             this.before = before;
@@ -152,28 +154,48 @@ public final class SaveFlow {
             this.load = load;
             this.completable = completable;
             this.then = then;
+            this.failed = failed;
         }
 
         @Override
         public void run() {
+            final Runnable failed = this.failed;
+            this.failed = null; // it knows the chunk, and this can be there for longer
             final CompoundTag data;
             try {
                 data = this.write();
             } catch (final Throwable thr) {
-                this.load.gone(); // nobody will write it
-                throw thr;
+                // Nothing is written, the file keeps what it has (MoonriseRegionFileIO.performWriteCompress), and whoever waits for the write or for the end of the unload goes on. In Paper they
+                // wait for ever, and the chunk counts as saved
+                LOGGER.error("Failed to make the data of a chunk, what its file has stays", thr);
+                if (failed != null) {
+                    failed.run();
+                }
+                // the write is over before the unload is: whoever wants the chunk back would get the failure instead of what the file has
+                this.pass(true, () -> this.completable.completeWithThrowable(thr));
+                if (this.then != null) {
+                    this.then.accept(null);
+                }
+                return;
             }
 
-            final Load load = this.load;
-            if (ONE_GO.on() && !TickThread.isTickThread()) {
-                load.packer = Thread.currentThread();
-            }
-            try {
+            this.pass(ONE_GO.on() && !TickThread.isTickThread(), () -> {
                 // whoever waits for the chunk gets it before it is packed
                 this.completable.complete(data);
                 if (this.then != null) {
                     this.then.accept(data);
                 }
+            });
+        }
+
+        /** @param packs whether this thread goes on with the write itself */
+        private void pass(final boolean packs, final Runnable completes) {
+            final Load load = this.load;
+            if (packs) {
+                load.packer = Thread.currentThread();
+            }
+            try {
+                completes.run();
             } finally {
                 load.packer = null;
                 final PrioritisedExecutor.PrioritisedTask pack = load.pack;

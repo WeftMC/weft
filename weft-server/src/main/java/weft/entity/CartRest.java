@@ -80,7 +80,8 @@ public final class CartRest {
             || (int) observed != Surroundings.changes(cart)
             // the turn must not have done anything with the blocks around either
             || (Surroundings.facts(cart) & (Surroundings.PASSIVE | Surroundings.FLUIDS)) != (Surroundings.PASSIVE | Surroundings.FLUIDS)
-            || cart.onGround && !Rest.isPlainBelow(cart) || !isPlainRail(cart.level().getBlockState(cart.getCurrentBlockPosOrRailBelow()))) {
+            || cart.onGround && (!Rest.isPlainBelow(cart) || !Crowd.hasNoObstacleBelow(cart, PULL)) // it may stand on a boat, and nobody would tell the cart when that is gone
+            || !isPlainRail(cart.level().getBlockState(cart.getCurrentBlockPosOrRailBelow()))) {
             return;
         }
         cart.weft$restX = Crowd.cell(box.minX - REACH);

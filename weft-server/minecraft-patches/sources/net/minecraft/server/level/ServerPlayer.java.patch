@@ -208,12 +208,21 @@
                  ItemStack item = this.getInventory().getItem(i);
                  if (!item.isEmpty()) {
                      this.synchronizeSpecialItemUpdates(item);
-@@ -1058,6 +_,8 @@
+@@ -1056,8 +_,17 @@
+     }
+     // Paper end - PlayerDeathEvent#getItemsToKeep
  
++    private int weft$deaths; // Weft - lane
++
      @Override
      public void die(DamageSource cause) {
-+        if (weft.area.Here.onAreaThread() && weft.team.Team.isRunning()) { weft.team.Team.alone(() -> this.die(cause)); return; } // Weft - team
-+        if (weft.lane.Steps.isStep(org.bukkit.event.entity.PlayerDeathEvent.getHandlerList())) { weft.lane.Lane.call(() -> this.die(cause)); return; } // Weft - lane
++        // Weft start - lane
++        final int weftDeaths = this.weft$deaths; // a listener for somebody else can kill him while he waits: once is enough
++        if (weft.area.Here.onAreaThread() && weft.team.Team.isRunning()) { weft.team.Team.alone(() -> { if (this.weft$deaths == weftDeaths) this.die(cause); }); return; } // Weft - team
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.PlayerDeathEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.weft$deaths == weftDeaths) this.die(cause); }); return; }
++        if (weft.lane.Lane.isInListeners()) weft.team.Team.restBeside(); // Weft - team - as above, if the whole hit is done for him
++        ++this.weft$deaths;
++        // Weft end - lane
          // this.gameEvent(GameEvent.ENTITY_DIE); // Paper - move below event cancellation check
          boolean _boolean = this.serverLevel().getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES); final boolean showDeathMessage = _boolean; // Paper - OBFHELPER
          // CraftBukkit start - fire PlayerDeathEvent
@@ -242,6 +251,14 @@
          if (this.isSleeping()) return null; // CraftBukkit - SPIGOT-3154
          if (this.isRemoved()) {
              return null;
+@@ -1390,6 +_,7 @@
+             }
+             if (!newExit.equals(exit)) {
+                 level = ((org.bukkit.craftbukkit.CraftWorld) newExit.getWorld()).getHandle();
++                weft.lane.Api.at(level, newExit.getX(), newExit.getZ()); // Weft - lane - where a listener sends him
+                 teleportTransition = new TeleportTransition(
+                     level,
+                     org.bukkit.craftbukkit.util.CraftLocation.toVec3D(newExit),
 @@ -1853,6 +_,7 @@
  
      @Override

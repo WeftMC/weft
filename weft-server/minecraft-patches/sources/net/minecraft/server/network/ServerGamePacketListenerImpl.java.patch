@@ -9,22 +9,38 @@
      // CraftBukkit start - add fields
      private int lastTick = MinecraftServer.currentTick;
      private int allowedPlayerTicks = 1;
-@@ -328,8 +_,21 @@
+@@ -326,10 +_,36 @@
+         this.signedMessageDecoder = SignedMessageChain.Decoder.unsigned(player.getUUID(), server::enforceSecureProfile);
+         this.chatMessageChain = new FutureChain(server.chatExecutor); // CraftBukkit - async chat
          this.tickEndEvent = new io.papermc.paper.event.packet.ClientTickEndEvent(player.getBukkitEntity()); // Paper - add client tick end event
-     }
- 
+-    }
++        weft.player.FirstTick.joins(); // Weft - first tick of a player
++    }
++
 +    // Weft start - first tick of a player
-+    private boolean weft$hasTicked;
++    private volatile boolean weft$hasTicked;
++    private volatile boolean weft$inTime;
 +
 +    private boolean weft$waitsForChunk() {
-+        if (this.weft$hasTicked || weft.player.FirstTick.isLater(this.player, this.tickCount)) {
++        if (this.weft$hasTicked || !this.weft$inTime && weft.player.FirstTick.isLater(this.player, this.tickCount)) {
 +            return !this.weft$hasTicked;
 +        }
 +        this.weft$hasTicked = true;
 +        return false;
 +    }
-+    // Weft end - first tick of a player
 +
++    /** Whether he has not had his first tick yet. */
++    public final boolean weft$isNew() {
++        return !this.weft$hasTicked;
++    }
++
++    /** His first tick is not put off (any more). Returns whether in Paper he would have had it already. */
++    public final boolean weft$comesInTime() {
++        this.weft$inTime = true;
++        return this.tickCount > 0;
++    }
++    // Weft end - first tick of a player
+ 
      @Override
      public void tick() {
 +        if (!weft.team.PlayerTurns.isDone(this.player)) { // Weft - team

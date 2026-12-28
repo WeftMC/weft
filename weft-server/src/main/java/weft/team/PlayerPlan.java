@@ -145,7 +145,7 @@ public final class PlayerPlan extends Plan {
 
     @Override
     void look(final int piece) {
-        for (int i = piece << PIECE, end = Math.min(this.size, i + (1 << PIECE)); i < end; ++i) {
+        for (int i = piece << this.places, end = Math.min(this.size, i + (1 << this.places)); i < end; ++i) {
             final Entity entity = this.round.at(i);
             this.entities[i] = entity;
             entity.weft$turnPlace = i;
@@ -386,7 +386,7 @@ public final class PlayerPlan extends Plan {
 
     @Override
     void use(final int piece, final Member member) {
-        for (int i = piece << PIECE, end = Math.min(this.size, i + (1 << PIECE)); i < end; ++i) {
+        for (int i = piece << this.places, end = Math.min(this.size, i + (1 << this.places)); i < end; ++i) {
             final int first = member.uses;
             this.behindOthers(i, member);
             this.uses(i, piece, first, member.uses - first);

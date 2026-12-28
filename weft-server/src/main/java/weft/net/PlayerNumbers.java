@@ -198,6 +198,29 @@ public final class PlayerNumbers {
         return Audience.of(bits).sameAs(audience);
     }
 
+    /** Verify mode, for the message: who is only in one of the two, and who has no number or not the connection that belongs to it. */
+    String difference(final Audience audience, final Iterable<ServerPlayerConnection> viewers) {
+        final StringBuilder text = new StringBuilder();
+        final long[] bits = new long[Math.max(this.words(), audience.words())];
+        for (final ServerPlayerConnection viewer : viewers) {
+            final ServerPlayer player = viewer.getPlayer();
+            final int number = player == null ? -1 : this.number(player);
+            if (number >= 0) {
+                bits[number >> 6] |= 1L << number;
+            }
+            if (number < 0 || this.connections[number] != viewer || !audience.contains(number)) {
+                text.append(" +").append(player == null ? viewer : player.getScoreboardName()).append(' ').append(number).append(player != null && player.isRemoved() ? " removed" : "").append(player != null && player.connection != viewer ? " other connection" : "");
+            }
+        }
+        for (int number = 0; number < bits.length << 6; ++number) {
+            if (audience.contains(number) && (bits[number >> 6] & 1L << number) == 0L) {
+                final ServerPlayer player = this.player(number);
+                text.append(" -").append(player == null ? "nobody" : player.getScoreboardName()).append(' ').append(number);
+            }
+        }
+        return text.toString();
+    }
+
     /** What the event loops have to know about these connections. Made once for all tapes. */
     Roster roster() {
         final Roster roster = this.roster;

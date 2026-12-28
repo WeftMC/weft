@@ -181,6 +181,12 @@ public final class LoopAhead implements Runnable {
             }
             this.mark(spawning, player, i >= counted && !again);
         }
+        for (final ServerPlayer player : this.area.unlisted()) { // their mobs are counted already, and nobody asks listeners for them
+            if (spawns) {
+                spawning.findFull(player);
+            }
+            this.area.level.moonrise$getNearbyPlayers().weft$visitAround(player, spawns ? this.table::mark : this.table::markTicks);
+        }
         if (spawns) {
             spawning.haveMarked();
         }

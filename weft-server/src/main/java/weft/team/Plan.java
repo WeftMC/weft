@@ -32,6 +32,8 @@ abstract class Plan {
 
     static final int INDEX_BITS = 25;
     static final int INDEX_MASK = (1 << INDEX_BITS) - 1;
+    /** So many pieces have a number of their own beside {@link #INDEX_BITS} in an int. One more, and a queue would run in a circle. */
+    static final int MOST_PIECES = 1 << 32 - INDEX_BITS;
 
     /** Numbers of a tile in {@link #tiles}: its place, 0 for none; the last one that was entered, from 1; the same for those that touch nobody; how many can be touched. */
     static final int TILE = 2; // as a power of two
@@ -55,6 +57,8 @@ abstract class Plan {
     /** The second step in pieces. Each has the uses of its places, whoever has found them. */
     private Member[] pieces = {};
     int pieceCount;
+    /** Places of a piece, as a power of two. */
+    int places;
     private int[] firstUse;
     private int[] useCount;
 
@@ -86,10 +90,14 @@ abstract class Plan {
     /**
      * Main thread. Everything is as it has to be at the start of a pass: whatever a pass writes and the next one does not overwrite it cleans up itself.
      *
-     * @param places so many of them, as a power of two, are a piece of the second step
+     * @param places so many of them, as a power of two, are a piece of the second step; more if the list is so long that there would be too many pieces
      * @param part   of the quiet turns for the main thread, see {@link LoudTurns.Share}
      */
-    void prepare(final int size, final int threads, final int places, final double part) {
+    void prepare(final int size, final int threads, int places, final double part) {
+        while (size - 1 >> places >= MOST_PIECES) {
+            ++places;
+        }
+        this.places = places;
         if (this.capacity < size) {
             final int capacity = this.capacity = Math.max(1024, Mth.smallestEncompassingPowerOfTwo(size + (size >> 1)));
             this.resource = new int[capacity];
@@ -207,6 +215,9 @@ abstract class Plan {
     static void add(final Member member, final int turn, final int resource, final int mode) {
         final int index = member.uses;
         if (index == member.useTurn.length) {
+            if (index > INDEX_MASK >> 1) {
+                throw new IllegalStateException("A piece of a plan with " + index + " uses");
+            }
             member.growUses();
         }
         ++member.uses;

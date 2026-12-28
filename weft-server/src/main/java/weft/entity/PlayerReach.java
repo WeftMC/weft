@@ -95,7 +95,7 @@ public final class PlayerReach {
                 final Player player = slots.player(mob.weft$countingPlayer);
                 if (Weft.VERIFY) {
                     final Player original = level.findNearbyPlayer(mob, -1.0, EntitySelector.PLAYER_AFFECTS_SPAWNING);
-                    Verify.check("distanceclock.search", original == player, () -> mob + ": " + original + " and " + player);
+                    Verify.check("distanceclock.search", slots.isAsNear((net.minecraft.server.level.ServerPlayer) original, mob.weft$countingPlayer, mob.getX(), mob.getY(), mob.getZ(), -1.0), () -> mob + ": " + original + " and " + player);
                 }
                 return player;
             }

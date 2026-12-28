@@ -157,7 +157,7 @@
 +        }
 +        if (weft.Weft.VERIFY) {
 +            final Player original = ServerEntityGetter.super.getNearestPlayer(x, y, z, distance, predicate);
-+            weft.Verify.check("players.nearest", original == slots.player(slot), () -> original + " and " + slots.player(slot) + " at " + x + ", " + y + ", " + z);
++            weft.Verify.check("players.nearest", slots.isAsNear((ServerPlayer) original, slot, x, y, z, distance), () -> original + " and " + slots.player(slot) + " at " + x + ", " + y + ", " + z);
 +            slots.verifyPositions();
 +            return original;
 +        }
@@ -583,7 +583,7 @@
      private void optimiseRandomTick(final LevelChunk chunk, final int tickSpeed) {
          final LevelChunkSection[] sections = chunk.getSections();
          final int minSection = ca.spottedleaf.moonrise.common.util.WorldUtil.getMinSection((ServerLevel)(Object)this);
-@@ -918,15 +_,8 @@
+@@ -918,16 +_,19 @@
      }
      // Paper end - optimise random ticking
  
@@ -599,8 +599,19 @@
 +    // Weft start - tick table - moved out of tickChunk
 +    public void weft$lightning(final int minBlockX, final int minBlockZ) {
              BlockPos blockPos = this.findLightningTargetAround(this.getBlockRandomPos(minBlockX, 0, minBlockZ, 15));
++            // Weft start - lane - a lightning rod within 128 blocks can stand on the land of another area
++            if (weft.lane.Lane.isForeign(this, blockPos.getX(), blockPos.getZ())) {
++                weft.lane.Lane.call(() -> { weft.lane.Lane.reach(this, blockPos); this.weft$strike(blockPos); });
++                return;
++            }
++            this.weft$strike(blockPos);
++    }
++
++    private void weft$strike(final BlockPos blockPos) {
++            // Weft end - lane
              if (this.isRainingAt(blockPos)) {
                  DifficultyInstance currentDifficultyAt = this.getCurrentDifficultyAt(blockPos);
+                 boolean flag = this.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)
 @@ -950,10 +_,30 @@
                      this.strikeLightning(lightningBolt, org.bukkit.event.weather.LightningStrikeEvent.Cause.WEATHER); // CraftBukkit
                  }

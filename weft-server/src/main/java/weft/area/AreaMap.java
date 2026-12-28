@@ -332,6 +332,21 @@ public final class AreaMap {
         return area;
     }
 
+    private volatile int movedAt = -1;
+
+    /** Server thread: a player has come to one of these areas, or has left the level. */
+    public void playerMoved() {
+        this.movedAt = MinecraftServer.currentTick;
+    }
+
+    /**
+     * For the checks of what an area has found out about its players at the beginning of the tick: whether somebody was taken into or out of an area in this one, by a listener. In Paper that
+     * changes at once which chunks tick and how many mobs may spawn; here the area goes on with what it knows, and the next tick sees it.
+     */
+    public boolean hasPlayerMoved() {
+        return this.movedAt == MinecraftServer.currentTick;
+    }
+
     /** An entity is in the lookup of the level, in this chunk, or came into this chunk. By the thread that runs its turn, or the main thread. */
     public void placed(final Entity entity, final int chunkX, final int chunkZ) {
         final Area old = entity.weft$area;
@@ -350,7 +365,7 @@ public final class AreaMap {
         if (old != null && old.level != this.level && AreaRun.isBeside() && !here.ofAreaThread) {
             AreaRun.leaves(entity, old.level);
         }
-        if (here.ofAreaThread || here.area != null && here.area.team != null && !here.area.team.isStopped()) {
+        if ((here.ofAreaThread || here.area != null && here.area.team != null && !here.area.team.isStopped()) && here.area.level == this.level) { // who comes from another level is no guest of an area here
             final Area home = own != null && own.ownsLists() ? own : here.area.current(); // of a new one: that of its maker
             entity.weft$area = home;
             if (area != home && (area != null || !this.isNear(home, chunkX, chunkZ))) {
@@ -363,7 +378,16 @@ public final class AreaMap {
         if (area == null) {
             area = own != null && own != this.nowhere && own.ownsLists() && this.isNear(own, chunkX, chunkZ) ? own : this.nowhere;
         }
+        if (Weft.VERIFY && area != this.nowhere && !here.ofAreaThread && Areas.isAsking() && AreaRun.isBeside()) {
+            final Area to = area; // its lists get somebody below, and its thread must not be using them
+            Verify.check("areas.comes", here.area != null && here.area.current() == to || to.isWanted() && to.isAtRest(),
+                () -> entity + " comes to chunk " + chunkX + " " + chunkZ + " of " + this.level.dimension().location() + ", whose area is running");
+        }
         entity.weft$area = area;
+        if (entity instanceof ServerPlayer && !here.ofAreaThread) {
+            weft.lane.Lane.playerMoved();
+            this.playerMoved();
+        }
         if (own != null && own != area && own.ownsLists()) {
             area.take(entity, own);
             if (entity instanceof final ServerPlayer player) {
@@ -392,7 +416,7 @@ public final class AreaMap {
 
     /** In the verify mode: whether somebody who stands in land is so near that a chunk ticks. */
     public boolean isNearSomebodyOnLand(final int chunkX, final int chunkZ) {
-        for (final ServerPlayer player : this.level.players()) {
+        for (final ServerPlayer player : this.everybody()) {
             final Area area = player.weft$area;
             if (area != null && area.current() != this.nowhere && !player.isSpectator()) {
                 final double x = (chunkX << 4) + 8 - player.getX();
@@ -446,6 +470,52 @@ public final class AreaMap {
             }
         }
         return true;
+    }
+
+    /**
+     * Who counts for chunks and mobs without being among the players of the level. Citizens takes the NPCs that are players out of the list of the level, and Paper goes on to find them near the chunks:
+     * these tick for them, and mobs may appear there if none of them has enough around him, which one of them soon has, because Paper only begins to count from 0 again for those in the list.
+     */
+    private List<ServerPlayer> unlisted = List.of();
+    private int nearbySeen = -1;
+
+    public List<ServerPlayer> unlisted() {
+        return this.unlisted;
+    }
+
+    /** The players of the level, and {@link #unlisted}. */
+    private Iterable<ServerPlayer> everybody() {
+        if (this.unlisted.isEmpty()) {
+            return this.level.players();
+        }
+        final List<ServerPlayer> all = new ArrayList<>(this.level.players());
+        all.addAll(this.unlisted);
+        return all;
+    }
+
+    /** @return whether there are others now */
+    private boolean findUnlisted() {
+        final ca.spottedleaf.moonrise.common.misc.NearbyPlayers nearby = this.level.moonrise$getNearbyPlayers();
+        final List<ServerPlayer> players = this.level.players();
+        final int version = nearby.weft$version();
+        if (version == this.nearbySeen && !this.playersChanged && this.areSeen(players)) {
+            return false;
+        }
+        this.nearbySeen = version;
+        List<ServerPlayer> found = List.of();
+        if (nearby.weft$trackedPlayers() != players.size()) {
+            final java.util.Set<ServerPlayer> listed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            listed.addAll(players);
+            found = new ArrayList<>();
+            for (final ServerPlayer player : nearby.weft$players()) {
+                if (!listed.contains(player)) {
+                    found.add(player);
+                }
+            }
+        }
+        final boolean changed = !found.equals(this.unlisted);
+        this.unlisted = found;
+        return changed;
     }
 
     /** Somebody has come into the level, or has left it. */
@@ -560,6 +630,7 @@ public final class AreaMap {
         if (MinecraftServer.currentTick % LOOK_EVERY == 0) {
             this.lookForParts();
         }
+        this.playersChanged |= this.findUnlisted();
         looksAtPlayers |= this.listChanged || this.playersChanged || !this.strays.isEmpty() || !this.areSeen(this.level.players());
         this.bringBack(looksAtPlayers);
         this.joinAroundPlayers(landCame || this.listChanged);
@@ -666,6 +737,7 @@ public final class AreaMap {
             if (!area.players.isEmpty()) {
                 area.players = new ArrayList<>();
             }
+            area.unlisted = List.of();
         }
         for (final ServerPlayer player : this.level.players()) {
             final Area area = player.weft$area.current();
@@ -679,15 +751,20 @@ public final class AreaMap {
                 }
             });
         }
-        final ca.spottedleaf.moonrise.common.misc.NearbyPlayers nearby = this.level.moonrise$getNearbyPlayers();
-        if (nearby.weft$trackedPlayers() != this.level.players().size()) { // Citizens takes its NPCs out of the list of the level. What they have marked would stay as it was in their last tick
-            final java.util.Set<ServerPlayer> listed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-            listed.addAll(this.level.players());
-            for (final ServerPlayer player : nearby.weft$players()) {
-                if (!listed.contains(player)) {
-                    nearby.weft$visitAround(player, (same, around, a, b, c, d, e, f) -> around.leave());
+        for (final ServerPlayer player : this.unlisted) {
+            final Area area = this.at(player.moonrise$getSectionX(), player.moonrise$getSectionZ());
+            final boolean counts = area != null && area != this.nowhere;
+            if (counts) {
+                if (area.unlisted.isEmpty()) {
+                    area.unlisted = new ArrayList<>();
                 }
+                area.unlisted.add(player);
             }
+            this.level.moonrise$getNearbyPlayers().weft$visitAround(player, (same, around, a, b, c, d, e, f) -> {
+                if (!counts || around.table() != area.table()) {
+                    around.leave(); // else what he has marked would stay as it was
+                }
+            });
         }
     }
 
@@ -716,11 +793,13 @@ public final class AreaMap {
      */
     private void joinAroundPlayers(final boolean everybody) {
         final List<ServerPlayer> players = this.level.players();
-        if (this.lookedFrom.length < players.size()) {
-            this.lookedFrom = java.util.Arrays.copyOf(this.lookedFrom, Math.max(players.size(), 2 * this.lookedFrom.length));
+        final int listed = players.size();
+        final int size = listed + this.unlisted.size();
+        if (this.lookedFrom.length < size) {
+            this.lookedFrom = java.util.Arrays.copyOf(this.lookedFrom, Math.max(size, 2 * this.lookedFrom.length));
         }
-        for (int i = 0; i < players.size(); ++i) {
-            final ServerPlayer player = players.get(i);
+        for (int i = 0; i < size; ++i) {
+            final ServerPlayer player = i < listed ? players.get(i) : this.unlisted.get(i - listed);
             if (!this.reach.of(player)) {
                 continue;
             }
@@ -931,7 +1010,7 @@ public final class AreaMap {
                 cell.part = i;
             }
         }
-        for (final ServerPlayer player : this.level.players()) {
+        for (final ServerPlayer player : this.everybody()) {
             if (!this.reach.of(player)) {
                 continue;
             }

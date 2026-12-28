@@ -1,6 +1,7 @@
 package weft.entity;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
+import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -226,6 +227,14 @@ public final class PlayerIndex {
             this.cameFromNowhere = true;
             return; // the others see it at the next front
         }
+        this.movedIn(area, front, player, index, x, y, z);
+        final AreaState there = this.teleportedInto(area, x, z);
+        if (there != null) {
+            this.movedIn(there, front, player, index, x, y, z);
+        }
+    }
+
+    private void movedIn(final AreaState area, final Slots front, final ServerPlayer player, final int index, final double x, final double y, final double z) {
         final Slots view = area.players != null && area.players.source == front ? area.players : this.makeView(area, front, area.players);
         final int slot = view.indexOf(player, index);
         if (slot >= 0) {
@@ -234,6 +243,21 @@ public final class PlayerIndex {
             view.y[slot] = y;
             view.z[slot] = z;
         }
+    }
+
+    /**
+     * The other area to which a listener teleports a player in the middle of the tick, if the server thread has it at rest, as {@link weft.lane.Lane#travel} does: only then may its
+     * list be written here. It would miss him until the next front otherwise: its mobs and spawners would not see him, and he would not hear what happens there.
+     */
+    @Nullable
+    private AreaState teleportedInto(final AreaState from, final double x, final double z) {
+        if (!Shared.isShared() || !weft.area.Here.onServerThread()) {
+            return null;
+        }
+        final Area to = this.level.weft$areas.at(Mth.floor(x) >> 4, Mth.floor(z) >> 4);
+        final Area now = to == null ? null : to.current();
+        final AreaState there = now == null ? null : now.areaState();
+        return there != null && there != from && (there == TurnState.now().area || now.isWanted() && now.isAtRest()) ? there : null;
     }
 
     /** The list has changed while several areas tick. Under the lock of the level's tables. */
@@ -324,7 +348,11 @@ public final class PlayerIndex {
                     expected.add(player);
                 }
             }
-            Verify.check("receivers", expected.equals(Arrays.asList(receivers)), () -> expected + " and " + Arrays.toString(receivers));
+            final AreaState own = TurnState.now().area;
+            // a player of another area counts where he was at the front: his own one may have moved him meanwhile
+            final boolean same = expected.equals(Arrays.asList(receivers))
+                || own != null && expected.stream().filter(player -> isIn(player, own)).toList().equals(Arrays.stream(receivers).filter(player -> isIn(player, own)).toList());
+            Verify.check("receivers", same, () -> expected + " and " + Arrays.toString(receivers));
         }
         return receivers;
     }
@@ -895,6 +923,37 @@ public final class PlayerIndex {
         }
 
         /** Only with {@link Weft#VERIFY}. In the slots of an area the players of all others are where they were at the front. */
+        /**
+         * Whether Paper's search, which has just run beside this one, has found the same. A player of another area stands for this one where he was at the front, and Paper's search has looked where his own
+         * area has moved him meanwhile: between two of nearly the same distance it can take the other one. Then the places of the front decide.
+         */
+        public boolean isAsNear(@Nullable final ServerPlayer paper, final int slot, final double x, final double y, final double z, final double maxRange) {
+            final ServerPlayer ours = this.player(slot);
+            if (paper == ours) {
+                return true;
+            }
+            final AreaState own = TurnState.now().area;
+            if (this.source == null || (paper == null || isIn(paper, own)) && (ours == null || isIn(ours, own))) {
+                return false;
+            }
+            final double limit = maxRange < 0.0 ? Double.MAX_VALUE : maxRange;
+            final int there = paper == null ? -1 : this.indexOf(paper, 0); // -1 as well if he came after the front
+            return (ours == null ? limit : this.distance(slot, x, y, z)) <= (there < 0 ? limit : this.distance(there, x, y, z));
+        }
+
+        /** The turn of a vehicle can move its player on another thread right now: his position first and his slot a moment later. So a difference has to last. */
+        private boolean isWhereItSays(final ServerPlayer player, final int slot) {
+            for (int looks = Shared.isShared() ? 10_000 : 1; looks > 0; --looks) {
+                final Vec3 position = player.position();
+                if (position.x == this.x[slot] && position.y == this.y[slot] && position.z == this.z[slot]) {
+                    return true;
+                }
+                Thread.onSpinWait();
+                VarHandle.fullFence();
+            }
+            return false;
+        }
+
         public void verifyPositions() {
             int wrong = -1;
             for (int i = 0; i < this.players.length; ++i) {
@@ -902,7 +961,7 @@ public final class PlayerIndex {
                 if (this.source != null && !isIn(player, TurnState.now().area)) {
                     continue;
                 }
-                if (player.getX() != this.x[i] || player.getY() != this.y[i] || player.getZ() != this.z[i]) {
+                if (!this.isWhereItSays(player, i)) {
                     wrong = i;
                 }
             }

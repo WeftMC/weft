@@ -44,7 +44,8 @@ final class LoopQueue extends AbstractQueue<Runnable> {
     @Override
     public boolean offer(final Runnable task) {
         final Here here = Here.orNull();
-        // While areas run, the tapes of the others grow all the time, and nothing that this one sends has to wait for it.
+        // While areas run, the tapes of the others grow all the time, and nothing that this one sends has to wait for it. Where it does, because the server thread has reached an area
+        // and may send to those who are there, or take them away, Lane notes the tapes when that area comes to rest, and before it goes on.
         final Tape own = here == null ? null : here.ofAreaThread ? here.turn.tape : here.turn.tape == null && here.area != null && Areas.isAsking() && !PluginChannels.isSending() ? Tape.MAIN : null;
         return (own == null ? this.noteAll() : this.note(this.reader.cursors[own.index])) && this.tasks.offer(task);
     }

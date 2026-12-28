@@ -167,6 +167,14 @@
  
      public void updateStatus(final FullChunkStatus status, final EntityLookup lookup) {
          this.status = status;
+@@ -226,6 +_,7 @@
+         for (int i = 0, size = this.entities.size(); i < size; ++i) {
+             final Entity entity = entities[i];
+ 
++            weft.area.Gate.changesLists(entity); // Weft - areas - before its status is written, and also if it stays as visible as it was: entityStatusChange asks only if that changes
+             final Visibility oldVisibility = EntityLookup.getEntityStatus(entity);
+             ((ChunkSystemEntity)entity).moonrise$setChunkStatus(status);
+             final Visibility newVisibility = EntityLookup.getEntityStatus(entity);
 @@ -238,6 +_,7 @@
          if (!this.entities.add(entity)) {
              return false;
@@ -240,7 +248,7 @@
  
          final EntityCollectionBySection byType = this.entitiesByType.get(entity.getType());
          byType.removeEntity(entity, sectionIndex);
-@@ -301,6 +_,22 @@
+@@ -301,6 +_,26 @@
          this.hardCollidingEntities.getEntities(except, box, into, predicate);
      }
  
@@ -250,8 +258,12 @@
 +        final BasicEntityList<Entity>[] all = this.allEntities.entitiesBySection;
 +        for (int section = 0; section < all.length; ++section) {
 +            final BasicEntityList<Entity> list = all[section];
-+            for (int i = 0, len = list == null ? 0 : list.size(); i < len; ++i) {
-+                if (list.storage[i] instanceof final net.minecraft.world.entity.player.Player player) {
++            if (list == null) {
++                continue;
++            }
++            final Entity[] storage = list.storage; // another thread can put a new one there meanwhile, the size comes before it
++            for (int i = 0, len = Math.min(storage.length, list.size()); i < len; ++i) {
++                if (storage[i] instanceof final net.minecraft.world.entity.player.Player player) {
 +                    into.add(player);
 +                    sections.add(section + this.minSection);
 +                }
@@ -278,7 +290,7 @@
              collection.getEntities(except, box, (List)into, (Predicate)predicate);
          }
      }
-@@ -370,11 +_,42 @@
+@@ -370,11 +_,46 @@
          EntityCollectionBySection collection = this.entitiesByClass.get(clazz);
          if (collection != null) {
              return collection.getEntitiesLimited(except, box, (List)into, (Predicate)predicate, maxCount);
@@ -304,8 +316,12 @@
 +        final BasicEntityList<Entity>[] sections = (collection != null ? collection : this.allEntities).entitiesBySection;
 +        for (int section = Mth.clamp(minSectionY, this.minSection, this.maxSection); section <= Mth.clamp(maxSectionY, this.minSection, this.maxSection); ++section) {
 +            final BasicEntityList<Entity> list = sections[section - this.minSection];
-+            for (int i = 0, len = list == null ? 0 : list.size(); i < len; ++i) {
-+                if (clazz.isInstance(list.storage[i])) {
++            if (list == null) {
++                continue;
++            }
++            final Entity[] storage = list.storage; // another thread can put a new one there meanwhile, the size comes before it
++            for (int i = 0, len = Math.min(storage.length, list.size()); i < len; ++i) {
++                if (clazz.isInstance(storage[i])) {
 +                    return true;
 +                }
 +            }
@@ -339,3 +355,14 @@
          }
  
          public int indexOf(final E entity) {
+@@ -474,7 +_,9 @@
+             }
+ 
+             if (list == null) {
+-                this.entitiesBySection[sectionIndex] = list = new BasicEntityList<>();
++                list = new BasicEntityList<>();
++                java.lang.invoke.VarHandle.releaseFence(); // Weft - state - EntityLookup.weft$searchShared finds it without a lock, and must not see it before its array
++                this.entitiesBySection[sectionIndex] = list;
+             }
+ 
+             list.add(entity);

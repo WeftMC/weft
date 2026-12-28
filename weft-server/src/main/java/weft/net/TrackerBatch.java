@@ -35,6 +35,13 @@ public final class TrackerBatch implements Runnable {
     public static final class Open {
         private final List<TrackerBatch> batches = new ArrayList<>(); // and some that have been handed over already
         private boolean collecting;
+
+        private void submit() {
+            for (final TrackerBatch batch : this.batches) {
+                batch.submit(false);
+            }
+            this.batches.clear();
+        }
     }
 
     private final Connection connection;
@@ -62,10 +69,14 @@ public final class TrackerBatch implements Runnable {
         if (here != null && here.trackerBatches.collecting) {
             final Open open = here.trackerBatches;
             open.collecting = false;
-            for (final TrackerBatch batch : open.batches) {
-                batch.submit(false);
-            }
-            open.batches.clear();
+            open.submit();
+        }
+    }
+
+    /** Between two entities another thread is let in, which may send something to the same players, or take them into another world. What is collected so far comes first, and the tracker goes on collecting. */
+    public static void handOver(final Here here) {
+        if (!here.trackerBatches.batches.isEmpty()) {
+            here.trackerBatches.submit();
         }
     }
 

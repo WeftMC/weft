@@ -23,6 +23,7 @@ public final class DataMirror {
 
     /** To be called before a copy is used, only with {@link weft.Weft#VERIFY}. */
     public static <T> void verify(final SynchedEntityData data, final EntityDataAccessor<T> key, final T copy) {
-        Verify.check("data", data.get(key).equals(copy), () -> key + " " + data.get(key) + " " + copy);
+        // a plugin can read on a thread of the network while the server writes, as in Paper (GrimAC: isHandRaised): then it gets the one or the other
+        Verify.check("data", data.get(key).equals(copy) || !(Thread.currentThread() instanceof ca.spottedleaf.moonrise.common.util.TickThread), () -> key + " " + data.get(key) + " " + copy + " on " + Thread.currentThread());
     }
 }

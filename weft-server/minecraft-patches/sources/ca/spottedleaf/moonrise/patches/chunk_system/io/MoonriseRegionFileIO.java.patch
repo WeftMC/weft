@@ -144,7 +144,17 @@
                  task.queue();
              });
          }
-@@ -1215,6 +_,7 @@
+@@ -1211,10 +_,17 @@
+             RegionDataController.WriteData writeData = null;
+             boolean failedWrite = false;
+ 
++            // Weft start - save flow - without data the chunk would be taken out of the file
++            if (inProgressWrite.throwable != null) {
++                weft.save.Unchanged.writeFailed(); // Weft - unchanged chunks
++                LOGGER.error("Nothing to write for task: " + this.toString(), inProgressWrite.throwable);
++            } else
++            // Weft end - save flow
+             try {
                  writeData = this.regionDataController.startWrite(this.chunkX, this.chunkZ, write);
              } catch (final Throwable thr) {
                  failedWrite = thr instanceof IOException;

@@ -86,6 +86,9 @@ public final class Here {
     /** Listeners have run for the turn that this area thread is at, see {@link weft.lane.Lane#endAction}. Written by the main thread while this one stands at the call, and by this one. */
     public volatile boolean speaks;
 
+    /** This area thread runs a packet for the hands of a player, because nobody seems to listen to anything about them. See {@link weft.lane.Steps#isHands}. */
+    public boolean hands;
+
     /** See {@link weft.ai.BrainPlan#started}. */
     public boolean startsBehaviours;
 
@@ -172,6 +175,16 @@ public final class Here {
     public static boolean ownsChunk(final LevelChunk chunk) {
         final Here here = orNull();
         return here == null || here.area == null || !here.area.ownsLists() || chunk.weft$area != null && chunk.weft$area.current() == here.area.current();
+    }
+
+    /** The same for a place, also for a chunk that is loaded but not FULL any more: such a one still says the area that it had then. */
+    public static boolean ownsLand(final net.minecraft.server.level.ServerLevel level, final int chunkX, final int chunkZ) {
+        final Here here = orNull();
+        if (here == null || here.area == null || !here.area.ownsLists()) {
+            return true;
+        }
+        final Area area = level.weft$areas.at(chunkX, chunkZ);
+        return area != null && area.current() == here.area.current();
     }
 
     /** From now on this thread does the work of the area. Waits while the main thread wants the area at rest. */

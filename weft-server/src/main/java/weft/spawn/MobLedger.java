@@ -288,6 +288,10 @@ public final class MobLedger {
                 for (final ServerPlayer player : this.level.moonrise$getNearbyPlayers().weft$players()) {
                     take(player);
                 }
+            } else {
+                for (final ServerPlayer player : this.level.weft$areas.unlisted()) { // of no area's list. Paper never begins from 0 again for them
+                    take(player);
+                }
             }
             final int[] counts = this.inLevel.clone();
             final PotentialCalculator potential = new PotentialCalculator();

@@ -216,11 +216,10 @@
      }
  
      @io.papermc.paper.annotation.DoNotUse @Deprecated // Paper - Add PlayerShieldDisableEvent
-@@ -1574,6 +_,17 @@
- 
+@@ -1575,6 +_,17 @@
      public void displayClientMessage(Component chatComponent, boolean actionBar) {
      }
-+
+ 
 +    // Weft start - count without a search
 +    /** @param clock the index of the statistic in Stats.weft$CLOCKS */
 +    private void weft$awardClock(int clock, ResourceLocation statKey) {
@@ -231,6 +230,15 @@
 +        }
 +    }
 +    // Weft end - count without a search
- 
++
      public void awardStat(ResourceLocation statKey) {
          this.awardStat(Stats.CUSTOM.get(statKey));
+     }
+@@ -1969,6 +_,7 @@
+     }
+ 
+     public boolean setEntityOnShoulder(CompoundTag entityCompound) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - in the turn of the parrot, and it asks first whether the shoulder is free
+         if (this.isPassenger() || !this.onGround() || this.isInWater() || this.isInPowderSnow) {
+             return false;
+         } else if (this.getShoulderEntityLeft().isEmpty()) {

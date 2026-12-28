@@ -24,6 +24,7 @@ import weft.kinds.LandAhead;
 import weft.lane.HandOver;
 import weft.lane.Lane;
 import weft.lane.LaneStats;
+import weft.lane.PluginChannels;
 import weft.lane.PluginTurns;
 import weft.net.Tape;
 import weft.state.Shared;
@@ -208,7 +209,7 @@ public final class AreaRun {
                 }
                 weft.engine.LongTicks.areas(() -> describe(crowded, loud, work.areas));
                 if (parallel) {
-                    Tape.handOver(); // and the other way round: what the areas have sent comes before what this thread sends to the same players from now on
+                    handOver(); // and the other way round: what the areas have sent comes before what this thread sends to the same players from now on
                 }
                 work.rethrow();
                 if (trial != null) {
@@ -304,7 +305,7 @@ public final class AreaRun {
     private static Area[] sorted(final List<ServerLevel> levels) {
         int size = 0;
         for (final ServerLevel level : levels) {
-            size += level.weft$areas.slate.count - 1;
+            size += Math.max(level.weft$areas.slate.count - 1, 0); // 0 areas: its very first front has failed
         }
         final long[] keys = new long[size]; // the cost in the upper bits, and below which one it is: the objects are not looked at
         int next = 0;
@@ -323,7 +324,7 @@ public final class AreaRun {
                     sorted[i] = level.weft$areas.all().get(place);
                     break;
                 }
-                place -= level.weft$areas.slate.count - 1;
+                place -= Math.max(level.weft$areas.slate.count - 1, 0);
             }
         }
         return sorted;
@@ -457,6 +458,16 @@ public final class AreaRun {
         return cost / gain + Math.max(server, Math.max(next, (all - cost) / threads)) <= (before ? 1.05 : 0.95) * Math.max(server, Math.max(cost, all / threads));
     }
 
+    /**
+     * Main thread, when no area runs any more and before a crowded one does: what the others have on their tapes, and what they have put down for this thread because a plugin has made the channel.
+     * {@link Lane#serveUntil} sends the latter only if somebody was still at work when this thread was done. Without this a crowded area sends past it: a player who has changed the world in between
+     * would get the entities of the old one after those of the new one.
+     */
+    static void handOver() {
+        Tape.handOver();
+        PluginChannels.sendAll();
+    }
+
     private static void runCrowded(final Area area) {
         final long before = area.cost;
         final double firstHalf = before == 0L ? 1.0 : (double)area.took / before; // as one thread had it last
@@ -464,6 +475,9 @@ public final class AreaRun {
         final long clock = Team.clockNanos;
         final long work = Team.workNanos;
         Timings.startAreas();
+        if (weft.Weft.VERIFY) {
+            weft.Verify.check("putdown.crowd", !PluginChannels.isWaiting(), () -> "packets of other areas are still put down, and what " + area + " sends goes past them");
+        }
         Areas.askInPass(false); // nobody else runs, but in the turns
         halvesDone = false;
         try {

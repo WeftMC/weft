@@ -247,7 +247,7 @@
 +    /** The same for an item on the ground, see weft.entity.ItemRest. */
 +    public final boolean weft$lies() {
 +        return this.onGround && this.removalReason == null && this.vehicle == null && this.passengers.isEmpty() && this.fallDistance == 0.0F && this.stuckSpeedMultiplier == Vec3.ZERO && !this.noPhysics
-+            && this.boardingCooldown == 0 && this.despawnTime < 0 && !this.isInPowderSnow && !this.wasInPowderSnow && !this.hasVisualFire && !this.firstTick;
++            && this.boardingCooldown == 0 && this.despawnTime < 0 && !this.isInPowderSnow && !this.wasInPowderSnow && !this.wasEyeInWater && !this.hasVisualFire && !this.firstTick;
 +    }
 +
 +    // Weft start - bat turn - see weft.entity.BatTurn
@@ -801,24 +801,47 @@
          }
      }
  
-@@ -3259,7 +_,9 @@
+@@ -3259,7 +_,28 @@
          if (this.level() instanceof ServerLevel serverLevel) {
              this.processPortalCooldown();
              if (this.portalProcess != null) {
 +                weft.area.Gate.outside(weft.area.Cause.TELEPORT); // Weft - areas
                  if (this.portalProcess.processPortalTeleportation(serverLevel, this, this.canUsePortal(false))) {
++                    // Weft start - lane - the way out is looked for in the other level, whose areas run, and can be built there
++                    final PortalProcessor weftProcess = this.portalProcess;
++                    final boolean weftRemoved = this.isRemoved();
 +                    weft.team.Team.alone(() -> { // Weft - team
++                    if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.weft$throughPortal(serverLevel, weftProcess, weftRemoved)); return; }
++                    this.weft$throughPortal(serverLevel, weftProcess, weftRemoved);
++                    }); // Weft - team
++                } else if (this.portalProcess.hasExpired()) {
++                    this.portalProcess = null;
++                }
++            }
++        }
++    }
++
++    private void weft$throughPortal(final ServerLevel serverLevel, final PortalProcessor process, final boolean removed) {
++        if (this.portalProcess != process || this.isRemoved() != removed || this.level() != serverLevel) {
++            return; // a listener for somebody else has done something with it while this waited
++        }
++        weft.lane.Lane.reach(this);
++                    // Weft end - lane
                      ProfilerFiller profilerFiller = Profiler.get();
                      profilerFiller.push("portal");
                      this.setPortalCooldown();
-@@ -3273,6 +_,7 @@
+@@ -3273,11 +_,6 @@
                      }
  
                      profilerFiller.pop();
-+                    }); // Weft - team
-                 } else if (this.portalProcess.hasExpired()) {
-                     this.portalProcess = null;
-                 }
+-                } else if (this.portalProcess.hasExpired()) {
+-                    this.portalProcess = null;
+-                }
+-            }
+-        }
+     }
+ 
+     public int getDimensionChangingDelay() {
 @@ -3442,10 +_,12 @@
      }
  
@@ -871,6 +894,22 @@
          // Paper start - Fix item duplication and teleport issues
          if ((!this.isAlive() || !this.valid) && (teleportTransition.newLevel() != this.level)) {
              LOGGER.warn("Illegal Entity Teleport " + this + " to " + teleportTransition.newLevel() + ":" + teleportTransition.position(), new Throwable());
+@@ -3751,6 +_,7 @@
+             if (!to.equals(teleEvent.getTo())) {
+                 to = teleEvent.getTo();
+                 teleportTransition = new TeleportTransition(((org.bukkit.craftbukkit.CraftWorld) to.getWorld()).getHandle(), org.bukkit.craftbukkit.util.CraftLocation.toVec3D(to), Vec3.ZERO, to.getYaw(), to.getPitch(), teleportTransition.missingRespawnBlock(), teleportTransition.asPassenger(), Set.of(), teleportTransition.postTeleportTransition(), teleportTransition.cause());
++                weft.lane.Api.at(teleportTransition.newLevel(), teleportTransition.position().x, teleportTransition.position().z); // Weft - lane - where a listener sends it
+                 // Paper start - Call EntityPortalExitEvent
+                 velocity = Vec3.ZERO;
+             }
+@@ -3768,6 +_,7 @@
+                     to = event.getTo().clone();
+                     velocity = org.bukkit.craftbukkit.util.CraftVector.toNMS(event.getAfter());
+                     teleportTransition = new TeleportTransition(((org.bukkit.craftbukkit.CraftWorld) to.getWorld()).getHandle(), org.bukkit.craftbukkit.util.CraftLocation.toVec3D(to), velocity, to.getYaw(), to.getPitch(), teleportTransition.missingRespawnBlock(), teleportTransition.asPassenger(), Set.of(), teleportTransition.postTeleportTransition(), teleportTransition.cause());
++                    weft.lane.Api.at(teleportTransition.newLevel(), teleportTransition.position().x, teleportTransition.position().z); // Weft - lane - where a listener sends it
+                 }
+             }
+             if (this.isRemoved()) {
 @@ -3835,6 +_,7 @@
              //entity.bukkitEntity = this.getBukkitEntity(); // Paper - forward CraftEntity in teleport command; moved to Entity#restoreFrom
              // CraftBukkit end

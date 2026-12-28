@@ -16,18 +16,22 @@
      }
  
      @Override
-@@ -48,6 +_,7 @@
+@@ -47,7 +_,8 @@
+         // Paper start
          if (io.papermc.paper.configuration.GlobalConfiguration.get().scoreboards.trackPluginScoreboards) {
              scoreboard.registeredGlobally = true;
-             scoreboards.add(scoreboard);
+-            scoreboards.add(scoreboard);
++            synchronized (this.scoreboards) { this.scoreboards.add(scoreboard); } // Weft - several threads look through them
 +            weft.player.BoardIndex.register(scoreboard, scoreboard.board); // Weft - boards by criterion
          }
          // Paper end
          return scoreboard;
-@@ -57,6 +_,7 @@
+@@ -56,7 +_,8 @@
+     // Paper start
      public void registerScoreboardForVanilla(CraftScoreboard scoreboard) {
          org.spigotmc.AsyncCatcher.catchOp("scoreboard registration");
-         scoreboards.add(scoreboard);
+-        scoreboards.add(scoreboard);
++        synchronized (this.scoreboards) { this.scoreboards.add(scoreboard); } // Weft - several threads look through them
 +        weft.player.BoardIndex.register(scoreboard, scoreboard.board); // Weft - boards by criterion
      }
      // Paper end
@@ -45,7 +49,7 @@
  
          // Old objective tracking
          HashSet<Objective> removed = new HashSet<>();
-@@ -108,11 +_,23 @@
+@@ -108,12 +_,24 @@
  
      // CraftBukkit method
      public void removePlayer(CraftPlayer player) {
@@ -60,6 +64,7 @@
  
      // CraftBukkit method
      public void forAllObjectives(ObjectiveCriteria criteria, ScoreHolder holder, Consumer<ScoreAccess> consumer) {
+-        for (CraftScoreboard scoreboard : this.scoreboards) {
 +        // Weft start - boards by criterion
 +        if (weft.player.BoardIndex.SWITCH.on()) {
 +            if (weft.Weft.VERIFY) weft.player.BoardIndex.verify(criteria, this.scoreboards);
@@ -67,6 +72,7 @@
 +            return;
 +        }
 +        // Weft end - boards by criterion
-         for (CraftScoreboard scoreboard : this.scoreboards) {
++        for (CraftScoreboard scoreboard : weft.player.BoardIndex.living(this.scoreboards)) { // Weft - several threads
              Scoreboard board = scoreboard.board;
              board.forAllObjectives(criteria, holder, (score) -> consumer.accept(score));
+         }

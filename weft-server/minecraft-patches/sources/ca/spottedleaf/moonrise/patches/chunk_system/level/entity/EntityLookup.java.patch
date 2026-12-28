@@ -525,7 +525,7 @@
      }
  
      public synchronized void addChunk(final int chunkX, final int chunkZ, final ChunkEntitySlices slices) {
-@@ -909,19 +_,53 @@
+@@ -909,19 +_,54 @@
          final int relIndex = (chunkX & REGION_MASK) | ((chunkZ & REGION_MASK) << REGION_SHIFT);
  
          ChunkSlicesRegion region = this.regions.get(key);
@@ -569,7 +569,8 @@
 +            if (weft.Weft.VERIFY && rows != null) {
 +                boolean same = true;
 +                for (int i = 0; i < this.slices.length; ++i) {
-+                    same &= (rows[i >> REGION_SHIFT] & 1 << i) != 0 || this.slices[i] == null || this.slices[i].weft$count(clazz) == 0;
++                    final ChunkEntitySlices there = this.slices[i]; // read once: a chunk can go at the same time
++                    same &= (rows[i >> REGION_SHIFT] & 1 << i) != 0 || there == null || there.weft$count(clazz) == 0;
 +                }
 +                same |= (moves & 1) != 0 || lookup.weft$movesAfter() != moves; // the search has to be repeated
 +                weft.Verify.check("classcount", same, clazz::getName);

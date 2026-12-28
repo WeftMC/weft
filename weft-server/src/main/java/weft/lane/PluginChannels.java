@@ -131,7 +131,8 @@ public final class PluginChannels {
         return here != null && !here.ofAreaThread && sending == here.turn;
     }
 
-    static boolean isWaiting() {
+    /** Whether something is still put down. While areas run others can add to it at any time. */
+    public static boolean isWaiting() {
         return QUEUE.peek() != null;
     }
 

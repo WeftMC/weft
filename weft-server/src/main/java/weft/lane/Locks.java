@@ -87,13 +87,26 @@ public final class Locks {
         final StackTraceElement[] stack = info.getStackTrace();
         for (final MonitorInfo monitor : info.getLockedMonitors()) {
             int depth = Math.max(0, monitor.getLockedStackDepth());
-            while (depth < stack.length && stack[depth].getClassName().startsWith("java.")) {
+            while (depth < stack.length && (stack[depth].getClassName().startsWith("java.") || stack[depth].getClassName().startsWith("com.google.common."))) {
                 ++depth; // a map of Java that locks one of its bins: who has called it?
             }
-            if (depth < stack.length && "app".equals(stack[depth].getClassLoaderName())) { // plugins have loaders of their own. No area ever waits for what they hold
+            if (depth < stack.length && stack[depth].getClassName().equals(net.minecraft.world.inventory.AbstractContainerMenu.class.getName()) && monitor.getClassName().startsWith("com.google.common.base.Suppliers")) {
+                continue; // triggerSlotListeners makes one for each copy of an item: no other thread knows it
+            }
+            if (depth < stack.length && isOfServer(stack[depth].getClassName())) { // plugins have loaders of their own. No area ever waits for what they hold
                 return monitor.getClassName() + " taken in " + stack[depth];
             }
         }
         return null;
+    }
+
+    /** The name of the loader would not say it: only a jar of quick-jar.sh has the one that is called "app", that of Paperclip has none. */
+    private static boolean isOfServer(final String name) {
+        try {
+            Class.forName(name, false, Locks.class.getClassLoader());
+            return true;
+        } catch (final ClassNotFoundException | LinkageError none) {
+            return false;
+        }
     }
 }

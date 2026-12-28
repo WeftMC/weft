@@ -36,6 +36,7 @@ import weft.lane.HandOver;
 import weft.lane.Lane;
 import weft.lane.PluginBlocks;
 import weft.lane.PluginTurns;
+import weft.lane.Steps;
 import weft.net.Tape;
 import weft.state.Shared;
 import weft.state.TurnState;
@@ -78,13 +79,16 @@ public final class PacketRound {
 
         final ServerGamePacketListenerImpl listener;
         final boolean local;
+        /** Whether he does something with what he has in his hands, or with a block. Not for a hit: that is a step of its own, {@link weft.lane.Steps#hit}. */
+        private final boolean hands;
         /** Null when it has been handled. By the server thread, or while areas run by whoever has the area of the player. */
         @Nullable
         private Runnable handler;
 
-        Queued(final ServerGamePacketListenerImpl listener, final boolean local, final Runnable handler) {
+        Queued(final ServerGamePacketListenerImpl listener, final boolean local, final boolean hands, final Runnable handler) {
             this.listener = listener;
             this.local = local;
+            this.hands = hands;
             this.handler = handler;
         }
 
@@ -94,7 +98,19 @@ public final class PacketRound {
             if (handler != null) {
                 this.handler = null;
                 this.listener.weft$packets.remove(this); // the first one
-                handler.run();
+                if (!this.hands || !Here.onAreaThread()) {
+                    handler.run();
+                } else if (Steps.isHands()) {
+                    Lane.call(handler); // as a whole: no listener for somebody else comes between the event and what is written after it
+                } else {
+                    final Here here = Here.now();
+                    here.hands = true;
+                    try {
+                        handler.run();
+                    } finally {
+                        here.hands = false;
+                    }
+                }
             }
         }
     }
@@ -202,7 +218,7 @@ public final class PacketRound {
         if (!Areas.ENABLED || !(listener instanceof final ServerGamePacketListenerImpl game)) {
             return handler;
         }
-        final Queued queued = new Queued(game, isLocal(packet) && !PluginTurns.isOfPlugin(game.connection, game), handler);
+        final Queued queued = new Queued(game, isLocal(packet) && !PluginTurns.isOfPlugin(game.connection, game), isOfHands(packet), handler);
         game.weft$packets.add(queued);
         return queued;
     }
@@ -212,7 +228,7 @@ public final class PacketRound {
         if (!Areas.ENABLED || MinecraftServer.getServer().isSameThread()) {
             return handler; // it is run at once
         }
-        final Queued queued = new Queued(listener, false, handler);
+        final Queued queued = new Queued(listener, false, false, handler);
         listener.weft$packets.add(queued);
         return queued;
     }
@@ -223,6 +239,11 @@ public final class PacketRound {
             || packet instanceof ServerboundSwingPacket || packet instanceof ServerboundSetCarriedItemPacket || packet instanceof ServerboundChunkBatchReceivedPacket
             || DEEDS.on() && !PluginBlocks.any && (packet instanceof ServerboundPlayerActionPacket || packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
             || packet instanceof ServerboundInteractPacket || packet instanceof ServerboundPlayerCommandPacket);
+    }
+
+    private static boolean isOfHands(final Packet<?> packet) {
+        return packet instanceof ServerboundPlayerActionPacket || packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
+            || packet instanceof final ServerboundInteractPacket with && !with.weft$isAttack();
     }
 
     /** Main thread, when the areas are done: whether so many packets will probably wait at the end of the tick that all threads are needed again. */

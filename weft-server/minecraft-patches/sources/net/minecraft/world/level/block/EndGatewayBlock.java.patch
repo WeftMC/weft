@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/EndGatewayBlock.java
++++ b/net/minecraft/world/level/block/EndGatewayBlock.java
+@@ -107,6 +_,7 @@
+     @Override
+     public TeleportTransition getPortalDestination(ServerLevel level, Entity entity, BlockPos pos) {
+         if (level.getBlockEntity(pos) instanceof TheEndGatewayBlockEntity theEndGatewayBlockEntity) {
++            weft.lane.Lane.reach(level); // Weft - lane - it may have to look for its way out, or to build it
+             Vec3 portalPosition = theEndGatewayBlockEntity.getPortalPosition(level, pos);
+             if (portalPosition == null) {
+                 return null;

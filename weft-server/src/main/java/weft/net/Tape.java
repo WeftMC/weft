@@ -415,8 +415,7 @@ public final class Tape {
         final PlayerNumbers numbers = level.getChunkSource().chunkMap.weft$numbers;
         final ServerPlayerConnection[] connections = numbers.connections();
         final long[] bits = new long[connections.length >> 6];
-        for (int i = 0, size = players.size(); i < size; ++i) {
-            final ServerPlayer player = players.get(i);
+        for (final ServerPlayer player : players) { // not by index: the server thread takes somebody out meanwhile who dies, leaves or changes the world
             if (player == except || player.level().dimension() != dimension) {
                 continue;
             }
@@ -667,12 +666,32 @@ public final class Tape {
         }
         synchronized (Tape.class) { // a new reader begins with the segment of now, see start()
             this.behind.add(last);
-            final long read = TapeReader.passed(this);
-            for (Segment segment; (segment = this.behind.peek()) != null && segment.first + segment.size <= read; ) {
-                this.behind.remove();
-                segment.next = null;
+            this.cut();
+        }
+    }
+
+    /** With the lock. */
+    private void cut() {
+        final long read = TapeReader.passed(this);
+        for (Segment segment; (segment = this.behind.peek()) != null && segment.first + segment.size <= read; ) {
+            this.behind.remove();
+            segment.next = null;
+        }
+    }
+
+    /** From time to time, by the server thread, when no area runs: nobody holds on to what was sent long ago, nor to those who got it. Also when nothing has been sent since, as after the last player has left. */
+    void clean() {
+        if (this.size != 0) {
+            this.turn();
+        } else if (!this.behind.isEmpty()) {
+            synchronized (Tape.class) {
+                this.cut();
             }
         }
+    }
+
+    boolean isClean() {
+        return this.size == 0 && this.behind.isEmpty();
     }
 
     private void finish(final int index, final Audience audience, final Roster roster) {
@@ -765,11 +784,9 @@ public final class Tape {
         }
         MAIN.news = false;
         final boolean clean = (++ticks & 63) == 0;
-        if (clean) { // nobody holds on to what was sent long ago
+        if (clean) {
             for (final Tape tape : Tape.all) {
-                if (tape.size != 0) {
-                    tape.turn();
-                }
+                tape.clean();
             }
             for (final ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
                 level.getChunkSource().chunkMap.weft$numbers.forgetRoster();

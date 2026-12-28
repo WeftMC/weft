@@ -237,6 +237,11 @@ final class Kind {
         return kind.seen ? kind : null;
     }
 
+    /** By its class only. Also for one that is still in its constructor: that has no brain and no place yet, so {@link #of} may not look at it. */
+    static boolean isOfPlugin(final Entity entity) {
+        return CACHE.get(entity.getClass()).ofPlugin;
+    }
+
     static Kind of(final Entity entity) {
         final Kind kind = CACHE.get(entity.getClass());
         if (!kind.seen) {

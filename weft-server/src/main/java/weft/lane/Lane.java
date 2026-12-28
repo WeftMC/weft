@@ -194,7 +194,17 @@ public final class Lane {
             throw WeftAbort.INSTANCE;
         }
         if (event.getHandlers().getRegisteredListeners().length != 0) {
-            call(here, () -> Bukkit.getPluginManager().callEvent(event), event);
+            if (here.hands) {
+                Steps.heard(event);
+            }
+            final Entity subject = here.ofAreaThread ? Steps.subject(event) : null;
+            call(here, () -> {
+                if (subject != null && subject.isRemoved()) {
+                    ((org.bukkit.event.Cancellable)event).setCancelled(true); // it has gone while this thread waited: then this has never happened
+                    return;
+                }
+                Bukkit.getPluginManager().callEvent(event);
+            }, event);
         }
     }
 
@@ -533,8 +543,28 @@ public final class Lane {
         await(area, FOR_EVER);
     }
 
-    /** @return whether it is at rest before this time */
+    /** @return whether it is at rest before this time. Then all that has been sent there comes before what this thread sends to the same players from now on */
     private static boolean await(final Area area, final long until) {
+        final boolean rests = awaitRest(area, until);
+        if (rests && area.tape() != null) {
+            weft.net.Tape.handOver(area.tape());
+        }
+        return rests;
+    }
+
+    /** Server thread: a player has come to an area. If it is one of its own, nothing had to be reached, and what the turn has written has to come first all the same. */
+    private static boolean playerMoved;
+
+    public static void playerMoved() {
+        playerMoved = true;
+    }
+
+    /** What a turn has written that has reached areas comes before what these send to the same players from now on: called before they go on. In a turn for somebody else it was on his tape. */
+    private static void passOn(@Nullable final weft.net.Tape tape) {
+        weft.net.Tape.handOver(tape == null ? weft.net.Tape.MAIN : tape);
+    }
+
+    private static boolean awaitRest(final Area area, final long until) {
         if (area.isAtRest()) {
             LaneStats.reached(0L);
             return true;
@@ -964,6 +994,7 @@ public final class Lane {
             here.startsBehaviours = startsBehaviours;
             inLane = outerLane;
             floor = reached;
+            passOn(call.here.turn.tape);
             over();
             floor = before;
             everything = outerEverything;
@@ -1040,6 +1071,10 @@ public final class Lane {
         }
         serving = call.outer;
         here.area = area;
+        if (REACHED.size() > floor || playerMoved) {
+            playerMoved = false;
+            passOn(call.here.turn.tape);
+        }
         over();
         if (team != null && !wide) {
             team.go();
@@ -1115,6 +1150,7 @@ public final class Lane {
         }
         loan.over = true;
         call.here.loan = null; // he waits for the release, or has left the area and looks at the loan only once at a time
+        passOn(call.here.turn.tape);
         area.release();
         LaneStats.lent(System.nanoTime() - start);
     }
@@ -1173,6 +1209,7 @@ public final class Lane {
                 Shared.reached();
             }
             everything = false;
+            passOn(Here.now().turn.tape);
             for (int i = REACHED.size() - 1; i >= floor; --i) {
                 REACHED.remove(i).release();
             }
@@ -1244,6 +1281,7 @@ public final class Lane {
             over();
         }
         if (CALLS.get() != null && !Team.holdsCalls()) {
+            weft.net.TrackerBatch.handOver(here);
             serveBetween(here);
         }
     }

@@ -241,7 +241,8 @@ public abstract class TrackedViewers {
             return null; // may have its own answers for canSee
         }
         final ChunkAudience.Range range = ChunkAudience.of(chunk, players, blocks, view);
-        if (range == null || !this.weft$place(entity, chunk) || !this.weft$count(seenBy, view)) {
+        // The place last: if this gives up after it, the margin of weft$remember would be compared with a way that has just been forgotten.
+        if (range == null || !this.weft$count(seenBy, view) || !this.weft$place(entity, chunk)) {
             return null;
         }
         if (this.weft$isCheck(view)) {
@@ -270,7 +271,9 @@ public abstract class TrackedViewers {
     /** See {@link IdleScan#prepare}. */
     final int weft$touchBits() {
         final long[] bits = this.weft$range == null ? null : this.weft$bits;
-        return bits == null ? 0 : (int) bits[0];
+        // An area that has just come to be has a view that has not looked at its players yet, with no words. If something is sent about an entity that nobody sees before that,
+        // weft$audience makes bits of that length, and the range from the old area is still there. weft$sameAudience does not use them: the layout is another one.
+        return bits == null || bits.length == 0 ? 0 : (int) bits[0];
     }
 
     /** {@link ViewTracker#isHidden}, asked once until somebody hides or shows something. */
@@ -423,7 +426,7 @@ public abstract class TrackedViewers {
         if (this.weft$audience != null && this.weft$layout == view.layout) {
             if (Weft.VERIFY) {
                 final Audience known = this.weft$audience;
-                Verify.check("tape.audience", view.numbers.areAll(known, seenBy), () -> "kept " + known.size() + " viewers, there are " + seenBy.size());
+                Verify.check("tape.audience", view.numbers.areAll(known, seenBy), () -> "kept " + known.size() + " viewers, there are " + seenBy.size() + ":" + view.numbers.difference(known, seenBy) + " of " + this);
             }
             return this.weft$audience;
         }

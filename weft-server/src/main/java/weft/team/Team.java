@@ -614,6 +614,13 @@ public final class Team implements Watcher {
         return ENABLED && running && TEAM.round.isOfPlayers() && Here.now().turn.member != null;
     }
 
+    /** Server thread, in listeners or in what it does for a turn: nobody else runs until that is over. Nothing if no team is at work. */
+    public static void restBeside() {
+        if (isRunning() && !Here.onAreaThread()) {
+            TEAM.rest(Here.now());
+        }
+    }
+
     /**
      * For something so rare and so far-reaching that nobody has looked at what it touches: a death of a player, a journey to another world. The main thread does it while all others
      * rest. Without a team it just runs.
@@ -2403,7 +2410,7 @@ public final class Team implements Watcher {
             return true;
         }
         final int place = this.plan.placeOf(entity);
-        if (place < 0 ? Kind.of(entity).ofPlugin || !this.plan.mayWrite(member.place, entity) && !isUnborn(entity) : this.plan.kinds[place].ofPlugin || !this.plan.mayWrite(member.place, place)) {
+        if (place < 0 ? Kind.isOfPlugin(entity) || !this.plan.mayWrite(member.place, entity) && !isUnborn(entity) : this.plan.kinds[place].ofPlugin || !this.plan.mayWrite(member.place, place)) {
             return false;
         }
         return this.listening == null || this.stopped || this.holdBeside(member, entity);

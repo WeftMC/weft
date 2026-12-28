@@ -75,6 +75,14 @@
          UUID uuid = gameProfile.getId();
          List<ServerPlayer> list = Lists.newArrayList();
  
+@@ -766,6 +_,7 @@
+         serverPlayer.unsetRemoved();
+         serverPlayer.setShiftKeyDown(false);
+         Vec3 vec3 = teleportTransition.position();
++        weft.lane.Api.at(level, vec3.x, vec3.z); // Weft - lane - Gate.comesTo asks only where the chunk has other coordinates than the one that he comes from
+         serverPlayer.forceSetPositionRotation(vec3.x, vec3.y, vec3.z, teleportTransition.yRot(), teleportTransition.xRot());
+         level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.POST_TELEPORT, new net.minecraft.world.level.ChunkPos(net.minecraft.util.Mth.floor(vec3.x()) >> 4, net.minecraft.util.Mth.floor(vec3.z()) >> 4), 1, player.getId()); // Paper - post teleport ticket type
+         // CraftBukkit end
 @@ -841,6 +_,7 @@
          // Save player file again if they were disconnected
          if (player.connection.isDisconnected()) {
@@ -121,10 +129,12 @@
                  continue;
              }
              ((ServerPlayer) this.players.get(i)).connection.send(packet);
-@@ -1046,6 +_,21 @@
+@@ -1046,8 +_,22 @@
      }
  
      public void broadcast(@Nullable Player except, double x, double y, double z, double radius, ResourceKey<Level> dimension, Packet<?> packet) {
+-        for (int i = 0; i < this.players.size(); i++) {
+-            ServerPlayer serverPlayer = this.players.get(i);
 +        // Weft start - receivers by place
 +        final ServerLevel weftLevel = weft.entity.PlayerIndex.RECEIVERS.on() && this.players instanceof weft.entity.OnlinePlayers ? this.server.getLevel(dimension) : null;
 +        final ServerPlayer[] receivers = weftLevel == null ? null : weftLevel.weft$receivers((weft.entity.OnlinePlayers)this.players, x, y, z, radius);
@@ -140,9 +150,10 @@
 +        }
 +        // Weft end - receivers by place
 +        if (weftTape != null && weftTape.broadcast(this.players, except, x, y, z, radius, dimension, packet)) return; // Weft - tape
-         for (int i = 0; i < this.players.size(); i++) {
-             ServerPlayer serverPlayer = this.players.get(i);
++        for (ServerPlayer serverPlayer : this.players) { // Weft - state - not by index: the server thread takes somebody out meanwhile
              // CraftBukkit start - Test if player receiving packet can see the source of the packet
+             if (except != null && !serverPlayer.getBukkitEntity().canSee(except.getBukkitEntity())) {
+                continue;
 @@ -1067,22 +_,33 @@
      public void saveAll() {
          // Paper start - Incremental chunk and player saving

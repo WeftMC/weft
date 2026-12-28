@@ -1,0 +1,11 @@
+--- a/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
++++ b/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
+@@ -83,6 +_,8 @@
+         return level.getEntityOrPart(this.entityId);
+     }
+ 
++    public boolean weft$isAttack() { return this.action == ATTACK_ACTION; } // Weft - lane
++
+     public boolean isUsingSecondaryAction() {
+         return this.usingSecondaryAction;
+     }

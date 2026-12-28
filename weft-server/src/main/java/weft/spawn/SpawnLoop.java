@@ -685,10 +685,27 @@ public final class SpawnLoop {
     }
 
     private void verifyCaps(final LevelChunk chunk, final int open) {
-        for (final MobCategory category : this.categories) {
-            final int maxSpawns = this.maxSpawns(chunk, category);
-            Verify.check("spawncaps", (open >> category.ordinal() & 1) != 0 == maxSpawns > 0, () -> chunk.getPos() + " " + category + ": " + maxSpawns);
+        if (this.ofArea != null && this.level.weft$areas.hasPlayerMoved()) {
+            Verify.check("spawncaps.moved", true, () -> ""); // known, see there. Only counted
+            return;
         }
+        for (final MobCategory category : this.categories) {
+            final int room = this.maxSpawns(chunk, category);
+            Verify.check("spawncaps", (open >> category.ordinal() & 1) != 0 == room > 0, () -> chunk.getPos() + " " + category + ": " + room + this.counting(chunk, category));
+        }
+    }
+
+    /** Verify mode: who counts the mobs of this chunk. */
+    private String counting(final LevelChunk chunk, final MobCategory category) {
+        final StringBuilder text = new StringBuilder(" for ").append(this.ofArea == null ? null : this.ofArea.area()).append(':');
+        final ReferenceList<ServerPlayer> players = this.level.moonrise$getNearbyPlayers().getPlayers(chunk.getPos(), NearbyPlayers.NearbyMapType.TICK_VIEW_DISTANCE);
+        if (players != null) {
+            for (final ServerPlayer player : players) {
+                text.append(' ').append(player.getScoreboardName()).append(" (").append(player.getClass().getSimpleName()).append(") at ").append(player.chunkPosition()).append(" of ").append(player.weft$area).append(" has ")
+                    .append(player.mobCounts[category.ordinal()]).append('+').append(player.mobBackoffCounts[category.ordinal()]).append(", full ").append(player.weft$fullCategories).append(player.isRemoved() ? ", removed;" : ";");
+            }
+        }
+        return text.toString();
     }
 
     /** @param open  the wanted categories with room for more mobs in the opinion of the table */

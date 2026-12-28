@@ -499,9 +499,11 @@ public final class NewChunkLight {
 
     /** Lights the chunk in both ways and compares every array of the 3x3 chunks. What this class has found stays. */
     public static void verify(final LightChunkGetter access, final ChunkAccess chunk, final Boolean[] empty, final SkyStarLightEngine sky, final BlockStarLightEngine block) {
-        final Recorder own = new Recorder(access);
-        final Recorder paper = new Recorder(access);
-        final Arrays3x3 before = new Arrays3x3(access, chunk);
+        // a neighbour can be loaded while this runs: both ways and all three pictures see the same chunks
+        final java.util.Map<Long, LightChunk> seen = new java.util.HashMap<>();
+        final Recorder own = new Recorder(access, seen);
+        final Recorder paper = new Recorder(access, seen);
+        final Arrays3x3 before = new Arrays3x3(own, chunk);
         final NewChunkLight rows = prepare(chunk);
         light(own, chunk, empty.clone(), sky, block, rows);
         if (rows != null) { // how many chunks go which way
@@ -510,10 +512,10 @@ public final class NewChunkLight {
             }
             Verify.check("gen.lightrows blocks by " + (rows.didBlocks ? "rows" : "Starlight"), true, null);
         }
-        final Arrays3x3 result = new Arrays3x3(access, chunk);
+        final Arrays3x3 result = new Arrays3x3(own, chunk);
         before.putBack();
         light(paper, chunk, empty.clone(), sky, block, null);
-        final Arrays3x3 expected = new Arrays3x3(access, chunk);
+        final Arrays3x3 expected = new Arrays3x3(own, chunk);
         expected.compare(result, before, own.told, paper.told);
         result.putBack();
         for (final Runnable told : own.calls) {
@@ -554,13 +556,20 @@ public final class NewChunkLight {
         final java.util.Set<String> told = new java.util.TreeSet<>();
         final List<Runnable> calls = new ArrayList<>();
 
-        Recorder(final LightChunkGetter access) {
+        private final java.util.Map<Long, LightChunk> seen;
+
+        Recorder(final LightChunkGetter access, final java.util.Map<Long, LightChunk> seen) {
             this.access = access;
+            this.seen = seen;
         }
 
         @Override
         public LightChunk getChunkForLighting(final int chunkX, final int chunkZ) {
-            return this.access.getChunkForLighting(chunkX, chunkZ);
+            final long key = net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ);
+            if (!this.seen.containsKey(key)) {
+                this.seen.put(key, this.access.getChunkForLighting(chunkX, chunkZ));
+            }
+            return this.seen.get(key);
         }
 
         @Override

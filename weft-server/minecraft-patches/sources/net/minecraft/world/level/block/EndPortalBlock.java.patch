@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/EndPortalBlock.java
++++ b/net/minecraft/world/level/block/EndPortalBlock.java
+@@ -79,6 +_,7 @@
+         if (level1 == null) {
+             return null;
+         } else {
++            weft.lane.Lane.reach(level1); // Weft - lane - the platform is built there, or a place is looked for
+             boolean flag = resourceKey == Level.END;
+             BlockPos blockPos = flag ? ServerLevel.END_SPAWN_POINT : level1.getSharedSpawnPos();
+             Vec3 bottomCenter = blockPos.getBottomCenter();

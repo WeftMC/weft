@@ -67,6 +67,20 @@
          this.markUnsaved();
      }
  
+@@ -349,6 +_,13 @@
+         }
+     }
+ 
++    // Weft start - save flow
++    /** Its data could not be made: it is due at the next save again. In Paper it would count as saved until somebody changes it. Any thread, so nobody is told. */
++    public final void weft$notWritten() {
++        this.unsaved = true;
++    }
++    // Weft end - save flow
++
+     public boolean isUnsaved() {
+         return this.unsaved || this.persistentDataContainer.dirty(); // CraftBukkit - SPIGOT-6814: chunk is unsaved if pdc was mutated
+     }
 @@ -472,6 +_,7 @@
      public void setLightCorrect(boolean lightCorrect) {
          this.isLightCorrect = lightCorrect;

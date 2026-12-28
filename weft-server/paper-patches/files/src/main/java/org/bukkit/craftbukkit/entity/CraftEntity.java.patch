@@ -60,11 +60,12 @@
          // Paper end
          Preconditions.checkArgument(location != null, "location cannot be null");
          location.checkFinite();
-@@ -272,6 +_,7 @@
+@@ -272,6 +_,8 @@
          }
          location = event.getTo();
          // Paper end
 +        weft.lane.Api.at(location.getWorld() == null ? null : ((CraftWorld) location.getWorld()).getHandle(), location); // Weft - lane - where it goes
++        weft.player.FirstTick.bringChunk(((CraftWorld) (location.getWorld() == null ? this.getWorld() : location.getWorld())).getHandle(), location.getBlockX() >> 4, location.getBlockZ() >> 4); // Weft - first tick of a player
  
          // If this entity is riding another entity, we must dismount before teleporting.
          if (dismount) this.entity.stopRiding(); // Paper - Teleport passenger API

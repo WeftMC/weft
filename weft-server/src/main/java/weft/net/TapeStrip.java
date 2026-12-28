@@ -7,6 +7,8 @@ import java.util.Set;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -33,7 +35,7 @@ public final class TapeStrip {
     static boolean waits;
 
     /** What is not for the tape. The main thread does it when its turn has come. */
-    private interface Step extends Runnable {
+    interface Step extends Runnable {
     }
 
     private record Single(Connection receiver, Packet<?> packet, @Nullable PacketSendListener listener, boolean flush) implements Step {
@@ -118,12 +120,17 @@ public final class TapeStrip {
     Audience[] audiences = new Audience[256];
     int size;
     private int end;
+    /** See {@link TapeStrips#inOrder}: how many times that was called before the last of these packets, and where the first one after each of them is. */
+    int part;
+    int[] parts = new int[16];
+    private final TapeStrips all;
     /** One of them is not only a packet: it looks at the server when its turn has come. */
     boolean looks;
     /** There is a {@link Shown} in it. */
     private boolean shows;
 
-    TapeStrip(final int slot) {
+    TapeStrip(final TapeStrips all, final int slot) {
+        this.all = all;
         this.slot = slot;
     }
 
@@ -166,6 +173,9 @@ public final class TapeStrip {
             }
             return false;
         }
+        if (packet instanceof ClientboundRespawnPacket || packet instanceof ClientboundPlayerPositionPacket) {
+            TapeStrips.inOrder();
+        }
         strip.add(new Single(receiver, packet, listener, flush));
         return true;
     }
@@ -206,13 +216,17 @@ public final class TapeStrip {
         return this.from == this.size ? 0L : (long)(this.slot + 1) << 48 | (long)this.from << 24 | this.size;
     }
 
-    private void add(final Object packet) {
+    void add(final Object packet) {
         final int index = this.next(0);
         this.packets[index] = packet;
         this.finish(index, null);
     }
 
     private int next(final int bytes) {
+        final int part = this.all.part;
+        if (part != this.part) {
+            this.turnTo(part);
+        }
         if (this.size == this.ends.length) {
             final int more = this.size * 2;
             this.ends = Arrays.copyOf(this.ends, more);
@@ -223,6 +237,20 @@ public final class TapeStrip {
             this.bytes = Arrays.copyOf(this.bytes, this.bytes.length * 2);
         }
         return this.size;
+    }
+
+    private void turnTo(final int part) {
+        if (part >= this.parts.length) {
+            this.parts = Arrays.copyOf(this.parts, Math.max(part + 1, this.parts.length * 2));
+        }
+        while (this.part < part) {
+            this.parts[++this.part] = this.size;
+        }
+    }
+
+    /** Where the packets of this part begin. */
+    int from(final int part) {
+        return part > this.part ? this.size : part == 0 ? 0 : this.parts[part];
     }
 
     private void finish(final int index, @Nullable final Audience audience) {
@@ -333,6 +361,7 @@ public final class TapeStrip {
         Arrays.fill(this.audiences, 0, this.size, null);
         this.size = 0;
         this.end = 0;
+        this.part = 0;
         this.looks = this.shows = false;
         this.numbers = null;
         this.roster = null;

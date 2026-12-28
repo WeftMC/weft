@@ -258,7 +258,7 @@
              }
          });
      }
-@@ -1677,6 +_,23 @@
+@@ -1677,6 +_,33 @@
  
      private static final MoonriseRegionFileIO.RegionFileType[] REGION_FILE_TYPES = MoonriseRegionFileIO.RegionFileType.values();
  
@@ -271,10 +271,20 @@
 +        final PoiChunk poi = this.getPoiChunk();
 +        final ChunkEntitySlices entities = this.getEntityChunk();
 +        final boolean hasEntities = entities != null && !entities.isTransient() && (!this.lastEntitySaveNull || entities.weft$size() != 0);
-+        return (!weft.save.Unchanged.isSaved(chunk) || poi != null && poi.isDirty() || hasEntities) && weft.area.AreaRun.saveLater(chunk.weft$area, () -> {
-+            if (this.getCurrentChunk() == chunk && weft.area.Here.ownsChunk(chunk)) { // else it was unloaded meanwhile, and saved then
-+                this.save(false);
++        return (!weft.save.Unchanged.isSaved(chunk) || poi != null && poi.isDirty() || hasEntities) && weft.area.AreaRun.saveLater(this.world.weft$areas.at(this.chunkX, this.chunkZ), () -> { // by its place: a chunk that is not FULL any more still says the area that it had then
++            if (this.getCurrentChunk() != chunk) {
++                return; // it was unloaded meanwhile, and saved then
 +            }
++            if (weft.area.Here.ownsLand(this.world, this.chunkX, this.chunkZ)) {
++                this.save(false);
++                return;
++            }
++            weft.lane.Lane.call(() -> { // the land has gone to another area since
++                weft.lane.Lane.reach(this.world, this.chunkX, this.chunkZ);
++                if (this.getCurrentChunk() == chunk) {
++                    this.save(false);
++                }
++            });
 +        });
 +    }
 +    // Weft end - areas
@@ -326,7 +336,7 @@
 +            final weft.save.SaveFlow.Load weft$load = weft.save.SaveFlow.load(chunkData);
 +            final Runnable run = new weft.save.SaveFlow.Pack(chunkData, weft$before, weft$after, weft$load, completable, !unloading ? null : (final CompoundTag data) -> {
 +                NewChunkHolder.this.completeAsyncUnloadDataSave(MoonriseRegionFileIO.RegionFileType.CHUNK_DATA, data);
-+            });
++            }, unloading ? null : chunk::weft$notWritten);
 +            // Weft end - save flow
  
              final PrioritisedExecutor.PrioritisedTask task;

@@ -1,0 +1,27 @@
+--- a/net/minecraft/world/level/storage/CommandStorage.java
++++ b/net/minecraft/world/level/storage/CommandStorage.java
+@@ -1,6 +_,5 @@
+ package net.minecraft.world.level.storage;
+ 
+-import com.google.common.collect.Maps;
+ import java.util.Map;
+ import java.util.stream.Stream;
+ import net.minecraft.core.HolderLookup;
+@@ -11,7 +_,7 @@
+ 
+ public class CommandStorage {
+     private static final String ID_PREFIX = "command_storage_";
+-    private final Map<String, CommandStorage.Container> namespaces = Maps.newHashMap();
++    private final Map<String, CommandStorage.Container> namespaces = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state - loot tables of several areas ask it, and the first one who does puts something in
+     private final DimensionDataStorage storage;
+ 
+     public CommandStorage(DimensionDataStorage storage) {
+@@ -51,7 +_,7 @@
+ 
+     static class Container extends SavedData {
+         private static final String TAG_CONTENTS = "contents";
+-        private final Map<String, CompoundTag> storage = Maps.newHashMap();
++        private final Map<String, CompoundTag> storage = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state
+ 
+         CommandStorage.Container load(CompoundTag compoundTag) {
+             CompoundTag compound = compoundTag.getCompound("contents");

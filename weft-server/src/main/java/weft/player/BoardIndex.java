@@ -80,10 +80,19 @@ public final class BoardIndex {
         }
     }
 
+    /** All boards that somebody has. The collection takes out those that nobody has any more while it is looked through, and several threads look, or the server thread adds one. */
+    public static List<CraftScoreboard> living(final Iterable<CraftScoreboard> all) {
+        synchronized (all) {
+            final List<CraftScoreboard> living = new ArrayList<>();
+            all.forEach(living::add);
+            return living;
+        }
+    }
+
     /** Verify mode: whether the index has the boards with this criterion, in this order. */
     public static void verify(final ObjectiveCriteria criteria, final Iterable<CraftScoreboard> all) {
         final List<CraftScoreboard> expected = new ArrayList<>();
-        for (final CraftScoreboard board : all) {
+        for (final CraftScoreboard board : living(all)) {
             if (board.weft$handle().weft$criteria().contains(criteria)) {
                 expected.add(board);
             }

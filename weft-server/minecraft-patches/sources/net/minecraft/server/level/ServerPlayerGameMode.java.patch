@@ -8,6 +8,14 @@
          gameModeForPlayer.updatePlayerAbilities(this.player.getAbilities());
      }
  
+@@ -312,6 +_,7 @@
+     }
+ 
+     public boolean destroyBlock(BlockPos pos) {
++        if (weft.lane.Steps.isHands()) return weft.lane.Lane.ask(() -> this.destroyBlock(pos)); // Weft - lane - one that was dug for too short a time breaks in the turn of the player, not by a packet
+         BlockState blockState = this.level.getBlockState(pos);
+         // CraftBukkit start - fire BlockBreakEvent
+         org.bukkit.block.Block bblock = org.bukkit.craftbukkit.block.CraftBlock.at(this.level, pos);
 @@ -369,7 +_,7 @@
              } else {
                  // CraftBukkit start

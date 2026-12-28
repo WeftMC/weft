@@ -185,6 +185,8 @@ public final class Area {
 
     /** Its players, in the order of the level. Replaced, not changed. Volatile: threads that do not run the area look at it for packets, see {@link PacketRound#isWaiting}. */
     volatile List<ServerPlayer> players = List.of();
+    /** Who is here and counts only for chunks and mobs, see {@link AreaMap#unlisted}. Written at the front. */
+    List<ServerPlayer> unlisted = List.of();
     @Nullable
     private final TickTable table;
     @Nullable
@@ -232,6 +234,9 @@ public final class Area {
     long subTicks;
     private int nextEntityId;
     private int endEntityId;
+    /** Those that come after them: an area that makes one entity in each tick would throw the rest of a block away each time, and so many ids are used up after some days. */
+    private int laterEntityId;
+    private int endLaterId;
     /** Since the last front, second halves and packets included. */
     private int usedEntityIds;
 
@@ -307,18 +312,28 @@ public final class Area {
     /** How many ids it should be given for the entities of its next tick, or 0 if it has enough. */
     int wantedEntityIds() {
         final int wanted = Math.max(16, 2 * this.usedEntityIds);
-        return this.endEntityId - this.nextEntityId < wanted ? wanted : 0;
+        return this.endEntityId - this.nextEntityId + this.endLaterId - this.laterEntityId < wanted ? wanted : 0;
     }
 
     /** Server thread at the front: ids for the entities that this area may create, so that they do not depend on what other areas do meanwhile. */
     void giveEntityIds(final int wanted) {
-        this.endEntityId = Entity.weft$takeIds(wanted);
-        this.nextEntityId = this.endEntityId - wanted;
+        final int end = Entity.weft$takeIds(wanted);
+        if (this.laterEntityId < this.endLaterId || this.nextEntityId == this.endEntityId) { // what is left of the first ones is only lost if it needs more than ever
+            this.nextEntityId = this.laterEntityId;
+            this.endEntityId = this.endLaterId;
+        }
+        this.laterEntityId = end - wanted;
+        this.endLaterId = end;
     }
 
     /** By whoever runs the area. */
     public int nextEntityId() {
         ++this.usedEntityIds;
+        if (this.nextEntityId == this.endEntityId) {
+            this.nextEntityId = this.laterEntityId;
+            this.endEntityId = this.endLaterId;
+            this.laterEntityId = this.endLaterId = 0;
+        }
         return this.nextEntityId < this.endEntityId ? this.nextEntityId++ : Entity.weft$takeIds(1) - 1;
     }
 
@@ -327,7 +342,12 @@ public final class Area {
         this.subTicks = map.subTicks;
         this.budgets.readFrom(map.slate, this.index);
         this.ticked = 0;
-        this.usedEntityIds = 0; // not at the end of its tick: with many threads its second half comes after that, and the ids would depend on their number
+        this.countEntityIds();
+    }
+
+    /** Not at the end of its tick: with many threads its second half comes after that, and the ids would depend on their number. */
+    void countEntityIds() {
+        this.usedEntityIds = 0;
     }
 
     /** At the end of its tick, by whoever runs it: what the main thread has to know. */
@@ -428,6 +448,7 @@ public final class Area {
      */
     void forget() {
         this.players = List.of();
+        this.unlisted = List.of();
         this.forgetOrder();
         this.connections.clear();
         this.waitingEvents.clear();
@@ -512,6 +533,7 @@ public final class Area {
     /** Between two turns, by the thread that runs the area: here the main thread gets it if it wants it. One volatile read if it does not. */
     public void between(final Here here) {
         if (this.wanted && here.ofAreaThread) {
+            weft.net.TrackerBatch.handOver(here); // the server thread may take one of these players away
             this.rests(State.REST);
             this.awaitRelease();
             this.begin(here);
@@ -548,6 +570,12 @@ public final class Area {
 
     public State state() {
         return this.state;
+    }
+
+    /** While it is at rest: where the thread that runs it, or has run it last, writes. The server thread notes it before it sends anything to those who are here, see {@link weft.lane.Lane#reach(Area)}. */
+    @Nullable
+    public weft.net.Tape tape() {
+        return this.tape;
     }
 
     /** The first half of {@link #want}: the area comes to rest soon, and the main thread has to wait until it {@link #isAtRest is}. */
@@ -660,7 +688,7 @@ public final class Area {
 
     public SpawnLoop spawnLoop() {
         if (this.spawnLoop == null) {
-            this.spawnLoop = new SpawnLoop(this.level.getChunkSource().weft$spawnLoop(), this.table, () -> this.players, this::forEachPlayer);
+            this.spawnLoop = new SpawnLoop(this.level.getChunkSource().weft$spawnLoop(), this.table, this::counting, this::forEachPlayer);
         }
         return this.spawnLoop;
     }
@@ -677,10 +705,28 @@ public final class Area {
         return this.chunkShare != null ? this.chunkShare : this.level.getChunkSource().chunkMap.weft$chunkShare;
     }
 
+    /** For the marks of the chunks: with {@link #unlisted}. */
     public void forEachPlayer(final TickTable.AroundVisitor visitor) {
         for (final ServerPlayer player : this.players) {
             this.level.moonrise$getNearbyPlayers().weft$visitAround(player, visitor);
         }
+        for (final ServerPlayer player : this.unlisted) {
+            this.level.moonrise$getNearbyPlayers().weft$visitAround(player, visitor);
+        }
+    }
+
+    private Iterable<ServerPlayer> counting() {
+        if (this.unlisted.isEmpty()) {
+            return this.players;
+        }
+        final List<ServerPlayer> all = new ArrayList<>(this.players);
+        all.addAll(this.unlisted);
+        return all;
+    }
+
+    /** Who counts only for chunks and mobs, see {@link AreaMap#unlisted}. */
+    public List<ServerPlayer> unlisted() {
+        return this.unlisted;
     }
 
     // ---- entities that come and go. Whoever runs the area, or the server thread

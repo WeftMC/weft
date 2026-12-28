@@ -37,7 +37,7 @@
  
      // CraftBukkit start Added the following
      private final CraftWorld world;
-@@ -153,6 +_,97 @@
+@@ -153,6 +_,110 @@
      public Map<BlockPos, org.bukkit.craftbukkit.block.CraftBlockState> capturedBlockStates = new java.util.LinkedHashMap<>(); // Paper
      public Map<BlockPos, BlockEntity> capturedTileEntities = new java.util.LinkedHashMap<>(); // Paper - Retain block place order when capturing blockstates
      public List<net.minecraft.world.entity.item.ItemEntity> captureDrops;
@@ -76,13 +76,22 @@
 +        return weft.state.Capture.of(all);
 +    }
 +
++    /**
++     * Where something is written has to be where it is looked for afterwards. The server thread can run the turn of an area, with the state of that: if that turn has captured something here already
++     * its capture counts, and what is written into the fields would never be found. The drops of a block were null then.
++     */
++    @Nullable private weft.state.Capture weft$writtenCapture() {
++        return weft.state.Capture.isOwn() ? this.weft$startCapture() : this.weft$capture();
++    }
++
 +    public final boolean weft$capturesTree() {
 +        final weft.state.Capture own = this.weft$capture();
 +        return own == null ? this.captureTreeGeneration : own.tree;
 +    }
 +
 +    public final void weft$captureTree(final boolean capture) {
-+        if (weft.state.Capture.isOwn()) this.weft$startCapture().tree = capture; else this.captureTreeGeneration = capture;
++        final weft.state.Capture own = this.weft$writtenCapture();
++        if (own != null) own.tree = capture; else this.captureTreeGeneration = capture;
 +    }
 +
 +    public final boolean weft$capturesBlocks() {
@@ -91,7 +100,8 @@
 +    }
 +
 +    public final void weft$captureBlocks(final boolean capture) {
-+        if (weft.state.Capture.isOwn()) this.weft$startCapture().blocks = capture; else this.captureBlockStates = capture;
++        final weft.state.Capture own = this.weft$writtenCapture();
++        if (own != null) own.blocks = capture; else this.captureBlockStates = capture;
 +    }
 +
 +    public final boolean weft$isPlaceCancelled() {
@@ -100,7 +110,8 @@
 +    }
 +
 +    public final void weft$placeCancelled(final boolean cancelled) {
-+        if (weft.state.Capture.isOwn()) this.weft$startCapture().placeCancelled = cancelled; else this.isBlockPlaceCancelled = cancelled;
++        final weft.state.Capture own = this.weft$writtenCapture();
++        if (own != null) own.placeCancelled = cancelled; else this.isBlockPlaceCancelled = cancelled;
 +    }
 +
 +    /** While blocks are put back that nobody has seen yet. */
@@ -110,7 +121,8 @@
 +    }
 +
 +    public final void weft$preventPoi(final boolean prevent) {
-+        if (weft.state.Capture.isOwn()) this.weft$startCapture().poiPrevented = prevent; else this.preventPoiUpdated = prevent;
++        final weft.state.Capture own = this.weft$writtenCapture();
++        if (own != null) own.poiPrevented = prevent; else this.preventPoiUpdated = prevent;
 +    }
 +
 +    public final Map<BlockPos, org.bukkit.craftbukkit.block.CraftBlockState> weft$capturedStates() {
@@ -129,7 +141,8 @@
 +    }
 +
 +    public final void weft$captureDrops(@Nullable final List<net.minecraft.world.entity.item.ItemEntity> drops) {
-+        if (weft.state.Capture.isOwn()) this.weft$startCapture().drops = drops; else this.captureDrops = drops;
++        final weft.state.Capture own = this.weft$writtenCapture();
++        if (own != null) own.drops = drops; else this.captureDrops = drops;
 +    }
 +    // Weft end - state
      public final it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap<SpawnCategory> ticksPerSpawnCategory = new it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap<>();

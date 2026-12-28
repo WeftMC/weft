@@ -46,7 +46,7 @@ final class CardPlan extends Plan {
     private final int[] interestedCount = new int[Interests.MOST];
     /** Interests that somebody matches. */
     private long present;
-    /** Places of a piece of the second step, as a power of two. */
+    /** Places of a piece of the second step, as a power of two, see {@link #places}. */
     private static final int PIECE = 7;
     /** What stands on a card if its turn has begun in this pass. */
     private int pass;
@@ -396,7 +396,7 @@ final class CardPlan extends Plan {
     void use(final int piece, final Member member) {
         final int[] cards = this.cards.cards;
         final long present = this.present;
-        for (int i = piece << PIECE, end = Math.min(this.size, i + (1 << PIECE)); i < end; ++i) {
+        for (int i = piece << this.places, end = Math.min(this.size, i + (1 << this.places)); i < end; ++i) {
             if (this.entities[i] == null) {
                 continue;
             }

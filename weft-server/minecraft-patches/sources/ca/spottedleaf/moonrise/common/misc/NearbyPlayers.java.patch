@@ -8,7 +8,7 @@
  import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
  import net.minecraft.core.BlockPos;
  import net.minecraft.server.level.ServerLevel;
-@@ -59,48 +_,124 @@
+@@ -59,48 +_,133 @@
      public static final int GENERAL_REALLY_SMALL_AREA_VIEW_DISTANCE_BLOCKS = (GENERAL_REALLY_SMALL_VIEW_DISTANCE << 4);
  
      private final ServerLevel world;
@@ -39,6 +39,13 @@
 +    // Weft start - skip idle block entities
 +    public int weft$trackedPlayers() {
 +        return this.players.size();
++    }
++
++    private volatile int weft$version;
++
++    /** Another one when somebody has come or gone. */
++    public int weft$version() {
++        return this.weft$version;
 +    }
 +    // Weft end - skip idle block entities
 +    // Weft start - lazy area maps
@@ -93,6 +100,7 @@
 +
      public void addPlayer(final ServerPlayer player) {
 +        synchronized (this.weft$lock()) { // Weft - state
++        ++this.weft$version; // Weft - areas
          final TrackedPlayer[] newTrackers = new TrackedPlayer[TOTAL_MAP_TYPES];
          if (this.players.putIfAbsent(player, newTrackers) != null) {
              throw new IllegalStateException("Already have player " + player);
@@ -116,6 +124,7 @@
      public void removePlayer(final ServerPlayer player) {
 +        weft.world.LoopAhead.beforeLeaving(); // Weft - tick table
 +        synchronized (this.weft$lock()) { // Weft - state
++        ++this.weft$version; // Weft - areas
          final TrackedPlayer[] players = this.players.remove(player);
          if (players == null) {
              return; // May be called during teleportation before the player is actually placed

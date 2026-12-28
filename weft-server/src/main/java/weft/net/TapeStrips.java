@@ -21,13 +21,15 @@ public final class TapeStrips {
     private long[] sent = new long[256];
     private int places;
     private boolean started;
+    /** How often {@link #inOrder} was called in this loop. */
+    volatile int part;
 
     // to look at, main thread: packets for several players, and what goes out one by one
     static long appended;
     private static long singles;
     private static long others;
 
-    private TapeStrips() {
+    TapeStrips() {
     }
 
     /** With {@code -Dweft.team.ends=true}: which packets went to one player each. */
@@ -70,6 +72,18 @@ public final class TapeStrips {
         }
         appended = singles = others = 0L;
         return true;
+    }
+
+    /**
+     * Server thread: everything that is sent from now on goes out behind everything that was sent before, whatever pieces of the loop it belongs to. The order of the loop is not enough when somebody
+     * goes to another level, or to another place: a listener of a later piece can have taken him there before one of an earlier piece takes the next one to him. The client that gets that one first
+     * forgets him with the world that it leaves, and he stays invisible for it. Nothing outside of a loop.
+     */
+    public static void inOrder() {
+        if (loop.started && weft.area.Here.onServerThread()) {
+            ++loop.part;
+            java.lang.invoke.VarHandle.fullFence(); // before the others can see who comes
+        }
     }
 
     /** Of the thread with this {@link weft.area.Crew#slot}. */
@@ -138,6 +152,7 @@ public final class TapeStrips {
     }
 
     private void clear() {
+        this.part = 0;
         Arrays.fill(this.sent, 0, this.places, 0L);
         for (final TapeStrip strip : this.strips) {
             strip.clear();
@@ -148,17 +163,7 @@ public final class TapeStrips {
         if (this.started || !Tape.MAIN.isTicking()) {
             return false;
         }
-        if (this.strips.length < threads) {
-            final int before = this.strips.length;
-            this.strips = Arrays.copyOf(this.strips, threads);
-            for (int i = before; i < threads; ++i) {
-                this.strips[i] = new TapeStrip(i);
-            }
-        }
-        if (this.sent.length < places) {
-            this.sent = new long[Math.max(places, this.sent.length * 2)];
-        }
-        this.places = places;
+        this.makeRoom(threads, places);
         final PlayerNumbers numbers = level.getChunkSource().chunkMap.weft$numbers;
         final Roster roster = Tape.prepare(numbers);
         for (int i = 0; i < threads; ++i) {
@@ -168,6 +173,20 @@ public final class TapeStrips {
         this.started = true;
         ++TapeStrip.open;
         return true;
+    }
+
+    void makeRoom(final int threads, final int places) {
+        if (this.strips.length < threads) {
+            final int before = this.strips.length;
+            this.strips = Arrays.copyOf(this.strips, threads);
+            for (int i = before; i < threads; ++i) {
+                this.strips[i] = new TapeStrip(this, i);
+            }
+        }
+        if (this.sent.length < places) {
+            this.sent = new long[Math.max(places, this.sent.length * 2)];
+        }
+        this.places = places;
     }
 
     TapeStrip strip(final int slot) {
@@ -192,6 +211,10 @@ public final class TapeStrips {
             Verify.check("crowd.order.strips", !TapeStrip.waits && (this == BLOCKS || !ChangedBlocks.isWaiting()), () -> "chunks or changed blocks are late");
         }
         try {
+            if (this.part != 0) {
+                this.sendParts();
+                return;
+            }
             for (int place = 0; place < this.places; ++place) {
                 final long range = this.sent[place];
                 if (range != 0L) {
@@ -201,6 +224,38 @@ public final class TapeStrips {
             }
         } finally {
             this.clear();
+        }
+    }
+
+    /** The same if {@link #inOrder} was called: one part after the other, each in the order of the loop. */
+    void sendParts() {
+        final int last = this.part;
+        final it.unimi.dsi.fastutil.longs.LongArrayList[] parts = new it.unimi.dsi.fastutil.longs.LongArrayList[last + 1];
+        for (int place = 0; place < this.places; ++place) {
+            final long range = this.sent[place];
+            if (range == 0L) {
+                continue;
+            }
+            this.sent[place] = 0L;
+            final TapeStrip strip = this.strips[(int)(range >>> 48) - 1];
+            final int to = (int)range & 0xFFFFFF;
+            int from = (int)(range >>> 24) & 0xFFFFFF;
+            for (int part = 0; part <= last && from < to; ++part) {
+                final int end = part == last ? to : Math.min(to, strip.from(part + 1));
+                if (end > from) {
+                    if (parts[part] == null) {
+                        parts[part] = new it.unimi.dsi.fastutil.longs.LongArrayList();
+                    }
+                    parts[part].add((long)strip.slot << 48 | (long)from << 24 | end);
+                    from = end;
+                }
+            }
+        }
+        for (final it.unimi.dsi.fastutil.longs.LongArrayList part : parts) {
+            for (int i = 0, size = part == null ? 0 : part.size(); i < size; ++i) {
+                final long range = part.getLong(i);
+                this.strips[(int)(range >>> 48)].send(Tape.MAIN, (int)(range >>> 24) & 0xFFFFFF, (int)range & 0xFFFFFF);
+            }
         }
     }
 }
