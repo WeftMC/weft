@@ -63,4 +63,30 @@ class SaveFlowTest {
         final int now = SaveFlow.unloads(1500);
         assertTrue(now > 100 && now < 400, () -> now + " chunks of 20 microseconds in 5 ms");
     }
+
+    @Test
+    void whatCanNotBeMadeIsSavedAgain() {
+        final long before = SaveFlow.bytes();
+        final List<String> calls = new ArrayList<>();
+        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<CompoundTag> completable = new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
+        completable.addAsynchronousWaiter((data, thrown) -> calls.add(thrown == null ? "written" : "given up"));
+        final SaveFlow.Load load = SaveFlow.load(tag(100));
+        // without a chunk there is nothing to make the data from
+        final SaveFlow.Pack pack = new SaveFlow.Pack(null, null, null, load, completable, data -> calls.add("then " + data), () -> calls.add("has to be saved"));
+        pack.run();
+        assertEquals(List.of("has to be saved", "given up", "then null"), calls);
+        SaveFlow.Load.gone(load); // by the task of the file
+        assertEquals(before, SaveFlow.bytes());
+    }
+
+    @Test
+    void aChunkThatWasNotWrittenIsUnsaved() throws ReflectiveOperationException {
+        final net.minecraft.world.level.chunk.ProtoChunk chunk = weft.entity.Unsafely.allocate(net.minecraft.world.level.chunk.ProtoChunk.class);
+        weft.entity.Unsafely.set(net.minecraft.world.level.chunk.ChunkAccess.class, "persistentDataContainer", chunk, new org.bukkit.craftbukkit.persistence.DirtyCraftPersistentDataContainer(new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry()));
+        chunk.markUnsaved();
+        chunk.tryMarkSaved();
+        assertFalse(chunk.isUnsaved());
+        chunk.weft$notWritten();
+        assertTrue(chunk.isUnsaved());
+    }
 }

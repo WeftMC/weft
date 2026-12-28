@@ -59,6 +59,7 @@ class WrappedTextTest {
 
     @Test
     void textOnADisplayIsNotTranslated() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(weft.Weft.VERIFY); // the check compares with the translated text
         final AdventureComponent text = new AdventureComponent(Component.text("7.5", NamedTextColor.RED));
         assertEquals(false, net.minecraft.network.chat.Component.empty().equals(text));
         assertNull(text.deepConvertedIfPresent());

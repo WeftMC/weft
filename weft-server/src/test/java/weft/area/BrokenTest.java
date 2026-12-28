@@ -163,7 +163,7 @@ class BrokenTest {
             final List<TickTask> tasks = new ArrayList<>();
             for (int i = 0; i < 5; ++i) {
                 final int packet = i;
-                tasks.add(new TickTask(0, new PacketRound.Queued(listener, true, () -> {
+                tasks.add(new TickTask(0, new PacketRound.Queued(listener, true, false, () -> {
                     ran.add(packet);
                     if (packet == 1) {
                         throw new StackOverflowError("on purpose");

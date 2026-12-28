@@ -167,6 +167,52 @@ class HammerTest {
         return new AABB(0.0, -64.0, 64.0 * writer, 64.0, 320.0, 64.0 * (writer + 1)).deflate(0.1);
     }
 
+    /** Hoppers and Skript look into the lists of a chunk without the versions of a search: they may miss who comes just now, but a list that grows meanwhile is no failure. */
+    @Test
+    void aLookAtAListThatGrows() throws ReflectiveOperationException {
+        final ServerLevel level = level();
+        final Lookup lookup = (Lookup)level.moonrise$getEntityLookup();
+        final SplittableRandom first = new SplittableRandom(3L);
+        final Hammer hammer = new Hammer("looks");
+        for (int i = 0; i < Hammer.WRITERS; ++i) {
+            final int writer = i;
+            for (int j = 0; j < 16; ++j) { // the chunks stay
+                final Entity entity = entity(level, Boat.class, EntityType.OAK_BOAT);
+                place(entity, writer, first, 4);
+                assertTrue(lookup.addNewEntity(entity));
+            }
+            final List<Entity> passing = new ArrayList<>();
+            hammer.writer(random -> {
+                if (passing.size() < 12) {
+                    final Entity entity;
+                    synchronized (HammerTest.class) {
+                        entity = entity(level, Snowball.class, EntityType.SNOWBALL);
+                    }
+                    place(entity, writer, random, 4);
+                    assertTrue(lookup.addNewEntity(entity));
+                    passing.add(entity);
+                } else {
+                    while (!passing.isEmpty()) {
+                        remove(passing.remove(passing.size() - 1));
+                    }
+                }
+            });
+        }
+        final java.util.concurrent.atomic.LongAdder looks = new java.util.concurrent.atomic.LongAdder();
+        hammer.readers(random -> {
+            for (int x = 0; x < 4; ++x) {
+                final ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices slices = lookup.getChunk(x, 4 * random.nextInt(Hammer.WRITERS) + random.nextInt(4));
+                if (slices != null) {
+                    slices.weft$mayContain(ItemEntity.class, -4, 19);
+                    slices.weft$players(new ArrayList<>(), new it.unimi.dsi.fastutil.ints.IntArrayList());
+                    looks.increment();
+                }
+            }
+        });
+        hammer.go();
+        assertTrue(looks.sum() > 100L, "only " + looks);
+    }
+
     /** Entities walk through chunks that come and go with them. A search has to find each of them once, wherever it is just now. */
     @Test
     void everySearchFindsWhoIsThere() throws ReflectiveOperationException {

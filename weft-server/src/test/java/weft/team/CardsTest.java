@@ -127,6 +127,59 @@ class CardsTest {
         assertTrue(!plan.follow(2, 1) || CardPlan.missedBy(plan, 2) == 0);
     }
 
+    /** The things of all who died on a field in five minutes. Each turn comes once, after everybody in the same crowded place who stands before it in the list. */
+    @Test
+    void aListOfVeryManyIsPlannedAsWell() throws ReflectiveOperationException {
+        final ServerLevel level = Unsafely.allocate(ServerLevel.class);
+        final IteratorSafeOrderedReferenceSet<Entity> list = new IteratorSafeOrderedReferenceSet<>();
+        final int size = 40000;
+        final int heaps = 1500;
+        for (int i = 0; i < size; ++i) {
+            final ItemEntity item = entity(level, ItemEntity.class, EntityType.ITEM);
+            final int heap = i % heaps;
+            final double x = heap % 40 * 16;
+            final double z = heap / 40 * 16;
+            final AABB box = new AABB(x, 0.0, z, x + 0.25, 0.25, z + 0.25);
+            Unsafely.set(Entity.class, "bb", item, box);
+            Unsafely.set(Entity.class, "position", item, box.getCenter());
+            list.add(item);
+        }
+        final Cards cards = new Cards(list);
+        cards.update();
+        cards.sort();
+        final CardPlan plan = new CardPlan();
+        final Member member = new Member(0);
+        plan.prepare(cards, size, 1, 1.0);
+        plan.enter(member);
+        for (int piece = 0; piece < plan.pieceCount; ++piece) {
+            plan.use(piece);
+        }
+        plan.link(member, 1);
+        // the last one that may go goes first
+        final java.util.ArrayDeque<Integer> free = new java.util.ArrayDeque<>();
+        final int[] waits = java.util.Arrays.copyOf(plan.waits, size);
+        for (int i = 0; i < size; ++i) {
+            if (waits[i] == 0) {
+                free.push(i);
+            }
+        }
+        final int[] last = new int[heaps];
+        java.util.Arrays.fill(last, -1);
+        int turns = 0;
+        while (!free.isEmpty()) {
+            final int turn = free.pop();
+            ++turns;
+            assertTrue(last[turn % heaps] < turn, "turn " + turn + " after " + last[turn % heaps]);
+            last[turn % heaps] = turn;
+            for (int node = plan.followers[turn]; node != -1; node = plan.nextFollower(node)) {
+                if (--waits[plan.followerTurn(node)] == 0) {
+                    free.push(plan.followerTurn(node));
+                }
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(size, turns);
+    }
+
     /** The thread that makes the plan writes the card of somebody at the moment when the main thread pushes him: that has to wait, and to say afterwards that the card is out of date. */
     @Test
     void whoeverIsPushedWhileHisCardIsWrittenIsNotForgotten() throws Exception {

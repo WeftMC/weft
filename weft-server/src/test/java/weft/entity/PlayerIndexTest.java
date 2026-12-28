@@ -13,9 +13,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import weft.area.Area;
+import weft.area.AreaMap;
 import weft.state.AreaState;
 import weft.state.Shared;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,6 +43,7 @@ class PlayerIndexTest {
         areas.add(area);
         Unsafely.set(ServerLevel.class, "weft$areaStates", level, areas);
         level.weft$areaAt = (chunkX, chunkZ) -> chunkX << 4 < 1000 ? area : null;
+        Unsafely.set(ServerLevel.class, "weft$areas", level, Mockito.mock(AreaMap.class)); // no other area
         return level;
     }
 
@@ -119,6 +124,43 @@ class PlayerIndexTest {
         onTickThread(() -> {
             final double way = wayAfterMove(FAR, 20.0);
             assertTrue(way >= DistanceClock.RESET, () -> "only " + way);
+            return null;
+        });
+    }
+
+    /** What the list of another area says about where a player is, whom a listener has teleported there from x = 500 to x = 20. */
+    private static Double knownThere(final boolean wanted, final boolean atRest) throws ReflectiveOperationException {
+        final ServerLevel level = level();
+        final AreaState there = new AreaState(level, false);
+        final Area to = Mockito.mock(Area.class);
+        Mockito.when(to.current()).thenReturn(to);
+        Mockito.when(to.areaState()).thenReturn(there);
+        Mockito.when(to.isWanted()).thenReturn(wanted);
+        Mockito.when(to.isAtRest()).thenReturn(atRest);
+        final AreaMap map = Mockito.mock(AreaMap.class);
+        Mockito.when(map.at(1, 0)).thenReturn(to);
+        Unsafely.set(ServerLevel.class, "weft$areas", level, map);
+        final PlayerIndex index = PlayerIndex.create();
+        index.list().add(player(0.0));
+        index.list().add(player(500.0));
+        assertNotNull(index.slots(index.list()));
+        index.front(level);
+        share(true);
+        try {
+            index.list().get(1).weft$playerSlot.moved(20.0, 64.0, 0.0);
+            return there.players == null ? null : there.players.distance(1, 20.0, 64.0, 0.0);
+        } finally {
+            share(false);
+            index.back();
+        }
+    }
+
+    @Test
+    void areaThatRestsKnowsAtOnceWhoWasTeleportedThere() throws InterruptedException {
+        onTickThread(() -> {
+            assertEquals(0.0, knownThere(true, true));
+            assertNull(knownThere(true, false), "its own thread may read the list now");
+            assertNull(knownThere(false, true), "nothing keeps it from going on");
             return null;
         });
     }

@@ -455,6 +455,44 @@ class BaggageTest {
         assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.OFFHAND));
     }
 
+    /** Two listeners in one comparison, for two pieces, and each calls something that asks for the equipment. The second one too has to look at the piece that is being compared. */
+    @Test
+    void theSecondLookWithinOneComparisonSeesAllAgain() {
+        assumeTrue(Baggage.SLOTS.on());
+        final World world = new World(false);
+        final Inventory inventory = world.inventory;
+        final Baggage baggage = inventory.weft$baggage;
+        for (int i = 0; i < 2; ++i) {
+            this.lookAtAll(baggage, inventory);
+        }
+        inventory.offhand.set(0, new ItemStack(Items.APPLE));
+        inventory.armor.set(EquipmentSlot.HEAD.getIndex(), new ItemStack(Items.DIAMOND_HELMET));
+        baggage.equipmentBegin();
+        assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.OFFHAND));
+        this.lookAtAll(baggage, inventory); // the listener for the apple
+        assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.HEAD));
+        baggage.equipmentBegin(); // the listener for the helmet: nobody has kept a copy of it yet
+        assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.HEAD));
+        baggage.equipmentDone();
+        baggage.equipmentDone();
+        assertFalse(baggage.equipmentRests(inventory.selected));
+        this.lookAtAll(baggage, inventory);
+        assertTrue(baggage.equipmentRests(inventory.selected));
+        baggage.equipmentBegin(); // ends with an exception
+        world.inventory.tick();
+        assertFalse(baggage.equipmentRests(inventory.selected));
+        this.lookAtAll(baggage, inventory);
+        assertTrue(baggage.equipmentRests(inventory.selected));
+    }
+
+    private void lookAtAll(final Baggage baggage, final Inventory inventory) {
+        baggage.equipmentBegin();
+        for (final EquipmentSlot slot : EquipmentSlot.VALUES) {
+            baggage.equipmentRests(inventory, slot);
+        }
+        baggage.equipmentDone();
+    }
+
     /** While the marks were not used, the copies of the main hand became those of another slot. */
     @Test
     void afterTheOtherSideOfAnAbTestTheHandIsLookedAt() throws ReflectiveOperationException {

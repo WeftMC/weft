@@ -1,7 +1,13 @@
 package weft.turn;
 
+import ca.spottedleaf.moonrise.common.util.ThreadUnsafeRandom;
 import ca.spottedleaf.moonrise.common.util.TickThread;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
+import net.minecraft.util.Mth;
 import org.junit.jupiter.api.Test;
 import weft.area.Here;
 
@@ -115,7 +121,7 @@ class TurnRandomTest {
         final TurnRandom shared = new TurnRandom(1L);
         final Turn same = new Turn();
         same.seed(3L, 4);
-        final int outside = new TurnRandom(1L).nextInt();
+        final int outside = new ThreadUnsafeRandom(1L).nextInt();
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         Turns.useOwnRandom(true);
         final Thread ticking = new TickThread(() -> {
@@ -134,6 +140,43 @@ class TurnRandomTest {
         Turns.useOwnRandom(false);
         if (failure.get() != null) {
             throw new AssertionError(failure.get());
+        }
+    }
+
+    /** What the workers that make chunks do with the animals of new land, while the server thread makes entities as well. */
+    @Test
+    void threadsThatTickNothingHaveNumbersOfTheirOwn() throws InterruptedException {
+        final int each = 200_000;
+        final TurnRandom shared = new TurnRandom(5L);
+        final Set<UUID> ids = new HashSet<>();
+        final UUID[][] made = new UUID[4][each];
+        final CountDownLatch together = new CountDownLatch(made.length);
+        final Thread[] threads = new Thread[made.length];
+        for (int t = 0; t < threads.length; ++t) {
+            final UUID[] mine = made[t];
+            final Runnable work = () -> {
+                together.countDown();
+                while (together.getCount() != 0L) {
+                    Thread.onSpinWait();
+                }
+                for (int i = 0; i < each; ++i) {
+                    mine[i] = Mth.createInsecureUUID(shared);
+                }
+            };
+            threads[t] = t == 0 ? new TickThread(work, "test main") : new Thread(work, "test worker " + t);
+            threads[t].start();
+        }
+        for (final Thread thread : threads) {
+            thread.join();
+        }
+        for (final UUID[] some : made) {
+            for (final UUID id : some) {
+                assertTrue(ids.add(id), "two entities with the id " + id);
+            }
+        }
+        final ThreadUnsafeRandom alone = new ThreadUnsafeRandom(5L);
+        for (int i = 0; i < each; ++i) {
+            assertEquals(Mth.createInsecureUUID(alone), made[0][i], "the workers took numbers from the server thread");
         }
     }
 }

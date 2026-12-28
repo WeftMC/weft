@@ -1,12 +1,18 @@
 package weft.net;
 
 import io.netty.channel.EventLoop;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.SharedConstants;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** At the end of a tick every event loop flushes. Not all of them are woken by the server thread. */
 class TapeEndTest {
@@ -45,6 +51,33 @@ class TapeEndTest {
                     assertEquals(1, loop.tasks.size(), count + " event loops, " + stands + " stands");
                 }
             }
+        }
+    }
+
+    /** The last players have left and nobody gets another packet: the tape does not keep them until somebody joins. */
+    @Test
+    void whoHasLeftIsNotKept() throws Exception {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        final Tape tape = Tape.create();
+        final Loop loop = new Loop();
+        final Field field = TapeReader.class.getDeclaredField("ALL"); // those of other tests do not read any more
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked") final List<TapeReader> all = (List<TapeReader>) field.get(null);
+        final List<TapeReader> others = List.copyOf(all);
+        all.retainAll(List.of(loop.reader));
+        try {
+            tape.writeSeen(new Roster(new PlayerNumbers()), Audience.NOBODY, new ClientboundRemoveEntitiesPacket(1), true);
+            tape.clean();
+            assertFalse(tape.isClean(), "nobody has read it yet");
+            loop.reader.read(loop.reader.cursors[tape.index], tape.head());
+            loop.reader.flushAll(true);
+            loop.run();
+            tape.clean();
+            assertTrue(tape.isClean());
+        } finally {
+            all.clear();
+            all.addAll(others);
         }
     }
 }

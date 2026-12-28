@@ -78,6 +78,7 @@ class TicketClockTest {
      */
     @Test
     void chunksComeInTheOrderOfPapersLoop() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(weft.Weft.VERIFY); // the check of the server asks its table of tickets, which is not here
         int together = 0, shorter = 0;
         for (long seed = 0; seed < 60; ++seed) {
             final SplittableRandom random = new SplittableRandom(seed);
@@ -158,6 +159,7 @@ class TicketClockTest {
     /** Three regions whose chunks all run out in one tick, and one ticket that does so later: not more than allowed in a tick, in Paper's order, nothing twice and nothing forgotten. */
     @Test
     void tooManyChunksTakeSeveralTicks() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(weft.Weft.VERIFY); // the check of the server asks its table of tickets, which is not here
         final int each = 2000;
         final Map<Long, Long2IntOpenHashMap> regions = new java.util.LinkedHashMap<>();
         final Map<Long, SortedArraySet<Ticket<?>>> tickets = new HashMap<>();
