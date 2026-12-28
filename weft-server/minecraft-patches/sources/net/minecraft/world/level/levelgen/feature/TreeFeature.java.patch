@@ -1,0 +1,37 @@
+--- a/net/minecraft/world/level/levelgen/feature/TreeFeature.java
++++ b/net/minecraft/world/level/levelgen/feature/TreeFeature.java
+@@ -215,6 +_,11 @@
+         BlockPos.MutableBlockPos neighborPos = new BlockPos.MutableBlockPos();
+         int smallestDistance = 0;
+         toCheck.get(0).addAll(logs);
++        // Weft start - faces of trees and buildings: one way through a set as long as nothing is added to it, instead of looking for its first entry from the start each time
++        final boolean weft$keep = weft.worldgen.ShapeEdge.SWITCH.on();
++        Iterator<BlockPos> weft$kept = null;
++        int weft$keptOf = -1;
++        // Weft end - faces of trees and buildings
+ 
+         while (true) {
+             while (smallestDistance >= 7 || !toCheck.get(smallestDistance).isEmpty()) {
+@@ -222,7 +_,12 @@
+                     return shape;
+                 }
+ 
+-                Iterator<BlockPos> iterator = toCheck.get(smallestDistance).iterator();
++                // Weft start - faces of trees and buildings
++                final int weft$at = smallestDistance;
++                Iterator<BlockPos> iterator = weft$keep && weft$kept != null && weft$keptOf == smallestDistance && weft$kept.hasNext() ? weft$kept : toCheck.get(smallestDistance).iterator();
++                weft$kept = iterator;
++                weft$keptOf = smallestDistance;
++                // Weft end - faces of trees and buildings
+                 BlockPos pos = iterator.next();
+                 iterator.remove();
+                 if (bounds.isInside(pos)) {
+@@ -245,7 +_,7 @@
+                                 if (!distance.isEmpty()) {
+                                     int newDistance = Math.min(distance.getAsInt(), smallestDistance + 1);
+                                     if (newDistance < 7) {
+-                                        toCheck.get(newDistance).add(neighborPos.immutable());
++                                        if (toCheck.get(newDistance).add(neighborPos.immutable()) && newDistance == weft$at) weft$kept = null; // Weft - faces of trees and buildings
+                                         smallestDistance = Math.min(smallestDistance, newDistance);
+                                     }
+                                 }

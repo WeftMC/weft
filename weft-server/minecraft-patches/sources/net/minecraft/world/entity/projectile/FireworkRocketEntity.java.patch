@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/entity/projectile/FireworkRocketEntity.java
++++ b/net/minecraft/world/entity/projectile/FireworkRocketEntity.java
+@@ -258,7 +_,7 @@
+ 
+         if (damageAmount > 0.0F) {
+             if (this.attachedToEntity != null) {
+-                this.attachedToEntity.hurtServer(level, this.damageSources().fireworks(this, this.getOwner()), 5.0F + explosions.size() * 2);
++                this.attachedToEntity.weft$hurt(level, this.damageSources().fireworks(this, this.getOwner()), 5.0F + explosions.size() * 2);
+             }
+ 
+             double radius = 5.0;
+@@ -279,7 +_,7 @@
+ 
+                     if (canSee) {
+                         float damage = damageAmount * (float)Math.sqrt((5.0 - this.distanceTo(target)) / 5.0);
+-                        target.hurtServer(level, this.damageSources().fireworks(this, this.getOwner()), damage);
++                        target.weft$hurt(level, this.damageSources().fireworks(this, this.getOwner()), damage);
+                     }
+                 }
+             }

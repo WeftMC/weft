@@ -1,0 +1,54 @@
+--- a/net/minecraft/world/level/levelgen/Beardifier.java
++++ b/net/minecraft/world/level/levelgen/Beardifier.java
+@@ -116,10 +_,51 @@
+         this.affectedBox = affectedBox;
+     }
+ 
++    // Weft start - world generation
++    /** False only if this is 0 at all blocks of the box, both corners included. */
++    public final boolean weft$reaches(final int minX, final int minY, final int minZ, final int maxX, final int maxY, final int maxZ) {
++        return this.affectedBox != null && this.affectedBox.intersects(minX, minY, minZ, maxX, maxY, maxZ);
++    }
++
++    // for weft.worldgen.Beards
++    public final @Nullable BoundingBox weft$box() {
++        return this.affectedBox;
++    }
++
++    public final Beardifier.Rigid[] weft$pieces() {
++        return this.piecesArray;
++    }
++
++    public final JigsawJunction[] weft$junctions() {
++        return this.junctionsArray;
++    }
++
++    public final float weft$at(final int blockX, final int blockY, final int blockZ) {
++        return this.affectedBox != null && this.affectedBox.isInside(blockX, blockY, blockZ) ? this.sampleValueUnchecked(blockX, blockY, blockZ) : 0.0F;
++    }
++
++    public static float weft$beard(final int dx, final int dy, final int dz, final int yToGround) {
++        return getBeardContribution(dx, dy, dz, yToGround);
++    }
++
++    public static float weft$bury(final float distanceSquared) {
++        return distanceSquared >= 36.0F ? 0.0F : 1.0F - Mth.sqrt(distanceSquared) / 6.0F; // as below
++    }
++    // Weft end - world generation
++
+     @Override
+     public void sampleVolume(final SamplerContext context, final DensityBuffer outputBuffer, final DensityVolume volume) {
+         outputBuffer.fill(0.0F);
+         if (this.affectedBox != null && volume.intersects(this.affectedBox)) {
++            // Weft start - world generation - by column
++            if (weft.worldgen.Beards.SWITCH.on() && volume.stepBlockX() == 1 && volume.stepBlockY() == 1 && volume.stepBlockZ() == 1) {
++                final weft.worldgen.Beards beards = weft.worldgen.Beards.of(this);
++                for (int column = 0; beards != null && column < volume.sizeX() * volume.sizeZ(); column++) {
++                    beards.add(outputBuffer.values, column * volume.sizeY(), volume.minBlockX() + column % volume.sizeX(), volume.minBlockZ() + column / volume.sizeX(), volume.minBlockY(), volume.sizeY());
++                }
++                return;
++            }
++            // Weft end - world generation
+             int minX = Math.floorDiv(Math.max(0, this.affectedBox.minX() - volume.minBlockX()), volume.stepBlockX());
+             int minY = Math.floorDiv(Math.max(0, this.affectedBox.minY() - volume.minBlockY()), volume.stepBlockY());
+             int minZ = Math.floorDiv(Math.max(0, this.affectedBox.minZ() - volume.minBlockZ()), volume.stepBlockZ());

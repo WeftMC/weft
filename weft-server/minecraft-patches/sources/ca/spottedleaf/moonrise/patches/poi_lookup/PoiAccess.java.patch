@@ -1,0 +1,38 @@
+--- a/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
++++ b/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
+@@ -167,7 +_,7 @@
+                 }
+             }
+ 
+-            final Optional<PoiSection> poiSectionOptional = load ? poiStorage.getOrLoad(key) : poiStorage.get(key);
++            final Optional<PoiSection> poiSectionOptional = load ? poiStorage.weft$getOrLoad(key, sourcePosition, range) : poiStorage.get(key); // Weft - points of interest of many chunks at once
+ 
+             if (poiSectionOptional == null || !poiSectionOptional.isPresent()) {
+                 continue;
+@@ -411,7 +_,7 @@
+                 }
+             }
+ 
+-            final Optional<PoiSection> poiSectionOptional = load ? poiStorage.getOrLoad(key) : poiStorage.get(key);
++            final Optional<PoiSection> poiSectionOptional = load ? poiStorage.weft$getOrLoad(key, sourcePosition, range) : poiStorage.get(key); // Weft - points of interest of many chunks at once
+ 
+             if (poiSectionOptional == null || !poiSectionOptional.isPresent()) {
+                 continue;
+@@ -637,7 +_,7 @@
+         for (int currZ = lowerZ; currZ <= upperZ; ++currZ) {
+             for (int currX = lowerX; currX <= upperX; ++currX) {
+                 for (int currY = lowerY; currY <= upperY; ++currY) { // vanilla searches the entire chunk because they're actually stupid. just search the sections we need
+-                    final Optional<PoiSection> poiSectionOptional = load ? poiStorage.getOrLoad(CoordinateUtils.getChunkSectionKey(currX, currY, currZ)) :
++                    final Optional<PoiSection> poiSectionOptional = load ? poiStorage.weft$getOrLoad(CoordinateUtils.getChunkSectionKey(currX, currY, currZ), sourcePosition, range) : // Weft - points of interest of many chunks at once
+                             poiStorage.get(CoordinateUtils.getChunkSectionKey(currX, currY, currZ));
+                     final PoiSection poiSection = poiSectionOptional == null ? null : poiSectionOptional.orElse(null);
+                     if (poiSection == null) {
+@@ -736,7 +_,7 @@
+         for (int currZ = lowerZ; currZ <= upperZ; ++currZ) {
+             for (int currX = lowerX; currX <= upperX; ++currX) {
+                 for (int currY = lowerY; currY <= upperY; ++currY) { // vanilla searches the entire chunk because they're actually stupid. just search the sections we need
+-                    final Optional<PoiSection> poiSectionOptional = load ? poiStorage.getOrLoad(CoordinateUtils.getChunkSectionKey(currX, currY, currZ)) :
++                    final Optional<PoiSection> poiSectionOptional = load ? poiStorage.weft$getOrLoad(CoordinateUtils.getChunkSectionKey(currX, currY, currZ), sourcePosition, range) : // Weft - points of interest of many chunks at once
+                             poiStorage.get(CoordinateUtils.getChunkSectionKey(currX, currY, currZ));
+                     final PoiSection poiSection = poiSectionOptional == null ? null : poiSectionOptional.orElse(null);
+                     if (poiSection == null) {

@@ -1,0 +1,268 @@
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -61,6 +_,7 @@
+ import net.minecraft.world.entity.Avatar;
+ import net.minecraft.world.entity.ContainerUser;
+ import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.EntityDimensions;
+ import net.minecraft.world.entity.EntityEquipment;
+ import net.minecraft.world.entity.EntityEvent;
+ import net.minecraft.world.entity.EntityReference;
+@@ -152,7 +_,7 @@
+     protected PlayerEnderChestContainer enderChestInventory = new PlayerEnderChestContainer(this); // CraftBukkit - add "this" to constructor
+     // Paper start - Rework map holder tracking
+     // maps this player is subscribed to (a holder of), and the subset of those in their inventory or equipment
+-    public final java.util.Set<net.minecraft.world.level.saveddata.maps.MapItemSavedData> subscribedMaps = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
++    public final java.util.Set<net.minecraft.world.level.saveddata.maps.MapItemSavedData> subscribedMaps = it.unimi.dsi.fastutil.objects.ReferenceSets.synchronize(new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>()); // Weft - state - the area of a frame changes it too
+     public final java.util.Set<net.minecraft.world.level.saveddata.maps.MapItemSavedData> inventoryMaps = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
+     // incremented each time the player's map updates are sent, map update rates are measured in it
+     public int mapUpdateTick;
+@@ -295,15 +_,10 @@
+ 
+         this.attackStrengthTicker++;
+         this.itemSwapTicker++;
+-        ItemStack mainHandItemStack = this.getMainHandItem();
+-        if (!ItemStack.matches(this.lastItemInMainHand, mainHandItemStack)) {
+-            if (!ItemStack.isSameItem(this.lastItemInMainHand, mainHandItemStack)) {
+-                this.resetAttackStrengthTicker(); // Paper - diff on change (detectEquipmentUpdates override)
+-            }
+-
+-            this.lastItemInMainHand = mainHandItemStack.copy();
+-        }
+-
++        this.weft$compareHand(); // Weft - baggage
++        final boolean weftHelmet = this.weft$mayWear(weft.player.Baggage.TURTLE_HELMET); // Weft - baggage
++        if (weft.Weft.VERIFY && !weftHelmet) weft.Verify.check("baggage.helmet", !this.isEquipped(Items.TURTLE_HELMET), this::toString); // Weft - baggage
++        if (weftHelmet) // Weft - baggage
+         if (!this.isEyeInFluid(FluidTags.WATER) && this.isEquipped(Items.TURTLE_HELMET)) {
+             this.turtleHelmetTick();
+         }
+@@ -312,6 +_,86 @@
+         this.updatePlayerPose();
+     }
+ 
++    // Weft start - baggage
++    /** What tick() and detectEquipmentUpdates() do with the main hand. */
++    private void weft$compareHand() {
++        final ItemStack mainHandItem = this.getMainHandItem();
++        final weft.player.Baggage baggage = weft.player.Baggage.SWITCH.on() && this.weft$classInfo.serverClass() ? this.inventory.weft$baggage : null;
++        if (baggage != null && baggage.handRests(this.inventory.getSelectedSlot())) {
++            if (weft.Weft.VERIFY) weft.Verify.check("baggage.hand", ItemStack.matches(this.lastItemInMainHand, mainHandItem), this::toString);
++            return;
++        }
++        final boolean bySlot = baggage != null && weft.player.Baggage.SLOTS.on();
++        if (bySlot) baggage.handLook(this.inventory);
++        if (!ItemStack.matches(this.lastItemInMainHand, mainHandItem)) {
++            if (!ItemStack.isSameItem(this.lastItemInMainHand, mainHandItem)) {
++                this.resetAttackStrengthTicker(); // Paper - diff on change (detectEquipmentUpdates override)
++            }
++
++            this.lastItemInMainHand = mainHandItem.copy();
++            if (this.inventory.weft$baggage != null && !bySlot) this.inventory.weft$baggage.handChanged();
++        } else if (baggage != null && !bySlot) {
++            baggage.handCompared(this.inventory);
++        }
++    }
++
++    /** Like {@code Baggage.mayHave}. A subclass of a plugin can have its equipment from anywhere. */
++    private boolean weft$mayWear(final int fact) {
++        return !this.weft$classInfo.serverClass() || weft.player.Baggage.mayHave(this.inventory, fact);
++    }
++
++    @Override
++    protected boolean weft$mayTickEnchantments() {
++        final boolean may = this.weft$mayWear(weft.player.Baggage.ENCHANTED);
++        if (!may && weft.Weft.VERIFY) {
++            weft.Verify.check("baggage.enchantments", EquipmentSlot.VALUES.stream().allMatch(slot -> this.getItemBySlot(slot).getEnchantments().keySet().stream()
++                .allMatch(enchantment -> enchantment.value().getEffects(net.minecraft.world.item.enchantment.EnchantmentEffectComponents.TICK).isEmpty())), this::toString);
++        }
++        return may;
++    }
++
++    @Override
++    protected boolean weft$equipmentRests() {
++        final weft.player.Baggage baggage = this.inventory.weft$baggage;
++        return baggage != null && baggage.equipmentRests(this.inventory.getSelectedSlot()) && weft.player.Baggage.SWITCH.on();
++    }
++
++    @Override
++    protected void weft$equipmentChanged() {
++        if (this.inventory.weft$baggage != null) {
++            this.inventory.weft$baggage.equipmentChanged();
++        }
++    }
++
++    @Override
++    protected void weft$equipmentCompared() {
++        final weft.player.Baggage baggage = this.inventory.weft$baggage;
++        if (baggage != null && this.weft$classInfo.serverClass() && weft.player.Baggage.SWITCH.on()) {
++            baggage.equipmentCompared(this.inventory);
++        }
++    }
++
++    @Override
++    protected boolean weft$equipmentBegin() {
++        final weft.player.Baggage baggage = this.inventory.weft$baggage;
++        if (baggage == null || !this.weft$classInfo.serverClass() || !weft.player.Baggage.SLOTS.on()) {
++            return false;
++        }
++        baggage.equipmentBegin();
++        return true;
++    }
++
++    @Override
++    protected boolean weft$equipmentRests(EquipmentSlot slot) {
++        return this.inventory.weft$baggage.equipmentRests(this.inventory, slot);
++    }
++
++    @Override
++    protected void weft$equipmentDone() {
++        this.inventory.weft$baggage.equipmentDone();
++    }
++    // Weft end - baggage
++
+     @Override
+     protected float getMaxHeadRotationRelativeToBody() {
+         return this.isBlocking() ? 15.0F : super.getMaxHeadRotationRelativeToBody();
+@@ -368,7 +_,30 @@
+         return new ItemCooldowns();
+     }
+ 
++    // Weft start - pose
++    private static final weft.Switch weft$POSE = weft.Switch.of("poses", true);
++
++    /** Finds the usual pose with one look at the blocks around the player. */
++    private boolean weft$updatePlayerPose() {
++        if (!this.weft$classInfo.serverClass() || !weft$POSE.on() || this.isFallFlying() || this.isSleeping() || this.isSwimming() || this.isAutoSpinAttack()) {
++            return false;
++        }
++        final Pose pose = this.getDesiredPose(); // crouching or standing
++        final EntityDimensions dimensions = this.getDimensions(pose);
++        final EntityDimensions least = this.getDimensions(Pose.SWIMMING);
++        // where the player can stand it can also swim, which the original asks first
++        if (dimensions.width() < least.width() || dimensions.height() < least.height() || !weft.entity.Surroundings.fits(this, dimensions.makeBoundingBox(this.position()).deflate(1.0E-7))) {
++            return false;
++        }
++        if (weft.Weft.VERIFY) {
++            weft.Verify.check("poses", this.canPlayerFitWithinBlocksAndEntitiesWhen(Pose.SWIMMING) && this.canPlayerFitWithinBlocksAndEntitiesWhen(pose), () -> this + " " + pose);
++        }
++        this.setPose(pose);
++        return true;
++    }
++    // Weft end - pose
+     public void updatePlayerPose() {
++        if (this.weft$updatePlayerPose()) return; // Weft - pose
+         if (this.canPlayerFitWithinBlocksAndEntitiesWhen(Pose.SWIMMING)) {
+             Pose desiredPose = this.getDesiredPose();
+             Pose actualPose;
+@@ -485,6 +_,9 @@
+         }
+     }
+ 
++    /** What the search in pushEntities found, until the end of aiStep. */
++    public weft.entity.@Nullable PushScan weft$near; // Weft - one search for pushing and touching
++
+     @Override
+     public void aiStep() {
+         if (this.jumpTriggerTime > 0) {
+@@ -498,6 +_,10 @@
+         }
+ 
+         super.aiStep();
++        // Weft start - one search for pushing and touching
++        final weft.entity.PushScan weftNear = this.weft$near;
++        this.weft$near = null;
++        // Weft end - one search for pushing and touching
+         this.checkInventoryMaps(); // Paper - Rework map holder tracking - inventory and equipment have been ticked, maps that were not ticked have left the inventory
+         this.yHeadRot = this.getYRot();
+         this.setSpeed((float)this.getAttributeValue(Attributes.MOVEMENT_SPEED));
+@@ -509,7 +_,7 @@
+                 pickupArea = this.getBoundingBox().inflate(1.0, 0.5, 1.0);
+             }
+ 
+-            List<Entity> entities = this.level().getEntities(this, pickupArea);
++            List<Entity> entities = weft.entity.PushScan.touchedBy(this, pickupArea, weftNear); // Weft - one search for pushing and touching
+             List<Entity> orbs = Lists.newArrayList();
+ 
+             for (Entity entity : entities) {
+@@ -577,6 +_,7 @@
+     }
+ 
+     private void touch(final Entity entity) {
++        if (!entity.weft$classInfo.serverClass() && weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) entity.playerTouch(this); }); return; } // Weft - lane - a plugin's
+         entity.playerTouch(this);
+     }
+ 
+@@ -1240,7 +_,7 @@
+             if (attackingItemStack.isEmpty()) {
+                 if (attackingItemStack == this.getMainHandItem()) {
+                     this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+-                } else {
++                } else if (attackingItemStack == this.getOffhandItem()) { // Weft - lane - a listener for somebody else may have put another thing into the main hand meanwhile: what the other hand holds is not what broke
+                     this.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                 }
+             }
+@@ -1316,7 +_,7 @@
+                     float enchantedDamage = this.getEnchantedDamage(nearby, var12, damageSource) * attackStrengthScale;
+                     // Paper start - Only apply knockback if the event is not canceled
+                     nearby.lastDamageCancelled = false;
+-                    if (nearby.hurtServer(serverLevel, damageSource.knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK), enchantedDamage) && !nearby.lastDamageCancelled) {
++                    if (nearby.weft$hurt(serverLevel, damageSource.knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK), enchantedDamage) && !nearby.lastDamageCancelled) { // Weft - lane
+                         // Paper end - Only apply knockback if the event is not canceled
+                         nearby.knockback(
+                             0.4F, Mth.sin(this.getYRot() * Mth.DEG_TO_RAD), -Mth.cos(this.getYRot() * Mth.DEG_TO_RAD), damageSource, enchantedDamage, this, io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.SWEEP_ATTACK // Paper - knockback events
+@@ -1338,7 +_,7 @@
+ 
+     @Override
+     protected void doAutoAttackOnTouch(final LivingEntity entity) {
+-        this.attack(entity);
++        weft.lane.PluginTurns.on(entity, () -> this.attack(entity)); // Weft - lane
+     }
+ 
+     public void crit(final Entity entity) {
+@@ -1353,6 +_,10 @@
+     public boolean stabAttack(
+         final EquipmentSlot slot, final Entity target, float baseDamage, final boolean dealsDamage, final boolean dealsKnockback, final boolean dismounts
+     ) {
++        // Weft start - lane - the attack on an entity of a plugin's class is the server thread's
++        final float weftAmount = baseDamage;
++        if (weft.lane.PluginTurns.isGuest(target)) return weft.lane.Lane.ask(() -> this.stabAttack(slot, target, weftAmount, dealsDamage, dealsKnockback, dismounts));
++        // Weft end - lane
+         // Paper start - PlayerAttackEntityEvent
+         boolean cannotAttack = this.cannotAttack(target); // Vanilla logic
+         io.papermc.paper.event.player.PrePlayerAttackEntityEvent playerAttackEntityEvent = new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(
+@@ -1529,6 +_,17 @@
+     public void sendOverlayMessage(final Component message) {
+     }
+ 
++    // Weft start - count without a search
++    /** @param clock the index of the statistic in Stats.weft$CLOCKS */
++    protected final void weft$awardClock(int clock, Identifier statKey) {
++        if (this.weft$classInfo.serverClass() && net.minecraft.stats.ServerStatsCounter.weft$SWITCH.on()) {
++            this.awardStat(Stats.weft$CLOCKS[clock], 1);
++        } else {
++            this.awardStat(statKey);
++        }
++    }
++    // Weft end - count without a search
++
+     public void awardStat(final Identifier location) {
+         this.awardStat(Stats.CUSTOM.get(location));
+     }
+@@ -2039,15 +_,7 @@
+             return;
+         }
+ 
+-        // Copied from the tick method
+-        ItemStack mainHandItemStack = this.getMainHandItem();
+-        if (!ItemStack.matches(this.lastItemInMainHand, mainHandItemStack)) {
+-            if (!ItemStack.isSameItem(this.lastItemInMainHand, mainHandItemStack)) {
+-                this.resetAttackStrengthTicker();
+-            }
+-
+-            this.lastItemInMainHand = mainHandItemStack.copy();
+-        }
++        this.weft$compareHand(); // Weft - baggage - what the tick method does
+     }
+     // Paper end - Force update attributes.
+ 

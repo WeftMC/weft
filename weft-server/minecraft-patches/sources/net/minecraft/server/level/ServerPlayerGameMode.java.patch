@@ -1,0 +1,63 @@
+--- a/net/minecraft/server/level/ServerPlayerGameMode.java
++++ b/net/minecraft/server/level/ServerPlayerGameMode.java
+@@ -106,6 +_,7 @@
+     protected void setGameModeForPlayer(final GameType gameModeForPlayer, final @Nullable GameType previousGameModeForPlayer) {
+         this.previousGameModeForPlayer = previousGameModeForPlayer;
+         this.gameModeForPlayer = gameModeForPlayer;
++        weft.area.Area.marksChange(this.player); // Weft - loop ahead
+         Abilities abilities = this.player.getAbilities();
+         gameModeForPlayer.updatePlayerAbilities(abilities);
+     }
+@@ -360,6 +_,16 @@
+ 
+     public boolean destroyBlock(final BlockPos pos) {
+         BlockState state = this.level.getBlockState(pos);
++        // Weft start - lane - one that was dug for too short a time breaks in the turn of the player, not by a packet
++        if (weft.lane.Steps.isHands()) {
++            final BlockState weftState = state;
++            final ServerLevel weftLevel = this.level;
++            return weft.lane.Lane.ask(() -> {
++                weft.lane.Lane.reach(this.player);
++                return !this.player.isRemoved() && !this.player.isImmobile() && this.level == weftLevel && weftLevel.getBlockState(pos) == weftState && this.destroyBlock(pos); // a listener for somebody else can have put another one there
++            });
++        }
++        // Weft end - lane
+         // CraftBukkit start - fire BlockBreakEvent
+         org.bukkit.block.Block bblock = org.bukkit.craftbukkit.block.CraftBlock.at(this.level, pos);
+         org.bukkit.event.block.BlockBreakEvent event = null;
+@@ -422,7 +_,7 @@
+ 
+         // CraftBukkit start
+         org.bukkit.block.BlockState bState = bblock.getState();
+-        this.level.captureDrops = new java.util.ArrayList<>();
++        this.level.weft$captureDrops(new java.util.ArrayList<>()); // Weft - state
+         // CraftBukkit end
+         BlockState adjustedState = block.playerWillDestroy(this.level, pos, state, this.player);
+         boolean changed = this.level.removeBlock(pos, false);
+@@ -448,8 +_,8 @@
+         } // CraftBukkit
+ 
+         // CraftBukkit start
+-        List<net.minecraft.world.entity.item.ItemEntity> itemsToDrop = this.level.captureDrops; // Paper - capture all item additions to the world
+-        this.level.captureDrops = null; // Paper - capture all item additions to the world; Remove this earlier so that we can actually drop stuff
++        List<net.minecraft.world.entity.item.ItemEntity> itemsToDrop = this.level.weft$capturedDrops(); // Paper - capture all item additions to the world
++        this.level.weft$captureDrops(null); // Paper - capture all item additions to the world; Remove this earlier so that we can actually drop stuff
+         if (event.isDropItems()) {
+             org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockDropItemEvent(bblock, bState, this.player, itemsToDrop); // Paper - capture all item additions to the world
+         }
+@@ -578,6 +_,7 @@
+             }
+ 
+             if (state.getBlock() instanceof Portal portal) {
++                weft.lane.Lane.portal(player, () -> { // Weft - lane, team - as for those who walk through
+                 ServerLevel serverLevel = player.level();
+                 TeleportTransition teleportTransition = portal.getPortalDestination(serverLevel, player, pos);
+                 if (teleportTransition != null) {
+@@ -589,6 +_,7 @@
+                 } else {
+                     player.sendOverlayMessage(Component.translatable("spectator.cannot_teleport").withStyle(ChatFormatting.RED));
+                 }
++                }); // Weft - lane, team
+ 
+                 return InteractionResult.CONSUME;
+             } else {

@@ -1,0 +1,41 @@
+--- a/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
+@@ -52,6 +_,30 @@
+         super(BlockEntityTypes.CAMPFIRE, worldPosition, blockState);
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        final boolean lit = this.getBlockState().getValue(CampfireBlock.LIT);
++        for (int i = 0; i < this.items.size(); i++) {
++            if (lit ? !this.items.get(i).isEmpty() : this.cookingProgress[i] > 0) {
++                return false;
++            }
++        }
++        return true;
++    }
++    // Weft end - skip idle block entities
++
++    // Weft start - lane
++    private boolean weft$isDone() {
++        for (int slot = 0; slot < this.items.size(); ++slot) {
++            if (!this.items.get(slot).isEmpty() && this.cookingProgress[slot] + (this.stopCooking[slot] ? 0 : 1) >= this.cookingTime[slot]) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - lane
++
+     public static void cookTick(
+         final ServerLevel level,
+         final BlockPos pos,
+@@ -59,6 +_,7 @@
+         final CampfireBlockEntity entity,
+         final RecipeManager.CachedCheck<SingleRecipeInput, CampfireCookingRecipe> recipeCache
+     ) {
++        if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockCookEvent.getHandlerList()) && entity.weft$isDone()) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) cookTick(level, pos, state, entity, recipeCache); }); return; } // Weft - lane - what is cooked falls out after the event: nobody may have taken it meanwhile
+         boolean changed = false;
+ 
+         for (int slot = 0; slot < entity.items.size(); slot++) {

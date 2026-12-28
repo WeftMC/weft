@@ -1,0 +1,10 @@
+--- a/net/minecraft/server/ServerAdvancementManager.java
++++ b/net/minecraft/server/ServerAdvancementManager.java
+@@ -40,6 +_,7 @@
+         LOGGER.info("Loaded {} advancements", tree.nodes().size()); // Paper - Improve logging and errors; moved from AdvancementTree#addAll
+         tree.repositionNodes();
+         this.tree = tree;
++        weft.player.FreshProgress.forget(); // Weft - nothing achieved yet
+     }
+ 
+     private static void validate(final HolderLookup.Provider registries, final Holder.Reference<Advancement> advancement) {

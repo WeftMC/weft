@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/entity/ai/goal/FloatGoal.java
++++ b/net/minecraft/world/entity/ai/goal/FloatGoal.java
+@@ -22,6 +_,13 @@
+         mob.getNavigation().setCanFloat(true);
+     }
+ 
++    // Weft start - goal draws
++    /** Whether it asks for the fluid of nearly all mobs. */
++    public final boolean weft$isUsual() {
++        return this.fluid == FluidTags.ENTITY_FLOATABLE;
++    }
++    // Weft end - goal draws
++
+     @Override
+     public boolean canUse() {
+         return this.mob.isInFluidDeeperThan(this.mob.getFluidJumpThreshold(), this.fluid) || this.mob.isInLava();

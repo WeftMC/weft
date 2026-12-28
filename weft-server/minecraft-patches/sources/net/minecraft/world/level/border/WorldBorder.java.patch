@@ -1,0 +1,79 @@
+--- a/net/minecraft/world/level/border/WorldBorder.java
++++ b/net/minecraft/world/level/border/WorldBorder.java
+@@ -60,16 +_,12 @@
+     }
+ 
+     // Paper start - Bound treasure maps to world border
+-    private final BlockPos.MutableBlockPos mutPos = new BlockPos.MutableBlockPos();
+-
+     public boolean isBlockInBounds(int x, int z) {
+-        this.mutPos.set(x, 64, z);
+-        return this.isWithinBounds(this.mutPos);
++        return this.isWithinBounds(new BlockPos(x, 64, z)); // Weft - state - was one object for the level
+     }
+ 
+     public boolean isChunkInBounds(int chunkX, int chunkZ) {
+-        this.mutPos.set(((chunkX << 4) + 15), 64, (chunkZ << 4) + 15);
+-        return this.isWithinBounds(this.mutPos);
++        return this.isWithinBounds(new BlockPos((chunkX << 4) + 15, 64, (chunkZ << 4) + 15)); // Weft - state - was one object for the level
+     }
+     // Paper end - Bound treasure maps to world border
+ 
+@@ -189,6 +_,7 @@
+         this.centerZ = z;
+         this.extent.onCenterChange();
+         this.setDirty();
++        weft.entity.WorldGate.changed(); // Weft - world gate
+ 
+         for (BorderChangeListener listener : this.getListeners()) {
+             listener.onSetCenter(this, x, z);
+@@ -221,6 +_,7 @@
+         // Paper end - Add worldborder events
+         this.extent = new WorldBorder.StaticBorderExtent(size);
+         this.setDirty();
++        weft.entity.WorldGate.changed(); // Weft - world gate
+ 
+         for (BorderChangeListener listener : this.getListeners()) {
+             listener.onSetSize(this, size);
+@@ -244,6 +_,7 @@
+         // Paper end - Add worldborder events
+         this.extent = from == to ? new WorldBorder.StaticBorderExtent(to) : new WorldBorder.MovingBorderExtent(from, to, ticks, gameTime);
+         this.setDirty();
++        weft.entity.WorldGate.changed(); // Weft - world gate
+ 
+         for (BorderChangeListener listener : this.getListeners()) {
+             listener.onLerpSize(this, from, to, ticks, gameTime);
+@@ -266,6 +_,7 @@
+     public void setAbsoluteMaxSize(final int absoluteMaxSize) {
+         this.absoluteMaxSize = absoluteMaxSize;
+         this.extent.onAbsoluteMaxSizeChange();
++        weft.entity.WorldGate.changed(); // Weft - world gate
+     }
+ 
+     public int getAbsoluteMaxSize() {
+@@ -279,6 +_,7 @@
+     public void setSafeZone(final double safeZone) {
+         this.safeZone = safeZone;
+         this.setDirty();
++        weft.entity.WorldGate.changed(); // Weft - world gate
+ 
+         for (BorderChangeListener listener : this.getListeners()) {
+             listener.onSetSafeZone(this, safeZone);
+@@ -292,6 +_,7 @@
+     public void setDamagePerBlock(final double damagePerBlock) {
+         this.damagePerBlock = damagePerBlock;
+         this.setDirty();
++        weft.entity.WorldGate.changed(); // Weft - world gate
+ 
+         for (BorderChangeListener listener : this.getListeners()) {
+             listener.onSetDamagePerBlock(this, damagePerBlock);
+@@ -328,7 +_,8 @@
+         }
+     }
+ 
+-    public void tick() {
++    // Weft - state - synchronized: one of a plugin can belong to players in several areas, and it must not move twice in a tick
++    public synchronized void tick() {
+         // Paper start - Prevent ticking virtual world borders multiple times per server tick
+         if (this.lastTick == net.minecraft.server.MinecraftServer.currentTick) {
+             return;

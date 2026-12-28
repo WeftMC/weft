@@ -1,0 +1,19 @@
+--- a/src/main/java/io/papermc/paper/event/connection/configuration/PlayerConnectionReconfigureEvent.java
++++ b/src/main/java/io/papermc/paper/event/connection/configuration/PlayerConnectionReconfigureEvent.java
+@@ -1,7 +_,6 @@
+ package io.papermc.paper.event.connection.configuration;
+ 
+ import io.papermc.paper.connection.PlayerConfigurationConnection;
+-import org.bukkit.Bukkit;
+ import org.bukkit.event.Event;
+ import org.bukkit.event.HandlerList;
+ import org.jetbrains.annotations.ApiStatus;
+@@ -18,7 +_,7 @@
+ 
+     @ApiStatus.Internal
+     public PlayerConnectionReconfigureEvent(final PlayerConfigurationConnection connection) {
+-        super(!Bukkit.isPrimaryThread());
++        super(!weft.api.TickThreads.isTickThread()); // Weft - lane
+         this.connection = connection;
+     }
+ 

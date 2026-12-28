@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/levelgen/blockpredicates/NotPredicate.java
++++ b/net/minecraft/world/level/levelgen/blockpredicates/NotPredicate.java
+@@ -20,6 +_,13 @@
+         return !this.predicate.test(level, origin);
+     }
+ 
++    // Weft start - basalt deltas
++    @Override
++    public boolean weft$test(final LevelAccessor level, final BlockPos pos, final net.minecraft.world.level.block.state.BlockState at) {
++        return !this.predicate.weft$test(level, pos, at);
++    }
++    // Weft end - basalt deltas
++
+     @Override
+     public BlockPredicateType<?> type() {
+         return BlockPredicateType.NOT;

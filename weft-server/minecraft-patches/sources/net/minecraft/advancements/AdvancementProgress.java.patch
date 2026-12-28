@@ -1,0 +1,103 @@
+--- a/net/minecraft/advancements/AdvancementProgress.java
++++ b/net/minecraft/advancements/AdvancementProgress.java
+@@ -46,7 +_,8 @@
+     public static final StreamCodec<ByteBuf, AdvancementProgress> STREAM_CODEC = StreamCodec.composite(
+         ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, CriterionProgress.STREAM_CODEC), a -> a.criteria, AdvancementProgress::new
+     );
+-    private final Map<String, CriterionProgress> criteria;
++    private Map<String, CriterionProgress> criteria; // Weft - nothing achieved yet - not final
++    private boolean weft$shared; // Weft - nothing achieved yet - all players have this map, nobody writes into it
+     private AdvancementRequirements requirements = AdvancementRequirements.EMPTY;
+ 
+     private AdvancementProgress(final Map<String, CriterionProgress> criteria) {
+@@ -57,7 +_,44 @@
+         this.criteria = Maps.newHashMap();
+     }
+ 
++    // Weft start - nothing achieved yet
++    /** What {@link #update} makes of an empty progress. */
++    public static Map<String, CriterionProgress> weft$fresh(AdvancementRequirements requirements) {
++        Map<String, CriterionProgress> criteria = Maps.newHashMap();
++        for (String string : requirements.names()) {
++            criteria.putIfAbsent(string, new CriterionProgress());
++        }
++        return criteria;
++    }
++
++    /** From here on this progress has a map of its own, in the same order. */
++    private void weft$own() {
++        if (this.weft$shared) {
++            if (weft.Weft.VERIFY) weft.player.FreshProgress.verify(this.requirements, this.criteria);
++            Map<String, CriterionProgress> own = weft$fresh(this.requirements);
++            java.lang.invoke.VarHandle.releaseFence(); // a network thread may be writing this progress into a packet
++            this.criteria = own;
++            this.weft$shared = false;
++        }
++    }
++
++    /** {@link #getCriterion} for those who only look at it. */
++    @Nullable
++    public CriterionProgress weft$look(String criterionName) {
++        return this.criteria.get(criterionName);
++    }
++    // Weft end - nothing achieved yet
++
+     public void update(final AdvancementRequirements requirements) {
++        // Weft start - nothing achieved yet
++        if (weft.player.FreshProgress.SWITCH.on() && (this.weft$shared || this.criteria.isEmpty())) {
++            this.criteria = weft.player.FreshProgress.of(requirements);
++            this.weft$shared = true;
++            this.requirements = requirements;
++            return;
++        }
++        this.weft$own();
++        // Weft end - nothing achieved yet
+         Set<String> names = requirements.names();
+         this.criteria.entrySet().removeIf(entry -> !names.contains(entry.getKey()));
+ 
+@@ -82,7 +_,31 @@
+         return false;
+     }
+ 
++    // Weft start - files of players on a thread of their own
++    /** What the codec writes of it, unchangeable: the criteria that are done, in their order. Null without progress. */
++    @Nullable
++    public AdvancementProgress weft$copyOfProgress() {
++        Map<String, CriterionProgress> done = null;
++        for (final Entry<String, CriterionProgress> entry : this.criteria.entrySet()) {
++            final Instant obtained = entry.getValue().getObtained();
++            if (obtained != null) {
++                if (done == null) {
++                    done = new java.util.LinkedHashMap<>(4);
++                }
++                done.put(entry.getKey(), new CriterionProgress(obtained));
++            }
++        }
++        if (done == null) {
++            return null;
++        }
++        final AdvancementProgress copy = new AdvancementProgress(done);
++        copy.requirements = this.requirements;
++        return copy;
++    }
++    // Weft end - files of players on a thread of their own
++
+     public boolean grantProgress(final String name) {
++        this.weft$own(); // Weft - nothing achieved yet
+         CriterionProgress progress = this.criteria.get(name);
+         if (progress != null && !progress.isDone()) {
+             progress.grant();
+@@ -108,11 +_,12 @@
+     }
+ 
+     public @Nullable CriterionProgress getCriterion(final String id) {
++        this.weft$own(); // Weft - nothing achieved yet - whoever gets it can change it
+         return this.criteria.get(id);
+     }
+ 
+     private boolean isCriterionDone(final String criterion) {
+-        CriterionProgress progress = this.getCriterion(criterion);
++        CriterionProgress progress = this.weft$look(criterion); // Weft - nothing achieved yet
+         return progress != null && progress.isDone();
+     }
+ 

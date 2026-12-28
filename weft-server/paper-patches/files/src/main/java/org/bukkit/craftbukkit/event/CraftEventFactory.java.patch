@@ -1,0 +1,53 @@
+--- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
++++ b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
+@@ -942,7 +_,7 @@
+         return false;
+     }
+ 
+-    public static BlockPos sourceBlockOverride = null; // SPIGOT-7068: Add source block override, not the most elegant way but better than passing down a BlockPos up to five methods deep.
++    public static BlockPos sourceBlockOverride = null; // Weft - state - no longer used, see TurnState - // SPIGOT-7068: Add source block override, not the most elegant way but better than passing down a BlockPos up to five methods deep.
+ 
+     public static boolean handleBlockSpreadEvent(LevelAccessor level, BlockPos source, BlockPos target, net.minecraft.world.level.block.state.BlockState state, @net.minecraft.world.level.block.Block.UpdateFlags int flags) {
+         return handleBlockSpreadEvent(level, source, target, state, flags, false);
+@@ -958,7 +_,7 @@
+         CraftBlockState snapshot = CraftBlockStates.getBlockState(level, target);
+         snapshot.setBlock(state);
+ 
+-        BlockSpreadEvent event = new BlockSpreadEvent(snapshot.getBlock(), CraftBlock.at(level, sourceBlockOverride != null ? sourceBlockOverride : source), snapshot);
++        BlockSpreadEvent event = new BlockSpreadEvent(snapshot.getBlock(), CraftBlock.at(level, weft.state.TurnState.now().spreadSource != null ? weft.state.TurnState.now().spreadSource : source), snapshot); // Weft - state
+         if (event.callEvent()) {
+             boolean result = snapshot.place(flags);
+             return !checkSetResult || result;
+@@ -2413,7 +_,7 @@
+ 
+     }
+ 
+-    private static BlockLockCheckEvent LAST_BLOCK_LOCK_CHECK_EVENT = null;
++    private static final ThreadLocal<BlockLockCheckEvent> LAST_BLOCK_LOCK_CHECK_EVENT = new ThreadLocal<>(); // Weft - state - set and taken in one call; players of two areas can stand in front of locked chests at once
+ 
+     public static boolean callBlockLockCheckEvent(
+         BlockEntity blockEntity,
+@@ -2433,7 +_,7 @@
+             if (event.getResult() == org.bukkit.event.Event.Result.ALLOW) {
+                 return true;
+             } else if (event.getResult() == org.bukkit.event.Event.Result.DENY || !code.canUnlock(player, event.isUsingCustomKeyItemStack() ? org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(event.getKeyItem()) : player.getMainHandItem())) {
+-                LAST_BLOCK_LOCK_CHECK_EVENT = event;
++                LAST_BLOCK_LOCK_CHECK_EVENT.set(event); // Weft - state
+                 return false;
+             }
+         }
+@@ -2441,9 +_,11 @@
+     }
+ 
+     public static boolean sendChestLockedNotifications(Vec3 pos) {
+-        if (LAST_BLOCK_LOCK_CHECK_EVENT != null) {
+-            final io.papermc.paper.event.block.BlockLockCheckEvent event = LAST_BLOCK_LOCK_CHECK_EVENT;
+-            LAST_BLOCK_LOCK_CHECK_EVENT = null;
++        // Weft start - state
++        final io.papermc.paper.event.block.BlockLockCheckEvent event = LAST_BLOCK_LOCK_CHECK_EVENT.get();
++        if (event != null) {
++            LAST_BLOCK_LOCK_CHECK_EVENT.remove();
++        // Weft end - state
+             if (event.getLockedMessage() != null) {
+                 event.getPlayer().sendActionBar(event.getLockedMessage());
+             }

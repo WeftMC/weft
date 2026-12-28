@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/item/PrimedTnt.java
++++ b/net/minecraft/world/entity/item/PrimedTnt.java
+@@ -105,7 +_,7 @@
+ 
+     @Override
+     public void tick() {
+-        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick) { return; } // Spigot
++        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && (weft.area.Budgets.of(this) != null ? !weft.area.Budgets.of(this).take(weft.area.Budgets.TNT) : ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick)) { return; } // Spigot
+         this.handlePortal();
+         this.applyGravity();
+         this.move(MoverType.SELF, this.getDeltaMovement());
+@@ -228,6 +_,7 @@
+ 
+     @Override
+     public @Nullable Entity teleport(final TeleportTransition transition) {
++        if (weft.lane.Lane.isJourney(this, transition)) return weft.lane.Lane.travel(this, transition, () -> this.teleport(transition)); // Weft - lane - with what follows here, once
+         Entity newEntity = super.teleport(transition);
+         if (newEntity instanceof PrimedTnt tnt) {
+             tnt.setUsedPortal(true);

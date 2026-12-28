@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
++++ b/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
+@@ -148,6 +_,7 @@
+     private void onDestroyedBy(final ServerLevel level, final DamageSource source) {
+         EnderDragonFight fight = level.getDragonFight();
+         if (fight != null) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> { weft.lane.Lane.reach(level); fight.onCrystalDestroyed(this, source); }); return; } // Weft - areas - the dragon may be in another one
+             fight.onCrystalDestroyed(this, source);
+         }
+     }

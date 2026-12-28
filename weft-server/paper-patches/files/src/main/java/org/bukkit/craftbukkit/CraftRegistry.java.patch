@@ -1,0 +1,15 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftRegistry.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftRegistry.java
+@@ -190,6 +_,12 @@
+ 
+     @Override
+     public B get(NamespacedKey namespacedKey) {
++        // Weft start - state - several threads ask, and computeIfAbsent often locks although the key is there
++        final B cached = this.cache.get(namespacedKey);
++        if (cached != null) {
++            return cached;
++        }
++        // Weft end - state
+         return this.cache.computeIfAbsent(namespacedKey, this::loadBukkit);
+     }
+ 

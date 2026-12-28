@@ -1,0 +1,18 @@
+--- a/src/main/java/io/papermc/paper/threadedregions/EntityScheduler.java
++++ b/src/main/java/io/papermc/paper/threadedregions/EntityScheduler.java
+@@ -60,6 +_,15 @@
+         return !this.currentlyExecuting.isEmpty() || !this.oneTimeDelayed.isEmpty();
+     }
+ 
++    // Weft start - lane
++    /** For whoever has the entity: whether {@link #retire} would call something that belongs to a plugin. */
++    public boolean weft$hasPending() {
++        synchronized (this.stateLock) {
++            return this.hasTasks();
++        }
++    }
++    // Weft end - lane
++
+     public void registerTo(final EntitySchedulerTickList newTickList) {
+         synchronized (this.stateLock) {
+             final EntitySchedulerTickList prevList = this.scheduledList;

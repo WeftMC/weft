@@ -1,0 +1,56 @@
+--- a/net/minecraft/world/entity/raid/Raids.java
++++ b/net/minecraft/world/entity/raid/Raids.java
+@@ -41,7 +_,7 @@
+             .apply(i, Raids::new)
+     );
+     public static final SavedDataType<Raids> TYPE = new SavedDataType<>(RAID_FILE_ID, Raids::new, CODEC, DataFixTypes.SAVED_DATA_RAIDS);
+-    public final Int2ObjectMap<Raid> raidMap = new Int2ObjectOpenHashMap<>();
++    public volatile Int2ObjectMap<Raid> raidMap = new Int2ObjectOpenHashMap<>(); // Weft - state - not final. Mobs of all areas look for a raid, so while several threads tick it is replaced
+     private int nextId = 1;
+     private int tick;
+ 
+@@ -101,6 +_,7 @@
+     }
+ 
+     public @Nullable Raid createOrExtendRaid(final ServerPlayer player, final BlockPos raidPosition) {
++        weft.area.Gate.outside(weft.area.Cause.RAID); // Weft - areas
+         if (player.isSpectator()) {
+             return null;
+         }
+@@ -146,7 +_,7 @@
+             }
+ 
+             if (!raid.isStarted() && !this.raidMap.containsValue(raid)) {
+-                this.raidMap.put(this.getUniqueId(), raid);
++                this.weft$add(this.getUniqueId(), raid); // Weft - state
+                 raid.idOrNegativeOne = this.nextId; // Paper - expose id of raids while method is kept around as deprecated for removal
+             }
+             // CraftBukkit end
+@@ -157,6 +_,18 @@
+         return raid;
+     }
+ 
++    // Weft start - state
++    private synchronized void weft$add(final int id, final Raid raid) {
++        if (!weft.state.Shared.isShared()) {
++            this.raidMap.put(id, raid);
++            return;
++        }
++        final Int2ObjectOpenHashMap<Raid> copy = ((Int2ObjectOpenHashMap<Raid>)this.raidMap).clone(); // the same size of the table, so the same order
++        copy.put(id, raid);
++        this.raidMap = copy;
++    }
++    // Weft end - state
++
+     private Raid getOrCreateRaid(final ServerLevel level, final BlockPos pos) {
+         Raid raid = level.getRaidAt(pos);
+         return raid != null ? raid : new Raid(pos, level.getDifficulty());
+@@ -166,7 +_,7 @@
+         return CODEC.parse(NbtOps.INSTANCE, tag).resultOrPartial().orElseGet(Raids::new);
+     }
+ 
+-    private int getUniqueId() {
++    private synchronized int getUniqueId() { // Weft - state - synchronized
+         return ++this.nextId;
+     }
+ 

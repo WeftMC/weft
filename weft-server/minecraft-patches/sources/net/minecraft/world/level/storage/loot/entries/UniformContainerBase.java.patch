@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/level/storage/loot/entries/UniformContainerBase.java
++++ b/net/minecraft/world/level/storage/loot/entries/UniformContainerBase.java
+@@ -92,7 +_,8 @@
+         public int getWeight(final float luck) {
+             // Paper start - Configurable LootPool luck formula
+             // SEE: https://luckformula.emc.gs for details and data
+-            if (UniformContainerBase.this.lastLuck != null && UniformContainerBase.this.lastLuck == luck) {
++            final boolean weftRemember = !weft.state.Shared.isShared(); // Weft - state - tables are used by all areas
++            if (weftRemember && UniformContainerBase.this.lastLuck != null && UniformContainerBase.this.lastLuck == luck) {
+                 return lastWeight;
+             }
+             // This is vanilla
+@@ -111,6 +_,7 @@
+                 // =B2 - (C2 *($B$7/100))
+                 baseWeight = Math.ceil(baseWeight - (impacted * luckModifier));
+             }
++            if (!weftRemember) return (int) Math.max(Math.floor(baseWeight), 0); // Weft - state
+             UniformContainerBase.this.lastLuck = luck;
+             UniformContainerBase.this.lastWeight = (int) Math.max(Math.floor(baseWeight), 0);
+             return lastWeight;

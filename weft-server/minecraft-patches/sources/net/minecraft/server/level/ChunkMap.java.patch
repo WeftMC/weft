@@ -1,0 +1,750 @@
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -138,7 +_,7 @@
+     private final ChunkStatusUpdateListener chunkStatusListener;
+     private final ChunkMap.DistanceManager distanceManager;
+     private final PlayerMap playerMap = new PlayerMap();
+-    public final Int2ObjectMap<ChunkMap.TrackedEntity> entityMap = new Int2ObjectOpenHashMap<>();
++    public final Int2ObjectMap<ChunkMap.TrackedEntity> entityMap = new weft.state.SharedIntMap<>(); // Weft - state
+     private final Long2ByteMap chunkTypeCache = new Long2ByteOpenHashMap();
+     // Paper - rewrite chunk system
+     public int serverViewDistance;
+@@ -254,6 +_,8 @@
+         for (int i = 0, len = inRange.size(); i < len; i++) {
+             ++(backingSet[i].mobCounts[index]);
+         }
++        weft.spawn.SpawnLoop.counted(backingSet, inRange.size(), index); // Weft - loop ahead
++        weft.MainEpoch.countedMob(); // Weft - main epoch
+     }
+ 
+     // Paper start - per player mob count backoff
+@@ -271,6 +_,8 @@
+         for (int i = 0, len = inRange.size(); i < len; i++) {
+             ++(backingSet[i].mobBackoffCounts[idx]);
+         }
++        weft.spawn.SpawnLoop.counted(backingSet, inRange.size(), idx); // Weft - loop ahead
++        weft.MainEpoch.countedMob(); // Weft - main epoch
+     }
+     // Paper end - per player mob count backoff
+     public int getMobCountNear(final ServerPlayer player, final net.minecraft.world.entity.MobCategory mobCategory) {
+@@ -414,7 +_,20 @@
+         throw new UnsupportedOperationException(); // Paper - rewrite chunk system
+     }
+ 
++    // Weft start - areas
++    private boolean weft$hasUnloaded;
++
++    /** What {@link #tick} does with chunks that nobody holds any more, by the main thread while the areas run. They have no status and belong to no area. */
++    public void weft$unloadBeside() {
++        if (!this.level.noSave()) {
++            this.weft$hasUnloaded = true;
++            ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.weft$processUnloads(true);
++        }
++    }
++    // Weft end - areas
++
+     private void processUnloads(final BooleanSupplier haveTime) {
++        if (this.weft$hasUnloaded) this.weft$hasUnloaded = false; else // Weft - areas
+         ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.processUnloads(); // Paper - rewrite chunk system
+         ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.autoSave(); // Paper - rewrite chunk system
+     }
+@@ -702,7 +_,7 @@
+     }
+ 
+     // Paper start - optimise chunk tick iteration
+-    private boolean isChunkNearPlayer(final ChunkMap chunkMap, final ChunkPos chunkPos, final LevelChunk levelChunk) {
++    boolean isChunkNearPlayer(final ChunkMap chunkMap, final ChunkPos chunkPos, final LevelChunk levelChunk) { // Weft - player grid - not private
+         final ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkData chunkData = ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk)levelChunk).moonrise$getChunkHolder().holderData;
+         final ca.spottedleaf.moonrise.common.misc.NearbyPlayers.TrackedChunk nearbyPlayers = chunkData.nearbyPlayers;
+         if (nearbyPlayers == null) {
+@@ -775,7 +_,7 @@
+         return this.anyPlayerCloseEnoughForSpawning(pos, false);
+     }
+ 
+-    boolean anyPlayerCloseEnoughForSpawning(final ChunkPos pos, boolean reducedRange) {
++    public boolean anyPlayerCloseEnoughForSpawning(final ChunkPos pos, boolean reducedRange) { // Weft - player grid - public
+         // Paper - chunk tick iteration optimisation - cannot use narrow check due to custom range
+         return this.anyPlayerCloseEnoughForSpawningInternal(pos, reducedRange); // Paper - chunk tick iteration optimisation
+         // Spigot end
+@@ -933,6 +_,7 @@
+         boolean ignored = this.skipPlayer(player);
+         boolean positionChanged = oldSection.asLong() != newSection.asLong();
+         if (positionChanged || wasIgnored != ignored) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.move(player)); return; } // Weft - areas - the tables of the level are the server thread's
+             this.updatePlayerPos(player);
+             ((ca.spottedleaf.moonrise.patches.chunk_tick_iteration.ChunkTickDistanceManager)this.distanceManager).moonrise$updatePlayer(player, oldSection, newSection, wasIgnored, ignored); // Paper - chunk tick iteration optimisation
+             if (!wasIgnored) {
+@@ -1007,14 +_,19 @@
+                     throw new IllegalStateException("Entity is already tracked");
+                 }
+                 ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity)entity).moonrise$setTrackedEntity(trackedEntity);
+-                // note: the tick loop is OK when adding entities
+-                this.trackerEntities.add(entity);
++                // Weft - areas - Paper's list is in ServerEntityLookup
+                 // Paper end - optimise entity tracker
+                 trackedEntity.updatePlayers(this.level.players());
+                 if (entity instanceof ServerPlayer player) {
+                     this.updatePlayerStatus(player, true);
+ 
++                    // Weft start - no tracker loop before the first chunk
++                    final boolean weftSkip = weft$SKIP_FIRST_LOOP.on() && this.weft$seesNothingYet(player);
++                    if (weftSkip && !weft.net.TrackedViewers.weft$anyForeign()) return;
++                    // Weft end - no tracker loop before the first chunk
++
+                     for (ChunkMap.TrackedEntity e : this.entityMap.values()) {
++                        if (weftSkip && e.weft$isPlain()) continue; // Weft - no tracker loop before the first chunk - a plugin's tracker may do more
+                         if (e.entity != player) {
+                             e.updatePlayer(player);
+                         }
+@@ -1024,9 +_,34 @@
+         }
+     }
+ 
++    // Weft start - no tracker loop before the first chunk
++    private static final weft.Switch weft$SKIP_FIRST_LOOP = weft.Switch.of("join.trackerLoop", true);
++
++    /**
++     * Whether TrackedEntity#updatePlayer would do nothing for every entity: a player only sees entities in chunks that
++     * have been sent, and removeEntity has taken the player out of all trackers before.
++     */
++    private boolean weft$seesNothingYet(final ServerPlayer player) {
++        final ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.PlayerChunkLoaderData loader = ((ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer)player).moonrise$getChunkLoader();
++        if (loader != null && !loader.getSentChunksRaw().isEmpty()) {
++            return false;
++        }
++        if (weft.Weft.VERIFY) {
++            for (final ChunkMap.TrackedEntity tracker : this.entityMap.values()) {
++                weft.Verify.check("trackerloop", !tracker.seenBy.contains(player.connection) && !this.isChunkTracked(player, tracker.entity.chunkPosition().x(), tracker.entity.chunkPosition().z()), () -> player + " sees " + tracker.entity);
++            }
++        }
++        return true;
++    }
++    // Weft end - no tracker loop before the first chunk
++
+     protected void removeEntity(final Entity entity) {
++        if (entity instanceof ServerPlayer && weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.removeEntity(entity)); return; } // Weft - areas - the tables of players are the server thread's, as in move
+         org.spigotmc.AsyncCatcher.catchOp("entity untrack"); // Spigot
+         if (entity instanceof ServerPlayer player) {
++            if (weft.Weft.VERIFY) weft.Verify.check("tracker.leaving", weft.area.Here.onServerThread(), () -> player + " is taken out by " + Thread.currentThread()); // Weft - areas
++            weft.net.TapeStrips.inOrder(); // Weft - several threads
++            this.level.weft$areas.playerMoved(); // Weft - areas
+             this.updatePlayerStatus(player, false);
+ 
+             for (ChunkMap.TrackedEntity trackedEntity : this.entityMap.values()) {
+@@ -1040,10 +_,19 @@
+         }
+         // Paper start - optimise entity tracker
+         ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity)entity).moonrise$setTrackedEntity(null);
+-        this.checkIteratingTrackerEntities();
+-        this.trackerEntities.remove(entity);
++        // Weft - areas - Paper's list is in ServerEntityLookup
+         // Paper end - optimise entity tracker
+     }
++
++    public final weft.net.PlayerNumbers weft$numbers = new weft.net.PlayerNumbers(); // Weft - audiences, tape
++    public final weft.net.ViewTracker weft$view = new weft.net.ViewTracker(this.weft$numbers); // Weft - skip unchanged viewers
++    public final weft.net.IdleScan weft$idleScan = new weft.net.IdleScan(); // Weft - skip idle entities
++
++    /** Of the area that has the entity, or of the whole level. */
++    public weft.net.ViewTracker weft$view(final Entity entity) {
++        return entity.weft$area == null ? this.weft$view : entity.weft$area.current().view(); // Weft - areas
++    }
++    public final weft.net.ChunkShare weft$chunkShare = new weft.net.ChunkShare(); // Weft - share chunk data between players
+ 
+     // Paper start - rewrite chunk system
+     @Override
+@@ -1080,40 +_,129 @@
+     }
+     // Paper end - rewrite chunk system
+     // Paper start - optimise entity tracker
+-    private static final Entity[] EMPTY_ENTITY_ARRAY = new Entity[0];
+-    private ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = new ca.spottedleaf.moonrise.common.list.ReferenceList<>(EMPTY_ENTITY_ARRAY);
+-    private boolean iteratingTrackerEntities = false;
+-
+-    private void checkIteratingTrackerEntities() {
+-        if (!this.iteratingTrackerEntities) {
+-            return;
+-        }
+-
+-        this.trackerEntities = this.trackerEntities.copy();
+-        this.iteratingTrackerEntities = false;
+-    }
++    // Weft - areas - Paper's list trackerEntities is in ServerEntityLookup, as until 1.21.11, with all entities that are loaded: the areas need them. It is copied there if somebody leaves while the loop runs
+ 
+     private void newTrackerTick() {
+-        this.iteratingTrackerEntities = true;
++        final ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup entityLookup = (ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup)((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getEntityLookup();
++        entityLookup.weft$isIterated = true; // Weft - areas
+         try {
+-            final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = this.trackerEntities;
+-            final Entity[] trackerEntitiesRaw = trackerEntities.getRawDataUnchecked();
+-            for (int i = 0, len = trackerEntities.size(); i < len; ++i) {
+-                final Entity entity = trackerEntitiesRaw[i];
+-                final ChunkMap.TrackedEntity tracker = ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity)entity).moonrise$getTrackedEntity();
+-                if (tracker == null) {
+-                    continue;
+-                }
+-                ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$tick(((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkData().nearbyPlayers);
+-                if (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$hasPlayers()
+-                    || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) {
+-                    tracker.serverEntity.sendChanges();
+-                }
+-            }
++        final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = entityLookup.trackerEntities;
++        // Weft start - several threads
++        final weft.area.Area whole = this.level.weft$areas.all().get(0);
++        if (weft.net.TrackerPass.isBeside(whole)) { // the entities were looked at while the chunks had their tick
++            weft.net.TrackerPass.end(whole);
++            return;
++        }
++        this.weft$beginTracker(whole);
++        if (weft.net.TrackerPass.run(whole, this.weft$view, trackerEntities.getRawDataUnchecked(), trackerEntities.size())) return;
++        // Weft end - several threads
++        // Weft start - areas - the loop is a method of its own, for the whole level or for an area
++        this.weft$track(null, trackerEntities, this.weft$view, this.weft$idleScan);
+         } finally {
+-            this.iteratingTrackerEntities = false;
+-        }
+-    }
++            entityLookup.weft$isIterated = false; // Weft - areas
++        }
++    }
++
++    // Weft start - warm up
++    private ca.spottedleaf.moonrise.common.list.ReferenceList<Entity> weft$trackerEntities() {
++        return ((ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup) this.level.moonrise$getEntityLookup()).trackerEntities;
++    }
++
++    public int weft$tracked() {
++        return this.weft$trackerEntities().size();
++    }
++
++    public void weft$warmUp(final int from, final int to) {
++        this.weft$idleScan.warmUp(this.weft$trackerEntities().getRawDataUnchecked(), from, to);
++    }
++    // Weft end - warm up
++
++    /** For an area of a divided level. Whoever runs it. */
++    public void weft$track(final weft.area.Here here, final weft.area.Area area) {
++        // Weft start - several threads
++        if (weft.net.TrackerPass.isBeside(area)) {
++            weft.net.TrackerPass.end(area);
++            return;
++        }
++        this.weft$beginTracker(area);
++        if (weft.net.TrackerPass.run(area, area.view(), area.tracked().getRawDataUnchecked(), area.tracked().size())) return;
++        // Weft end - several threads
++        this.weft$track(here, area.tracked(), area.view(), area.idleScan());
++    }
++
++    private void weft$track(final weft.area.@Nullable Here here, final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities, final weft.net.ViewTracker weft$view, final weft.net.IdleScan weft$idleScan) {
++        final Entity[] trackerEntitiesRaw = trackerEntities.getRawDataUnchecked();
++        // Weft end - areas
++        final boolean weftIdle = weft.net.IdleTracking.SWITCH.on(); // Weft - skip idle entities
++        if (weftIdle) weft$idleScan.start(trackerEntitiesRaw, trackerEntities.size(), weft$view); // Weft - skip idle entities
++        for (int i = 0, len = trackerEntities.size(); i < len; ++i) {
++            if (weftIdle) weft$idleScan.prepare(i); // Weft - skip idle entities
++            final Entity entity = trackerEntitiesRaw[i];
++            if (entity == null) continue; // Weft - areas - the main thread has removed some meanwhile, or a listener here, which stops the server in Paper
++            final ChunkMap.TrackedEntity tracker = ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity)entity).moonrise$getTrackedEntity();
++                if (tracker == null) {
++                    continue;
++                }
++            if ((tracker.getClass() != ChunkMap.TrackedEntity.class || !entity.weft$classInfo.serverClass()) && weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> { if (entity.moonrise$getTrackedEntity() != tracker || entity.moonrise$getChunkData() == null) return; tracker.weft$begin(weft$view); tracker.moonrise$tick(entity.moonrise$getChunkData().nearbyPlayers); if (entity.moonrise$getTrackedEntity() != tracker) return; weft.lane.Lane.reach(entity); if (tracker.moonrise$hasPlayers() || entity.moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) tracker.serverEntity.sendChanges(); }); continue; } // Weft - lane - a plugin's
++            if (weftIdle && weft$idleScan.isIdle(tracker, entity)) continue; // Weft - skip idle entities
++            // Weft start - areas
++            if (here != null) {
++                here.turn.entity = null;
++                weft.lane.Lane.between(here);
++                if (trackerEntitiesRaw[i] != entity) { // the main thread has taken it out, and the last one is in its place
++                    --i;
++                    continue;
++                }
++                if (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity)entity).moonrise$getTrackedEntity() != tracker || !weft.area.Here.runs(entity)) continue; // the same, and the list has another array now
++                here.turn.entity = entity; // if a listener takes it to another area, that one stays at rest until this here is over: its tracker must not come to the same entity meanwhile
++            }
++            // Weft end - areas
++            tracker.weft$begin(weft$view); // Weft - skip unchanged viewers, one task per player for tracker packets
++            ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$tick(((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkData().nearbyPlayers);
++                if (here != null && (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity)entity).moonrise$getTrackedEntity() != tracker || !weft.area.Here.runs(entity))) continue; // Weft - areas - a listener has taken it to another area, or out of the level
++            if (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$hasPlayers()
++                || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) {
++                if (tracker.serverEntity.getClass() != ServerEntity.class && weft.lane.Lane.isCall()) weft.lane.Lane.call(tracker.serverEntity::sendChanges); else // Weft - lane - a plugin's
++                tracker.serverEntity.sendChanges();
++            }
++            if (weftIdle) tracker.weft$rest(entity, tracker.serverEntity); // Weft - skip idle entities
++        }
++        if (here != null) here.turn.entity = null; // Weft - areas
++        weft.net.TrackerBatch.finish(); // Weft - one task per player for tracker packets
++        if (weftIdle) weft$idleScan.finish(); // Weft - skip idle entities
++    }
++
++    // Weft start - several threads
++    /** Before the tracker looks at the first entity. */
++    public weft.net.ViewTracker weft$beginTracker(final weft.area.Area area) {
++        if (!area.ownsLists()) this.weft$numbers.begin(); // Weft - audiences, tape - else it was done for all areas of the level
++        if (weft.net.ViewTracker.enabled()) area.view().begin(this.level, area.ownsLists() ? area.players() : null); // Weft - skip unchanged viewers
++        area.chunkShare().tick(); // Weft - share chunk data between players
++        return area.view();
++    }
++
++    /** What the tracker does for an entity. Main thread. */
++    public void weft$track(final ChunkMap.TrackedEntity tracker, final Entity entity, final boolean idle) {
++        tracker.weft$begin(this.weft$view(entity)); // Weft - skip unchanged viewers, one task per player for tracker packets
++        this.weft$trackNow(tracker, entity, idle, null);
++    }
++
++    /** The same by one of several threads. False if the entity has to wait for the main thread, then nothing was changed. */
++    public boolean weft$trackBeside(final ChunkMap.TrackedEntity tracker, final Entity entity, final weft.net.TrackerPass.Eye eye, final boolean idle) {
++        return this.weft$trackNow(tracker, entity, idle, eye);
++    }
++
++    private boolean weft$trackNow(final ChunkMap.TrackedEntity tracker, final Entity entity, final boolean idle, final weft.net.TrackerPass.@Nullable Eye eye) {
++        ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$tick(((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkData().nearbyPlayers);
++        if (eye != null && eye.waits) return false;
++        if (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$hasPlayers()
++            || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) {
++            tracker.serverEntity.sendChanges();
++        }
++        if (idle) tracker.weft$rest(entity, tracker.serverEntity); // Weft - skip idle entities
++        return true;
++    }
++    // Weft end - several threads
+     // Paper end - optimise entity tracker
+ 
+     protected void tick() {
+@@ -1258,12 +_,12 @@
+         }
+     }
+ 
+-    public class TrackedEntity implements ServerEntity.Synchronizer, ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity { // Paper - optimise entity tracker
++    public class TrackedEntity extends weft.net.IdleTracking implements ServerEntity.Synchronizer, ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity { // Paper - optimise entity tracker // Weft - skip unchanged viewers
+         public final ServerEntity serverEntity;
+         private final Entity entity;
+         private final int range;
+         private SectionPos lastSectionPos;
+-        public final Set<ServerPlayerConnection> seenBy = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(); // Paper - Perf: optimise map impl
++        public final Set<ServerPlayerConnection> seenBy = weft.net.SeenBySet.create(this); // Paper - Perf: optimise map impl // Weft - skip unchanged viewers; a ReferenceOpenHashSet that reports changes
+ 
+         // Paper start - optimise entity tracker
+         private long lastChunkUpdate = -1L;
+@@ -1271,15 +_,30 @@
+ 
+         @Override
+         public final void moonrise$tick(final ca.spottedleaf.moonrise.common.misc.NearbyPlayers.TrackedChunk chunk) {
++            final weft.net.TrackerPass.Eye weftEye = weft.net.TrackerPass.eye(); // Weft - several threads
+             if (chunk == null) {
++                if (weftEye != null && !this.seenBy.isEmpty() && this.weft$waits(weftEye)) return; // Weft - several threads
+                 this.moonrise$clearPlayers();
+-                return;
+-            }
++                this.weft$nobodyNear(this.seenBy, null); // Weft - skip idle entities
++                return;
++            }
++            // Weft start - skip unchanged viewers
++            final weft.net.ViewTracker weftView = this.weft$view();
++            if (weft.net.ChunkAudience.SWITCH.on() && this.weft$tickAudience(chunk, weftView, weftEye)) return; // audiences
++            if (weft.net.ViewTracker.SWITCH.on() && chunk == this.lastTrackedChunk
++                && this.weft$unchanged(this.entity, this.seenBy, chunk, weftView)) {
++                if (weft.Weft.VERIFY) this.weft$verifyUnchanged(chunk);
++                return;
++            }
++            final int weftMainEpoch = weft.MainEpoch.now();
++            // Weft end - skip unchanged viewers
++            if (weftEye != null && this.weft$waits(weftEye)) return; // Weft - several threads
+ 
+             final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> players = chunk.getPlayers(ca.spottedleaf.moonrise.common.misc.NearbyPlayers.NearbyMapType.VIEW_DISTANCE);
+ 
+             if (players == null) {
+                 this.moonrise$clearPlayers();
++                this.weft$nobodyNear(this.seenBy, chunk); // Weft - skip idle entities
+                 return;
+             }
+ 
+@@ -1291,10 +_,17 @@
+ 
+             final ServerPlayer[] playersRaw = players.getRawDataUnchecked();
+ 
++            // Weft start - tape
++            final boolean weftShare = this.weft$collectNewViewers(weftEye);
++            // Weft end - tape
+             for (int i = 0, len = players.size(); i < len; ++i) {
+                 final ServerPlayer player = playersRaw[i];
++                if (player == null) continue; // Weft - areas - while a listener runs the main thread also does what others ask for, and that can take players away from here
+                 this.updatePlayer(player);
+             }
++            // Weft start - tape
++            if (weftShare) this.weft$pairNewViewers();
++            // Weft end - tape
+ 
+             if (lastChunkUpdate != currChunkUpdate || lastTrackedChunk != chunk) {
+                 // need to purge any players possible not in the chunk list
+@@ -1305,7 +_,126 @@
+                     }
+                 }
+             }
+-        }
++            // Weft start - skip unchanged viewers
++            if (weft.net.ViewTracker.SWITCH.on()) {
++                this.weft$remember(this.entity, this.seenBy, chunk, players, this.getEffectiveRange(), weftView, weftMainEpoch);
++            } else if (weft.net.ViewTracker.enabled()) {
++                this.weft$forget();
++            }
++            // Weft end - skip unchanged viewers
++        }
++
++        // Weft start - audiences
++        /**
++         * The rest of moonrise$tick where many players are near: calls updatePlayer only for those whose answer has changed.
++         *
++         * @return false if everybody has to be looked at
++         */
++        private boolean weft$tickAudience(final ca.spottedleaf.moonrise.common.misc.NearbyPlayers.TrackedChunk chunk, final weft.net.ViewTracker view, final weft.net.TrackerPass.@Nullable Eye eye) {
++            final long[] different = view.different();
++            if (chunk == this.lastTrackedChunk && this.weft$unchangedAudience(this.entity, this.seenBy, chunk, view, different)) {
++                if (weft.Weft.VERIFY) this.weft$verifyViewers("audience", chunk);
++                return true;
++            }
++            final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> players = chunk.getPlayers(ca.spottedleaf.moonrise.common.misc.NearbyPlayers.NearbyMapType.VIEW_DISTANCE);
++            if (players == null) {
++                return false;
++            }
++            final weft.net.ChunkAudience.Range range = this.weft$look(this.entity, this.seenBy, chunk, players.size(), this.getEffectiveRange(), view, different);
++            if (range == null) {
++                return false;
++            }
++            final boolean changes = weft.net.ViewTracker.any(different);
++            if (eye != null && changes && this.weft$waits(eye)) return true; // Weft - several threads
++            final int mainEpoch = weft.MainEpoch.now();
++            final long lastChunkUpdate = this.lastChunkUpdate;
++            final long currChunkUpdate = chunk.getUpdateCount();
++            final ca.spottedleaf.moonrise.common.misc.NearbyPlayers.TrackedChunk lastTrackedChunk = this.lastTrackedChunk;
++            this.lastChunkUpdate = currChunkUpdate;
++            this.lastTrackedChunk = chunk;
++            boolean bits = false; // Weft - tracker bits
++            if (changes) {
++                final boolean purge = lastChunkUpdate != currChunkUpdate || lastTrackedChunk != chunk;
++                // the order of the list, events can show it
++                final ServerPlayer[] playersRaw = players.getRawDataUnchecked();
++                final boolean weftShare = this.weft$collectNewViewers(eye); // Weft - tape
++                bits = BITS.on() && !weft$isTrackingHeard() && this.weft$updateChanged(players, view.numbers(), different, purge, mainEpoch); // Weft - tracker bits
++                for (int i = 0, len = players.size(); !bits && i < len; ++i) { // Weft - tracker bits
++                    final ServerPlayer player = playersRaw[i];
++                    if (player == null) continue; // Weft - areas - as in the other loop: a listener of somebody else has taken players away from here
++                    if (view.contains(different, player) || weft.MainEpoch.now() != mainEpoch) { // a listener may have changed what the others see
++                        this.updatePlayer(player);
++                    }
++                }
++                if (weftShare) this.weft$pairNewViewers(); // Weft - tape
++                if (purge && !bits) { // Weft - tracker bits
++                    // need to purge any players possible not in the chunk list
++                    for (final ServerPlayerConnection conn : new java.util.ArrayList<>(this.seenBy)) {
++                        final ServerPlayer player = conn.getPlayer();
++                        if (!players.contains(player)) {
++                            this.removePlayer(player);
++                        }
++                    }
++                }
++            }
++            this.weft$settle(this.entity, this.seenBy, range, view, different, weft.MainEpoch.now() != mainEpoch);
++            if (weft.Weft.VERIFY && weft.MainEpoch.now() == mainEpoch) this.weft$verifyViewers(bits ? "tracker.bits" : "audience", chunk); // Weft - tracker bits
++            return true;
++        }
++
++        /** What knows about the players of the area in which the entity is. */
++        private weft.net.ViewTracker weft$view() {
++            return ChunkMap.this.weft$view(this.entity);
++        }
++
++        /** The viewers by number, for a packet that goes to all of them. Null if it has to be sent to each of seenBy. */
++        public weft.net.@Nullable Audience weft$audience() {
++            if (!weft.net.ViewTracker.enabled() || !weft.area.Here.runs(this.entity)) return null;
++            if ((weft.net.TapeStrip.isOpen() || weft.team.Team.isRunning()) && weft.net.TrackerPass.eye() == null) return this.weft$audienceBeside(this.seenBy, this.weft$view()); // Weft - several threads - the turns of a team
++            return this.weft$audience(this.seenBy, this.weft$view());
++        }
++        // Weft end - audiences
++
++        // Weft start - skip idle entities
++        public int weft$skip(final Entity entity, final weft.net.ViewTracker view) {
++            return this.weft$skip(entity, this.seenBy, this.lastTrackedChunk, view);
++        }
++
++        public void weft$verify(final Entity entity, final int skipped) {
++            this.weft$verifyUnchanged(((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkData().nearbyPlayers);
++            this.weft$verifyIdle(entity, this.serverEntity, skipped);
++        }
++        // Weft end - skip idle entities
++
++        // Weft start - skip unchanged viewers
++        private void weft$verifyUnchanged(final ca.spottedleaf.moonrise.common.misc.NearbyPlayers.TrackedChunk chunk) {
++            this.weft$verifyViewers("trackskip", chunk);
++        }
++
++        private void weft$verifyViewers(final String what, final ca.spottedleaf.moonrise.common.misc.NearbyPlayers.TrackedChunk chunk) {
++            final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> players = chunk == null ? null : chunk.getPlayers(ca.spottedleaf.moonrise.common.misc.NearbyPlayers.NearbyMapType.VIEW_DISTANCE);
++            if (players == null) {
++                weft.Verify.check(what, this.seenBy.isEmpty(), () -> this.entity + " is seen, but nobody is near");
++                return;
++            }
++            for (final ServerPlayerConnection viewer : this.seenBy) {
++                weft.Verify.check(what + ".listed", players.contains(viewer.getPlayer()), () -> this.entity + " is still seen by " + viewer.getPlayer());
++            }
++            for (final ServerPlayer player : players) {
++                if (player == this.entity) {
++                    continue;
++                }
++                // the condition of updatePlayer; its height check turns this off
++                final double dx = player.getX() - this.entity.getX();
++                final double dz = player.getZ() - this.entity.getZ();
++                final double range = Math.min(this.getEffectiveRange(), ChunkMap.this.getPlayerViewDistance(player) * 16);
++                final boolean sees = dx * dx + dz * dz <= range * range && this.entity.broadcastToPlayer(player)
++                    && ChunkMap.this.isChunkTracked(player, this.entity.chunkPosition().x(), this.entity.chunkPosition().z())
++                    && player.getBukkitEntity().canSee(this.entity.getBukkitEntity());
++                weft.Verify.check(what, sees == this.seenBy.contains(player.connection), () -> this.entity + " seen by " + player + " should be " + sees);
++            }
++        }
++        // Weft end - skip unchanged viewers
+ 
+         @Override
+         public final void moonrise$removeNonTickThreadPlayers() {
+@@ -1349,7 +_,9 @@
+         // Paper end - optimise entity tracker
+ 
+         public TrackedEntity(final Entity entity, final int range, final UpdateInterval updateInterval, final boolean trackDelta) {
++            super(entity); // Weft - skip unchanged viewers
+             this.serverEntity = new ServerEntity(ChunkMap.this.level, entity, updateInterval, trackDelta, this, this.seenBy); // Paper
++            this.serverEntity.weft$tracker = this; // Weft - skip idle entities
+             this.entity = entity;
+             this.range = range;
+             this.lastSectionPos = SectionPos.of(entity);
+@@ -1367,11 +_,147 @@
+ 
+         @Override
+         public void sendToTrackingPlayers(final Packet<? super ClientGamePacketListener> packet) {
++            if (weft.Weft.VERIFY) this.weft$countBroadcast(); // Weft - skip idle entities
++            // Weft start - tape
++            if (weft.net.Tape.SWITCH.on()) {
++                final weft.net.Tape tape = weft.net.Tape.here();
++                if (tape != null) {
++                    weft.net.Audience audience = this.weft$audience();
++                    if (audience == null && weft.net.PlayerNumbers.FOREIGN.on()) audience = ChunkMap.this.weft$numbers.audienceOf(this.seenBy); // a plugin has put its own set there
++                    if (tape.broadcast(ChunkMap.this.weft$numbers, packet, audience, this.entity)) return; // Weft - quiet
++                }
++            } else
++            // Weft end - tape
++            if (weft.net.TrackerBatch.broadcast(packet, this.seenBy)) return; // Weft - one task per player for tracker packets
++            if (weft.net.SeenBySet.send(packet, this.seenBy)) return; // Weft - skip idle entities
+             for (ServerPlayerConnection connection : this.seenBy) {
+                 connection.send(packet);
+             }
+         }
+ 
++        // Weft start - tape
++        private static final weft.Switch PAIRS = weft.Switch.of("sharedpairs", true);
++        private java.util.@Nullable ArrayList<ServerPlayer> weft$newViewers;
++
++        /** From now on {@link #updatePlayer} only notes who sees the entity for the first time. False if everyone has to be sent the entity on his own. */
++        private boolean weft$collectNewViewers(final weft.net.TrackerPass.@Nullable Eye eye) {
++            final weft.area.Here here = weft.area.Here.now();
++            if (!PAIRS.on() || !weft.net.Tape.SWITCH.on() || !this.weft$isPlain() || eye == null && weft.net.TapeStrip.isOpen() || !here.newViewers.isEmpty()
++                || this.serverEntity.getClass() != ServerEntity.class // a plugin may have put its own there
++                || weft$isTrackingHeard() // would run before the new viewers know the entity
++                || this.entity instanceof net.minecraft.world.entity.LivingEntity living && !living.weft$isEquipmentSettled()) { // the first one's packets tell everybody who sees it by then
++                return false;
++            }
++            this.weft$newViewers = here.newViewers;
++            return true;
++        }
++
++        /** {@link #updatePlayer} for each of them, for an entity that nobody sees yet. ProtocolLib takes the method without a result that has nothing but a list for {@link #updatePlayers}, so this one has the range too. */
++        private void weft$firstViewers(final List<ServerPlayer> players, final int range) {
++            org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot
++            final Entity entity = this.entity;
++            final double x = entity.getX();
++            final double z = entity.getZ();
++            final int chunkX = entity.chunkPosition().x();
++            final int chunkZ = entity.chunkPosition().z();
++            for (int i = 0, size = players.size(); i < size; ++i) {
++                final ServerPlayer player = players.get(i);
++                final double dx = player.getX() - x;
++                final double dz = player.getZ() - z;
++                final double distance = Math.min(range, ChunkMap.this.getPlayerViewDistance(player) * 16);
++                if (dx * dx + dz * dz <= distance * distance && player != entity && entity.broadcastToPlayer(player)
++                    && ChunkMap.this.isChunkTracked(player, chunkX, chunkZ) && player.weft$canSee(entity) && this.seenBy.add(player.connection)) {
++                    this.weft$newViewers.add(player);
++                }
++            }
++            if (!this.weft$newViewers.isEmpty()) {
++                this.serverEntity.onPlayerAdd();
++            }
++            if (weft.Weft.VERIFY) {
++                for (final ServerPlayer player : players) {
++                    final double dx = player.getX() - x;
++                    final double dz = player.getZ() - z;
++                    final double distance = Math.min(this.getEffectiveRange(), ChunkMap.this.getPlayerViewDistance(player) * 16);
++                    final boolean sees = player != entity && dx * dx + dz * dz <= distance * distance && entity.broadcastToPlayer(player)
++                        && ChunkMap.this.isChunkTracked(player, entity.chunkPosition().x(), entity.chunkPosition().z()) && player.getBukkitEntity().canSee(entity.getBukkitEntity());
++                    weft.Verify.check("sharedpairs.first", sees == this.seenBy.contains(player.connection), () -> entity + " seen by " + player + " should be " + sees);
++                }
++            }
++        }
++
++        private void weft$pairNewViewers() {
++            final java.util.ArrayList<ServerPlayer> found = this.weft$newViewers;
++            this.weft$newViewers = null;
++            if (!found.isEmpty()) {
++                final java.util.List<ServerPlayer> players = java.util.List.copyOf(found);
++                found.clear();
++                this.serverEntity.weft$addPairing(players, ChunkMap.this.weft$numbers);
++            }
++        }
++
++        /** Whether somebody besides the players has to know who sees what: listeners, or what the clients of operators show for debugging. */
++        private boolean weft$isTrackingHeard() {
++            return ChunkMap.this.level.debugSynchronizers().weft$isAwake()
++                || io.papermc.paper.event.player.PlayerTrackEntityEvent.getHandlerList().getRegisteredListeners().length != 0
++                || io.papermc.paper.event.player.PlayerUntrackEntityEvent.getHandlerList().getRegisteredListeners().length != 0;
++        }
++
++        // Weft start - several threads
++        /** Whether only the main thread may do anything for this entity in this tick, see TrackerPass. */
++        public boolean weft$needsServerThread() {
++            return !this.weft$isPlain() || this.serverEntity.getClass() != ServerEntity.class || this.seenBy.getClass() != weft.net.SeenBySet.class || this.serverEntity.weft$needsServerThread();
++        }
++
++        /** The viewers may change now. Whether listeners could hear that, or it is a wither with its bar, or the entity's new equipment could reach further than its tracker: then the main thread has to do it. */
++        private boolean weft$waits(final weft.net.TrackerPass.Eye eye) {
++            return eye.waits = weft$isTrackingHeard() || this.entity instanceof net.minecraft.world.entity.boss.wither.WitherBoss || this.entity instanceof net.minecraft.world.entity.LivingEntity living && !living.weft$isEquipmentSettled();
++        }
++        // Weft end - several threads
++        @Override
++        public boolean weft$move(final int kind, final int x, final int y, final int z, final int ticks, final byte yRot, final byte xRot, final boolean onGround) {
++            if (!weft.net.Tape.SWITCH.on() || !this.weft$isPlain()) return false;
++            if (!this.seenBy.isEmpty()) {
++                final weft.net.Tape tape = weft.net.Tape.here();
++                final weft.net.Audience audience = tape == null ? null : this.weft$audience();
++                if (audience == null || !tape.move(ChunkMap.this.weft$numbers, audience, kind, this.entity.getId(), x, y, z, ticks, yRot, xRot, onGround)) return false;
++            }
++            if (weft.Weft.VERIFY) this.weft$countBroadcast(); // Weft - skip idle entities
++            return true;
++        }
++
++        @Override
++        public boolean weft$motion(final net.minecraft.world.phys.Vec3 movement) {
++            if (!weft.net.Tape.SWITCH.on() || !this.weft$isPlain()) return false;
++            if (!this.seenBy.isEmpty()) {
++                final weft.net.Tape tape = weft.net.Tape.here();
++                final weft.net.Audience audience = tape == null ? null : this.weft$audience();
++                if (audience == null || !tape.motion(ChunkMap.this.weft$numbers, audience, this.entity.getId(), movement)) return false;
++            }
++            if (weft.Weft.VERIFY) this.weft$countBroadcast(); // Weft - skip idle entities
++            return true;
++        }
++
++        /** Whether nobody is left out, as nearly always when somebody gets on or off. */
++        private boolean weft$passAll(final Predicate<ServerPlayer> filter) {
++            for (final ServerPlayerConnection connection : this.seenBy) {
++                if (!filter.test(connection.getPlayer())) return false;
++            }
++            return true;
++        }
++
++        @Override
++        public boolean weft$sync(final Entity entity, final int ticks) {
++            if (!weft.net.Tape.SWITCH.on() || !this.weft$isPlain()) return false;
++            if (!this.seenBy.isEmpty()) {
++                final weft.net.Tape tape = weft.net.Tape.here();
++                final weft.net.Audience audience = tape == null ? null : this.weft$audience();
++                if (audience == null || !tape.sync(ChunkMap.this.weft$numbers, audience, entity.getId(), entity.trackingPosition(), ticks, entity.getYRot(), entity.getXRot(), entity.onGround())) return false;
++            }
++            if (weft.Weft.VERIFY) this.weft$countBroadcast(); // Weft - skip idle entities
++            return true;
++        }
++        // Weft end - tape
++
+         @Override
+         public void sendToTrackingPlayersAndSelf(final Packet<? super ClientGamePacketListener> packet) {
+             this.sendToTrackingPlayers(packet);
+@@ -1382,6 +_,7 @@
+ 
+         @Override
+         public void sendToTrackingPlayersFiltered(final Packet<? super ClientGamePacketListener> packet, final Predicate<ServerPlayer> targetPredicate) {
++            if (this.weft$isPlain() && this.weft$passAll(targetPredicate)) { this.sendToTrackingPlayers(packet); return; } // Weft - tape
+             for (ServerPlayerConnection connection : this.seenBy) {
+                 if (targetPredicate.test(connection.getPlayer())) {
+                     connection.send(packet);
+@@ -1390,11 +_,30 @@
+         }
+ 
+         public void broadcastRemoved() {
++            // Weft start - tape
++            if (this.seenBy.size() > 1 && weft.net.Tape.SWITCH.on() && this.weft$isPlain() && this.serverEntity.getClass() == ServerEntity.class && !weft$isTrackingHeard() && !this.serverEntity.weft$showsMap()) {
++                final weft.net.Audience audience = this.weft$audience();
++                final weft.net.Tape tape = weft.net.Tape.here();
++                final Packet<?> packet = new net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket(this.entity.getId());
++                if (audience != null && tape != null && weft.net.Tape.mayStandForAll(ChunkMap.this.weft$numbers, packet)) {
++                    for (final ServerPlayerConnection connection : this.seenBy) {
++                        this.entity.stopSeenByPlayer(connection.getPlayer());
++                    }
++                    if (!tape.broadcast(ChunkMap.this.weft$numbers, packet, audience, true)) {
++                        for (final ServerPlayerConnection connection : this.seenBy) {
++                            connection.send(new net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket(this.entity.getId()));
++                        }
++                    }
++                    return;
++                }
++            }
++            // Weft end - tape
+             for (ServerPlayerConnection connection : this.seenBy) {
+                 this.serverEntity.removePairing(connection.getPlayer());
+             }
+         }
+ 
++        @Override // Weft - tracker bits
+         public void removePlayer(final ServerPlayer player) {
+             org.spigotmc.AsyncCatcher.catchOp("player tracker clear"); // Spigot
+             if (this.seenBy.remove(player.connection)) {
+@@ -1405,6 +_,7 @@
+             }
+         }
+ 
++        @Override // Weft - tracker bits
+         public void updatePlayer(final ServerPlayer player) {
+             org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot
+             if (player != this.entity) {
+@@ -1431,7 +_,7 @@
+                     && ChunkMap.this.isChunkTracked(player, this.entity.chunkPosition().x(), this.entity.chunkPosition().z());
+                 // Paper end - Configurable entity tracking range by Y
+                 // CraftBukkit start - respect vanish API
+-                if (visibleToPlayer && !player.getBukkitEntity().canSee(this.entity.getBukkitEntity())) { // Paper - only consider hits
++                if (visibleToPlayer && !player.weft$canSee(this.entity)) { // Paper - only consider hits // Weft - ask only who hides somebody
+                     visibleToPlayer = false;
+                 }
+                 // CraftBukkit end
+@@ -1439,6 +_,7 @@
+                     if (this.seenBy.add(player.connection)) {
+                         // Paper start - entity tracking events
+                         if (io.papermc.paper.event.player.PlayerTrackEntityEvent.getHandlerList().getRegisteredListeners().length == 0 || new io.papermc.paper.event.player.PlayerTrackEntityEvent(player.getBukkitEntity(), this.entity.getBukkitEntity()).callEvent()) {
++                        if (this.weft$newViewers != null) this.weft$newViewers.add(player); else // Weft - tape
+                         this.serverEntity.addPairing(player);
+                         if (this.seenBy.size() == 1) {
+                             ChunkMap.this.level.debugSynchronizers().registerEntity(this.entity);
+@@ -1481,9 +_,18 @@
+         }
+ 
+         public void updatePlayers(final List<ServerPlayer> players) {
++            final boolean weftShare = players.size() > 1 && this.weft$collectNewViewers(null); // Weft - tape
++            // Weft start - tape
++            if (weftShare && this.seenBy.isEmpty() && !ChunkMap.this.level.paperConfig().entities.trackingRangeY.enabled) {
++                this.weft$firstViewers(players, this.getEffectiveRange());
++                this.weft$pairNewViewers();
++                return;
++            }
++            // Weft end - tape
+             for (ServerPlayer player : players) {
+                 this.updatePlayer(player);
+             }
++            if (weftShare) this.weft$pairNewViewers(); // Weft - tape
+         }
+     }
+ }

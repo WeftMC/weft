@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/levelgen/structure/Structure.java
++++ b/net/minecraft/world/level/levelgen/structure/Structure.java
+@@ -240,7 +_,7 @@
+                 chunkGenerator,
+                 biomeSource,
+                 climateSampler,
+-                biomeSource.createResolver(climateSampler),
++                java.util.Objects.requireNonNullElseGet(weft.worldgen.climate.SingleBiomes.of(biomeSource, randomState, climateSampler), () -> biomeSource.createResolver(climateSampler)), // Weft - world generation
+                 randomState,
+                 structureTemplateManager,
+                 makeRandom(seed, chunkPos),
+@@ -271,7 +_,10 @@
+             int quartZ = QuartPos.fromBlock(blockZ);
+             int minQuartY = QuartPos.fromBlock(minBlockY);
+             int maxQuartY = QuartPos.fromBlock(maxBlockY);
+-            BiomeResolver columnResolver = this.biomeSource
++            // Weft start - world generation - the climate by column
++            BiomeResolver columnResolver = weft.worldgen.climate.BiomeColumns.of(this.biomeSource, this.climateSampler, this.randomState, quartX, minQuartY, quartZ, 1, maxQuartY - minQuartY + 1, 1);
++            if (columnResolver == null) columnResolver = this.biomeSource
++                // Weft end - world generation
+                 .createResolverForChunk(this.climateSampler, quartX, minQuartY, quartZ, 1, maxQuartY - minQuartY + 1, 1);
+ 
+             for (int quartY = minQuartY; quartY <= maxQuartY; quartY++) {

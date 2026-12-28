@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/levelgen/placement/FeaturePlacer.java
++++ b/net/minecraft/world/level/levelgen/placement/FeaturePlacer.java
+@@ -36,6 +_,7 @@
+     private boolean place(final PlacedFeature placedFeature, final RandomSource random, final BlockPos origin, final boolean biomeCheck) {
+         Optional<PlacedFeature> topFeature = biomeCheck ? Optional.of(placedFeature) : Optional.empty();
+         PlacementContext context = new PlacementContext(this.level, this.generator, topFeature);
++        if (weft.worldgen.Positions.SWITCH.on() && !SharedConstants.DEBUG_FEATURE_COUNT) return weft.worldgen.Positions.place(placedFeature, context, random, origin, null); // Weft - feature positions without lists
+         Feature feature = placedFeature.feature().value();
+         List<PlacementModifier> placement = placedFeature.placement();
+         if (placement.isEmpty()) {

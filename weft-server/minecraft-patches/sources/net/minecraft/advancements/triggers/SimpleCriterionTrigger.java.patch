@@ -1,0 +1,35 @@
+--- a/net/minecraft/advancements/triggers/SimpleCriterionTrigger.java
++++ b/net/minecraft/advancements/triggers/SimpleCriterionTrigger.java
+@@ -18,13 +_,23 @@
+ 
+ public abstract class SimpleCriterionTrigger<T extends SimpleCriterionTrigger.SimpleInstance> implements CriterionTrigger<T> {
+     protected void trigger(final ServerPlayer player, final Predicate<T> matcher) {
++        // Weft start - ask only criteria for this item
++        this.weft$trigger(player, matcher, null);
++    }
++
++
++    /** @param candidates all criteria that can match, in their order, or null */
++    final void weft$trigger(final ServerPlayer player, final Predicate<T> matcher, final @org.jspecify.annotations.Nullable List<Entry<PlayerAdvancements.TriggerInstanceKey, T>> candidates) {
++        // Weft end - ask only criteria for this item
+         PlayerAdvancements advancements = player.getAdvancements();
+         Map<PlayerAdvancements.TriggerInstanceKey, T> listenersForType = advancements.getTriggerMapForType(this);
+         if (listenersForType != null && !listenersForType.isEmpty()) {
+             LootContext playerContext = null; // EntityPredicate.createContext(player, player); // Paper - Perf: lazily create LootContext for criterions
+             List<PlayerAdvancements.TriggerInstanceKey> matchedConditions = null;
+ 
+-            for (Entry<PlayerAdvancements.TriggerInstanceKey, T> entry : listenersForType.entrySet()) {
++            final weft.player.BiomeMemo weftMemo = (Object)this == CriteriaTriggers.LOCATION ? weft.player.BiomeMemo.begin() : null; // Weft - one biome for all conditions
++            try { // Weft - one biome for all conditions
++            for (Entry<PlayerAdvancements.TriggerInstanceKey, T> entry : candidates == null ? listenersForType.entrySet() : candidates) { // Weft - ask only criteria for this item
+                 T value = entry.getValue();
+                 if (matcher.test(value)) {
+                     Optional<Holder<LootItemCondition>> predicate = value.player();
+@@ -37,6 +_,7 @@
+                     }
+                 }
+             }
++            } finally { if (weftMemo != null) weftMemo.end(); } // Weft - one biome for all conditions
+ 
+             if (matchedConditions != null) {
+                 for (PlayerAdvancements.TriggerInstanceKey criterion : matchedConditions) {

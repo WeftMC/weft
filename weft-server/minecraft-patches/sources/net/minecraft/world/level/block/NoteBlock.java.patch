@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/NoteBlock.java
++++ b/net/minecraft/world/level/block/NoteBlock.java
+@@ -94,6 +_,7 @@
+             if (signal) {
+                 this.playNote(null, state, level, pos);
+                 state = level.getBlockState(pos); // CraftBukkit - SPIGOT-5617: update in case changed in event
++                if (weft.lane.Lane.isCall() && !state.is(this)) return; // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+             }
+ 
+             level.setBlockAndUpdate(pos, state.setValue(POWERED, signal));

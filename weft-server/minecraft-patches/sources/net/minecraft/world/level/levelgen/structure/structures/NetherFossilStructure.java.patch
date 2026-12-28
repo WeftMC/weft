@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/levelgen/structure/structures/NetherFossilStructure.java
++++ b/net/minecraft/world/level/levelgen/structure/structures/NetherFossilStructure.java
+@@ -34,6 +_,12 @@
+         int seaLevel = context.chunkGenerator().getSeaLevel();
+         WorldGenerationContext generationContext = new WorldGenerationContext(context.chunkGenerator(), context.heightAccessor());
+         int y = this.height.sample(random, generationContext);
++        // Weft start - world generation - the biome before the column of blocks
++        final boolean wrongBiome = weft.worldgen.climate.Structures.wrongBiome(context, blockX, y, blockZ);
++        if (wrongBiome && !weft.Weft.VERIFY) {
++            return Optional.empty();
++        }
++        // Weft end - world generation
+         NoiseColumn column = context.chunkGenerator().getBaseColumn(blockX, blockZ, context.heightAccessor(), context.randomState());
+         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(blockX, y, blockZ);
+ 
+@@ -50,6 +_,7 @@
+         }
+ 
+         BlockPos position = new BlockPos(blockX, y, blockZ);
++        if (weft.Weft.VERIFY) weft.Verify.check("gen.structures.biome", !wrongBiome || !context.isValidBiome(new Structure.GenerationStub(position, builder -> {})), () -> "fossil at " + position); // Weft - world generation
+         return Optional.of(
+             new Structure.GenerationStub(position, builder -> NetherFossilPieces.addPieces(context.structureTemplateManager(), builder, random, position))
+         );

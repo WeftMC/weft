@@ -1,0 +1,67 @@
+--- a/net/minecraft/world/level/levelgen/NoiseChunk.java
++++ b/net/minecraft/world/level/levelgen/NoiseChunk.java
+@@ -12,7 +_,13 @@
+ public class NoiseChunk implements AutoCloseable {
+     private final RandomState randomState;
+     private final DensityVolume volume;
+-    private final Aquifer aquifer;
++    // Weft start - world generation
++    public final @Nullable Beardifier weft$beard;
++    private @Nullable Aquifer aquifer; // made when it is asked for: who fills the chunk another way does not need it
++    private final NoiseGeneratorSettings weft$settings;
++    public final Aquifer.FluidPicker weft$fluids;
++    public final Blender.@Nullable OutputBuffer weft$blend;
++    // Weft end - world generation
+     private final DensityBufferPool bufferPool;
+     private final DensitySamplerSet cachingSamplers;
+ 
+@@ -26,13 +_,19 @@
+     ) {
+         this.randomState = randomState;
+         this.volume = volume;
++        // Weft start - world generation
++        this.weft$beard = beardifier;
++        this.weft$settings = settings;
++        this.weft$fluids = globalFluidPicker;
++        // Weft end - world generation
+         // Paper start - optimise chunk generation - use thread local allocator
+         final ca.spottedleaf.moonrise.patches.chunk_gen.buffer_alloc.ThreadLocalDensityBufferArena threadLocalAllocator = ca.spottedleaf.moonrise.patches.chunk_gen.buffer_alloc.ThreadLocalDensityBufferArena.acquire();
+         this.bufferPool = threadLocalAllocator == null ? randomState.acquireDensityBufferPool() : threadLocalAllocator;
+         // Paper end - optimise chunk generation - use thread local allocator
+         ContextMap.Builder samplerUserFields = ContextMap.builder().set(Beardifier.CONTEXT_KEY, beardifier);
++        this.weft$blend = blender.isEmpty() ? null : blender.blendOffsetAndFactor(volume); // Weft - world generation
+         if (!blender.isEmpty()) {
+-            Blender.OutputBuffer blendBuffer = blender.blendOffsetAndFactor(volume);
++            Blender.OutputBuffer blendBuffer = this.weft$blend; // Weft - world generation
+             samplerUserFields.set(Blender.CONTEXT_KEY, blender)
+                 .set(Blender.ALPHA_KEY, blendBuffer.createAlphaSampler())
+                 .set(Blender.OFFSET_KEY, blendBuffer.createOffsetSampler());
+@@ -41,20 +_,20 @@
+         this.cachingSamplers = randomState.samplersWithContext(
+             SamplerContext.builder().setUserFields(samplerUserFields.build()).useBufferArena(this.bufferPool).enableCaches().build()
+         );
+-        if (settings.aquifers().isPresent()) {
+-            this.aquifer = settings.aquifers()
+-                .get()
+-                .create(this.cachingSamplers, randomState.getOrCreateRandomFactory(Identifier.withDefaultNamespace("aquifer")), volume, globalFluidPicker);
+-        } else {
+-            this.aquifer = Aquifer.createDisabled(globalFluidPicker);
+-        }
+-    }
++    } // Weft - world generation - the aquifer is made below
+ 
+     public DensityVolume volume() {
+         return this.volume;
+     }
+ 
+     public Aquifer aquifer() {
++        // Weft start - world generation
++        if (this.aquifer == null) {
++            this.aquifer = this.weft$settings.aquifers().isPresent()
++                ? this.weft$settings.aquifers().get().create(this.cachingSamplers, this.randomState.getOrCreateRandomFactory(Identifier.withDefaultNamespace("aquifer")), this.volume, this.weft$fluids)
++                : Aquifer.createDisabled(this.weft$fluids);
++        }
++        // Weft end - world generation
+         return this.aquifer;
+     }
+ 

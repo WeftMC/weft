@@ -1,0 +1,132 @@
+--- a/net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces.java
++++ b/net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces.java
+@@ -43,7 +_,9 @@
+     private static final int LOWEST_Y_POSITION = 10;
+     private static final boolean CHECK_AIR = true;
+     public static final int MAGIC_START_Y = 64;
+-    private static final StrongholdPieces.PieceWeight[] STRONGHOLD_PIECE_WEIGHTS = new StrongholdPieces.PieceWeight[]{
++    // Weft start - what one stronghold has placed so far belongs to its start piece: several threads build starts at the same time
++    private static List<StrongholdPieces.PieceWeight> weft$allPieces() { return Lists.newArrayList(
++    // Weft end - what one stronghold has placed so far
+         new StrongholdPieces.PieceWeight(StrongholdPieces.Straight.class, 40, 0),
+         new StrongholdPieces.PieceWeight(StrongholdPieces.PrisonHall.class, 5, 5),
+         new StrongholdPieces.PieceWeight(StrongholdPieces.LeftTurn.class, 20, 0),
+@@ -65,33 +_,23 @@
+                 return super.doPlace(depth) && depth > 5;
+             }
+         }
+-    };
+-    private static List<StrongholdPieces.PieceWeight> currentPieces;
+-    private static @Nullable Class<? extends StrongholdPieces.StrongholdPiece> imposedPiece;
+-    private static int totalWeight;
++    ); } // Weft - what one stronghold has placed so far
+     private static final StrongholdPieces.SmoothStoneSelector SMOOTH_STONE_SELECTOR = new StrongholdPieces.SmoothStoneSelector();
+ 
+     public static void resetPieces() {
+-        currentPieces = Lists.newArrayList();
+-
+-        for (StrongholdPieces.PieceWeight piece : STRONGHOLD_PIECE_WEIGHTS) {
+-            piece.placeCount = 0;
+-            currentPieces.add(piece);
+-        }
+-
+-        imposedPiece = null;
++        // Weft - what one stronghold has placed so far: a new StartPiece begins with everything
+     }
+ 
+-    private static boolean updatePieceWeight() {
++    private static boolean updatePieceWeight(final StrongholdPieces.StartPiece weftPiece) { // Weft - what one stronghold has placed so far
+         boolean hasAnyPieces = false;
+-        totalWeight = 0;
++        weftPiece.weft$totalWeight = 0; // Weft - what one stronghold has placed so far
+ 
+-        for (StrongholdPieces.PieceWeight piece : currentPieces) {
++        for (StrongholdPieces.PieceWeight piece : weftPiece.weft$currentPieces) { // Weft - what one stronghold has placed so far
+             if (piece.maxPlaceCount > 0 && piece.placeCount < piece.maxPlaceCount) {
+                 hasAnyPieces = true;
+             }
+ 
+-            totalWeight = totalWeight + piece.weight;
++            weftPiece.weft$totalWeight = weftPiece.weft$totalWeight + piece.weight; // Weft - what one stronghold has placed so far
+         }
+ 
+         return hasAnyPieces;
+@@ -145,13 +_,14 @@
+         final Direction direction,
+         final int depth
+     ) {
+-        if (!updatePieceWeight()) {
++        if (!updatePieceWeight(startPiece)) { // Weft - what one stronghold has placed so far
+             return null;
+         }
+-
+-        if (imposedPiece != null) {
+-            StrongholdPieces.StrongholdPiece strongholdPiece = findAndCreatePieceFactory(imposedPiece, builder, random, footX, footY, footZ, direction, depth);
+-            imposedPiece = null;
++        // Weft start - what one stronghold has placed so far
++        if (startPiece.weft$imposedPiece != null) {
++            StrongholdPieces.StrongholdPiece strongholdPiece = findAndCreatePieceFactory(startPiece.weft$imposedPiece, builder, random, footX, footY, footZ, direction, depth);
++            startPiece.weft$imposedPiece = null;
++            // Weft end - what one stronghold has placed so far
+             if (strongholdPiece != null) {
+                 return strongholdPiece;
+             }
+@@ -161,9 +_,11 @@
+ 
+         while (numAttempts < 5) {
+             numAttempts++;
+-            int weightSelection = random.nextInt(totalWeight);
++            // Weft start - what one stronghold has placed so far
++            int weightSelection = random.nextInt(startPiece.weft$totalWeight);
+ 
+-            for (StrongholdPieces.PieceWeight piece : currentPieces) {
++            for (StrongholdPieces.PieceWeight piece : startPiece.weft$currentPieces) {
++                // Weft end - what one stronghold has placed so far
+                 weightSelection -= piece.weight;
+                 if (weightSelection < 0) {
+                     if (!piece.doPlace(depth) || piece == startPiece.previousPiece) {
+@@ -177,7 +_,7 @@
+                         piece.placeCount++;
+                         startPiece.previousPiece = piece;
+                         if (!piece.isValid()) {
+-                            currentPieces.remove(piece);
++                            startPiece.weft$currentPieces.remove(piece); // Weft - what one stronghold has placed so far
+                         }
+ 
+                         return strongholdPiece;
+@@ -1190,6 +_,13 @@
+     }
+ 
+     private static class SmoothStoneSelector extends StructurePiece.BlockSelector {
++        // Weft start - one selector per box
++        @Override
++        protected StructurePiece.BlockSelector weft$forBox() {
++            return new StrongholdPieces.SmoothStoneSelector();
++        }
++        // Weft end - one selector per box
++
+         @Override
+         public void next(final RandomSource random, final int worldX, final int worldY, final int worldZ, final boolean isEdge) {
+             if (isEdge) {
+@@ -1247,7 +_,7 @@
+         @Override
+         public void addChildren(final StructurePiece startPiece, final StructurePiecesBuilder builder, final RandomSource random) {
+             if (this.isSource) {
+-                StrongholdPieces.imposedPiece = StrongholdPieces.FiveCrossing.class;
++                ((StrongholdPieces.StartPiece)startPiece).weft$imposedPiece = StrongholdPieces.FiveCrossing.class; // Weft - what one stronghold has placed so far
+             }
+ 
+             this.generateSmallDoorChildForward((StrongholdPieces.StartPiece)startPiece, builder, random, 1, 1);
+@@ -1303,6 +_,12 @@
+         public StrongholdPieces.@Nullable PieceWeight previousPiece;
+         public StrongholdPieces.@Nullable PortalRoom portalRoomPiece;
+         public final List<StructurePiece> pendingChildren = Lists.newArrayList();
++        // Weft start - what one stronghold has placed so far
++        final List<StrongholdPieces.PieceWeight> weft$currentPieces = weft$allPieces();
++        @Nullable
++        Class<? extends StrongholdPieces.StrongholdPiece> weft$imposedPiece;
++        int weft$totalWeight;
++        // Weft end - what one stronghold has placed so far
+ 
+         public StartPiece(final RandomSource random, final int west, final int north) {
+             super(StructurePieceType.STRONGHOLD_START, 0, west, north, getRandomHorizontalDirection(random));

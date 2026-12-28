@@ -1,0 +1,103 @@
+--- a/net/minecraft/world/level/levelgen/blending/Blender.java
++++ b/net/minecraft/world/level/levelgen/blending/Blender.java
+@@ -119,7 +_,26 @@
+         this.heightAndBiomeBlendingData = heightAndBiomeBlendingData;
+         this.densityBlendingData = densityBlendingData;
+         this.carvingFilter = carvingFilter;
+-    }
++        this.weft$own = weft.worldgen.climate.Blending.SWITCH.on() && !heightAndBiomeBlendingData.isEmpty() ? new weft.worldgen.climate.Blending(heightAndBiomeBlendingData, densityBlendingData) : null; // Weft - world generation
++    }
++
++    // Weft start - world generation - the same values from arrays and by column
++    private final weft.worldgen.climate.@Nullable Blending weft$own;
++
++    /** What the old chunks change in the density of the chunk in the middle: its fluids and the shape of the ground, or, if they are next to it, all. */
++    public enum Changes { NOTHING, HEIGHTS, ALL }
++
++    public final Changes weft$changes() {
++        if (this.heightAndBiomeBlendingData.isEmpty() && this.densityBlendingData.isEmpty()) {
++            return Changes.NOTHING; // only the carvers ask
++        }
++        return this.densityBlendingData.isEmpty() && this.weft$own != null && this.weft$own.plain() ? Changes.HEIGHTS : Changes.ALL;
++    }
++
++    private static void weft$check(final float own, final float right, final String what, final int x, final int y, final int z) {
++        weft.Verify.check("gen.blend", Float.floatToIntBits(own) == Float.floatToIntBits(right), () -> what + " at " + x + " " + y + " " + z + ": " + own + ", Paper " + right);
++    }
++    // Weft end - world generation
+ 
+     public boolean isEmpty() {
+         return this.heightAndBiomeBlendingData.isEmpty() && this.densityBlendingData.isEmpty() && this.carvingFilter == null;
+@@ -154,6 +_,16 @@
+         if (fixedHeight != Float.MAX_VALUE) {
+             return new Blender.BlendingOutput(0.0F, (float)heightToOffset(fixedHeight));
+         }
++        // Weft start - world generation
++        Blender.BlendingOutput own = null;
++        if (this.weft$own != null) {
++            final double[] found = this.weft$own.height(cellX, cellZ);
++            own = found == null ? new Blender.BlendingOutput(1.0F, 0.0F) : new Blender.BlendingOutput((float)found[0], (float)heightToOffset(found[1]));
++            if (!weft.Weft.VERIFY) {
++                return own;
++            }
++        }
++        // Weft end - world generation
+ 
+         MutableDouble totalWeight = new MutableDouble(0.0);
+         MutableDouble weightedHeights = new MutableDouble(0.0);
+@@ -176,12 +_,19 @@
+                 )
+             );
+         if (closestDistance.doubleValue() == Double.POSITIVE_INFINITY) {
++            if (own != null) weft$check(own.alpha, 1.0F, "no height", blockX, 0, blockZ); // Weft - world generation
+             return new Blender.BlendingOutput(1.0F, 0.0F);
+         }
+ 
+         double averageHeight = weightedHeights.doubleValue() / totalWeight.doubleValue();
+         double alpha = Mth.clamp(closestDistance.doubleValue() / (HEIGHT_BLENDING_RANGE_CELLS + 1), 0.0, 1.0);
+         alpha = 3.0 * alpha * alpha - 2.0 * alpha * alpha * alpha;
++        // Weft start - world generation
++        if (own != null) {
++            weft$check(own.alpha, (float)alpha, "alpha", blockX, 0, blockZ);
++            weft$check(own.blendingOffset, (float)heightToOffset(averageHeight), "height", blockX, 0, blockZ);
++        }
++        // Weft end - world generation
+         return new Blender.BlendingOutput((float)alpha, (float)heightToOffset(averageHeight));
+     }
+ 
+@@ -193,6 +_,17 @@
+     }
+ 
+     public float blendDensity(final int blockX, final int blockY, final int blockZ, final float noiseValue) {
++        // Weft start - world generation
++        if (this.weft$own != null) {
++            final float own = this.weft$own.density(blockX, blockY, blockZ, noiseValue);
++            if (weft.Weft.VERIFY) weft$check(own, this.weft$blendDensity(blockX, blockY, blockZ, noiseValue), "density", blockX, blockY, blockZ);
++            return own;
++        }
++        return this.weft$blendDensity(blockX, blockY, blockZ, noiseValue);
++    }
++
++    private float weft$blendDensity(final int blockX, final int blockY, final int blockZ, final float noiseValue) {
++        // Weft end - world generation
+         int cellX = QuartPos.fromBlock(blockX);
+         int cellY = blockY / 8;
+         int cellZ = QuartPos.fromBlock(blockZ);
+@@ -276,6 +_,17 @@
+     }
+ 
+     private Holder<Biome> blendBiome(final int quartX, final int quartY, final int quartZ) {
++        // Weft start - world generation
++        if (this.weft$own != null && this.weft$own.knowsBiomes()) {
++            final Holder<Biome> own = this.weft$own.biome(quartX, quartY, quartZ, SHIFT_NOISE);
++            if (weft.Weft.VERIFY) weft.Verify.check("gen.blend", own == this.weft$blendBiome(quartX, quartY, quartZ), () -> "biome at " + quartX + " " + quartY + " " + quartZ);
++            return own;
++        }
++        return this.weft$blendBiome(quartX, quartY, quartZ);
++    }
++
++    private Holder<Biome> weft$blendBiome(final int quartX, final int quartY, final int quartZ) {
++        // Weft end - world generation
+         MutableFloat closestDistance = new MutableFloat(Float.POSITIVE_INFINITY);
+         MutableObject<Holder<Biome>> closestBiome = new MutableObject<>();
+         this.heightAndBiomeBlendingData

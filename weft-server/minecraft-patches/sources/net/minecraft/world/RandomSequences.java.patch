@@ -1,0 +1,53 @@
+--- a/net/minecraft/world/RandomSequences.java
++++ b/net/minecraft/world/RandomSequences.java
+@@ -43,8 +_,14 @@
+     }
+ 
+     public RandomSource get(final Identifier key, final long worldSeed) {
+-        RandomSource random = this.sequences.computeIfAbsent(key, rl -> this.createSequence(rl, worldSeed)).random();
+-        return new RandomSequences.DirtyMarkingRandomSource(random);
++        // Weft start - state
++        final RandomSource random;
++        synchronized (this) {
++            random = this.sequences.computeIfAbsent(key, rl -> this.createSequence(rl, worldSeed)).random();
++        }
++        final RandomSource marking = new RandomSequences.DirtyMarkingRandomSource(random);
++        return weft.state.Shared.isShared() || weft.area.AreaRun.isBeside() ? weft.turn.Turns.random(new weft.state.LockedRandom(marking, this)) : marking; // all areas draw from the same sequence. Weft - lane - a turn has its own numbers: what a mob drops must not depend on which area was faster, and with one thread it has to be the same as with eight
++        // Weft end - state
+     }
+ 
+     private RandomSequence createSequence(final Identifier key, final long worldSeed) {
+@@ -58,7 +_,8 @@
+         return new RandomSequence(seed, includeSequenceId ? Optional.of(key) : Optional.empty());
+     }
+ 
+-    public void forAllSequences(final BiConsumer<Identifier, RandomSequence> consumer) {
++    // Weft - state - synchronized
++    public synchronized void forAllSequences(final BiConsumer<Identifier, RandomSequence> consumer) {
+         this.sequences.forEach(consumer);
+     }
+ 
+@@ -68,17 +_,20 @@
+         this.includeSequenceId = includeSequenceId;
+     }
+ 
+-    public int clear() {
++    // Weft - state - synchronized. Saving reads it with the same lock, see SavedDataStorage
++    public synchronized int clear() {
+         int count = this.sequences.size();
+         this.sequences.clear();
+         return count;
+     }
+ 
+-    public void reset(final Identifier id, final long worldSeed) {
++    // Weft - state - synchronized
++    public synchronized void reset(final Identifier id, final long worldSeed) {
+         this.sequences.put(id, this.createSequence(id, worldSeed));
+     }
+ 
+-    public void reset(final Identifier id, final long worldSeed, final int salt, final boolean includeWorldSeed, final boolean includeSequenceId) {
++    // Weft - state - synchronized
++    public synchronized void reset(final Identifier id, final long worldSeed, final int salt, final boolean includeWorldSeed, final boolean includeSequenceId) {
+         this.sequences.put(id, this.createSequence(id, worldSeed, salt, includeWorldSeed, includeSequenceId));
+     }
+ 

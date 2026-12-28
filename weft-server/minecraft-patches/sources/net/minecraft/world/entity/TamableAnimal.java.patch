@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/entity/TamableAnimal.java
++++ b/net/minecraft/world/entity/TamableAnimal.java
+@@ -123,6 +_,7 @@
+         } else {
+             this.entityData.set(DATA_FLAGS_ID, (byte)(current & -5));
+         }
++        weft.spawn.MobLedger.changed(this); // Weft - mob ledger - for a nautilus
+ 
+         if (includeSideEffects) {
+             this.applyTamingSideEffects();
+@@ -251,6 +_,7 @@
+     }
+ 
+     public void tryToTeleportToOwner() {
++        if (weft.lane.Lane.isForeign(this.getOwner())) { weft.lane.Lane.foreign(this.getOwner(), this::tryToTeleportToOwner); return; } // Weft - lane
+         LivingEntity owner = this.getOwner();
+         if (owner != null) {
+             this.teleportToAroundBlockPos(owner.blockPosition());

@@ -1,0 +1,24 @@
+--- a/net/minecraft/world/level/levelgen/feature/GeodeFeature.java
++++ b/net/minecraft/world/level/levelgen/feature/GeodeFeature.java
+@@ -78,7 +_,8 @@
+     public boolean place(final WorldGenLevel level, final ChunkGenerator chunkGenerator, final RandomSource random, final BlockPos origin) {
+         List<Pair<BlockPos, Integer>> points = Lists.newLinkedList();
+         int numPoints = this.distributionPoints.sample(random);
+-        Noise noise = NOISE_PARAMETERS.create(new WorldgenRandom(new LegacyRandomSource(level.getSeed())));
++        final weft.worldgen.Geodes weft$geodes = weft.worldgen.Geodes.of(level.getSeed(), NOISE_PARAMETERS); // Weft - rows of geodes - null: Paper's way
++        Noise noise = weft$geodes != null ? weft$geodes.noise : NOISE_PARAMETERS.create(new WorldgenRandom(new LegacyRandomSource(level.getSeed()))); // Weft - rows of geodes - the same for the whole world
+         List<BlockPos> crackPoints = Lists.newLinkedList();
+         double crackSizeAdjustment = (double)numPoints / this.outerWallDistance.maxInclusive();
+         double innerAir = 1.0 / Math.sqrt(this.layerSettings.filling);
+@@ -130,6 +_,11 @@
+         HolderSet<Block> cantReplace = this.blockSettings.cannotReplace();
+         Predicate<BlockState> canReplace = s -> !s.is(cantReplace);
+ 
++        // Weft start - rows of geodes
++        if (weft$geodes != null && this.minGenOffset <= this.maxGenOffset) {
++            weft$geodes.shell(this, level, random, origin, points, crackPoints, shouldGenerateCrack, innerAir, innermostBlockLayer, innerCrust, outerCrust, crackSize, canReplace, potentialCrystalPlacements);
++        } else
++        // Weft end - rows of geodes
+         for (BlockPos pointInside : BlockPos.betweenClosed(
+             origin.offset(this.minGenOffset, this.minGenOffset, this.minGenOffset), origin.offset(this.maxGenOffset, this.maxGenOffset, this.maxGenOffset)
+         )) {

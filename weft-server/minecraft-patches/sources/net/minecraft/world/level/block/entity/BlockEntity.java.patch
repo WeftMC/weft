@@ -1,0 +1,88 @@
+--- a/net/minecraft/world/level/block/entity/BlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BlockEntity.java
+@@ -39,7 +_,6 @@
+ import org.slf4j.Logger;
+ 
+ public abstract class BlockEntity implements DebugValueSource, TypedInstance<BlockEntityType<?>> {
+-    static boolean ignoreBlockEntityUpdates; // Paper - Perf: Optimize Hoppers
+     // CraftBukkit start - data containers
+     private static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry();
+     public final org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer persistentDataContainer;
+@@ -102,6 +_,8 @@
+     }
+ 
+     protected void loadAdditional(final ValueInput input) {
++        this.weft$wake(); // Weft - sleeping block entities
++        if (this.level instanceof final net.minecraft.server.level.ServerLevel serverLevel && weft.team.BlocksNear.canReachElse(this)) serverLevel.weft$areas.reachesElse(this.worldPosition); // Weft - block entities beside players
+         // Paper start - read persistent data container
+         this.persistentDataContainer.clear(); // Paper - clear instead of init
+ 
+@@ -211,7 +_,8 @@
+ 
+     public void setChanged() {
+         if (this.level != null && this.real) { // Paper - don't broadcast for fake block entities
+-            if (ignoreBlockEntityUpdates) return; // Paper - Perf: Optimize Hoppers
++            if (weft.area.Areas.VERIFY) weft.area.Witness.place(this.level, this.worldPosition, "setChanged"); // Weft - areas
++            if (weft.state.TurnState.now().ignoreBlockEntityUpdates) return; // Paper - Perf: Optimize Hoppers // Weft - state
+             setChanged(this.level, this.worldPosition, this.blockState);
+         }
+     }
+@@ -239,11 +_,58 @@
+         return new CompoundTag();
+     }
+ 
++    // Weft start - skip idle block entities
++    /**
++     * True only if this block entity's server ticker would do nothing now: no change, no event, no random number. Asked
++     * every tick and never remembered, so whoever changes a field or an item in place does not have to tell anyone.
++     */
++    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        return false;
++    }
++    // Weft end - skip idle block entities
++    // Weft start - sleeping block entities
++    /** Belongs to {@link weft.world.SleepingBlockEntities}, -1 while awake. */
++    public int weft$sleepSlot = -1;
++
++    /**
++     * Called while {@link #weft$isIdle} is true. If this returns true, then nobody asks again before {@link #weft$wake}, so that has to
++     * be called by everything that can make it false.
++     */
++    public boolean weft$fallAsleep() {
++        return false;
++    }
++
++    /** Call it at any time. */
++    public final void weft$wake() {
++        if (this.weft$sleepSlot >= 0) ((net.minecraft.server.level.ServerLevel)this.level).weft$areas.sleeping(this.worldPosition).wake(this); // Weft - areas - was that of the level
++    }
++    // Weft end - sleeping block entities
++    // Weft start - read ahead
++    /** Reads the block entity itself, see weft.world.BlockEntityAhead. */
++    public final int weft$readLines() {
++        return this.weft$sleepSlot + (this.blockState == null ? 1 : 0);
++    }
++
++    /** Reads from the objects that a turn needs. */
++    public final int weft$readParts() {
++        int sum = this.worldPosition.getX();
++        if (this instanceof final SpawnerBlockEntity spawner) {
++            sum += spawner.weft$readSpawner();
++        } else if (this instanceof final net.minecraft.world.level.block.entity.vault.VaultBlockEntity vault) {
++            sum += vault.weft$readData();
++        } else if (this instanceof final TrialSpawnerBlockEntity spawner) {
++            sum += spawner.weft$readSpawner();
++        }
++        return sum;
++    }
++    // Weft end - read ahead
++
+     public boolean isRemoved() {
+         return this.remove;
+     }
+ 
+     public void setRemoved() {
++        this.weft$wake(); // Weft - sleeping block entities
+         this.remove = true;
+     }
+ 

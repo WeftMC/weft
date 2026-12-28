@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/entity/ai/attributes/AttributeSupplier.java
++++ b/net/minecraft/world/entity/ai/attributes/AttributeSupplier.java
+@@ -23,6 +_,12 @@
+         }
+     }
+ 
++    // Weft start - state
++    void weft$settle() {
++        this.instances.values().forEach(AttributeInstance::getValue);
++    }
++    // Weft end - state
++
+     public double getValue(final Holder<Attribute> attribute) {
+         return this.getAttributeInstance(attribute).getValue();
+     }

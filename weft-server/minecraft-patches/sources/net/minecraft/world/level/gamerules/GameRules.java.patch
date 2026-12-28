@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/gamerules/GameRules.java
++++ b/net/minecraft/world/level/gamerules/GameRules.java
+@@ -135,6 +_,7 @@
+             LOGGER.warn("Tried to set invalid game rule '{}' to value '{}'", gameRule.getIdentifierWithFallback(), value);
+         } else {
+             this.rules.set(gameRule, value);
++            weft.entity.WorldGate.changed(); // Weft - world gate
+             // Paper start - per-world game rules
+             if (level != null) {
+                 level.getServer().onGameRuleChanged(level, gameRule, value);

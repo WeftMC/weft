@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/entity/EntityReference.java
++++ b/net/minecraft/world/entity/EntityReference.java
+@@ -53,7 +_,8 @@
+     }
+ 
+     public @Nullable StoredEntityType getEntity(final UUIDLookup<? extends UniquelyIdentifyable> lookup, final Class<StoredEntityType> clazz) {
+-        Optional<StoredEntityType> stored = this.entity.right();
++        final Either<UUID, StoredEntityType> known = this.entity; // Weft - areas - read once: another thread that asks can find him between the two questions, and then neither had an answer
++        Optional<StoredEntityType> stored = known.right();
+         if (stored.isPresent()) {
+             StoredEntityType storedEntity = stored.get();
+             if (!storedEntity.isRemoved()) {
+@@ -63,7 +_,7 @@
+             this.entity = Either.left(storedEntity.getUUID());
+         }
+ 
+-        Optional<UUID> uuid = this.entity.left();
++        Optional<UUID> uuid = stored.isPresent() ? Optional.of(stored.get().getUUID()) : known.left(); // Weft - areas
+         if (uuid.isPresent()) {
+             StoredEntityType resolved = this.resolve(lookup.lookup(uuid.get()), clazz);
+             if (resolved != null && !resolved.isRemoved()) {
+@@ -74,6 +_,13 @@
+ 
+         return null;
+     }
++
++    // Weft start - read ahead
++    /** The entity itself, if this has found it before. Asks nobody: null can also mean that nobody has looked for it yet. It may be removed since. */
++    public @Nullable StoredEntityType weft$known() {
++        return this.entity.right().orElse(null);
++    }
++    // Weft end - read ahead
+ 
+     public @Nullable StoredEntityType getEntity(final Level level, final Class<StoredEntityType> clazz) {
+         return Player.class.isAssignableFrom(clazz)

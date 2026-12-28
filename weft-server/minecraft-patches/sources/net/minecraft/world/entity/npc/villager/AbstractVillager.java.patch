@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/npc/villager/AbstractVillager.java
++++ b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
+@@ -97,6 +_,7 @@
+ 
+     @Override
+     public void setTradingPlayer(final @Nullable Player player) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - a player closes the menu in his own turn
+         this.tradingPlayer = player;
+     }
+ 

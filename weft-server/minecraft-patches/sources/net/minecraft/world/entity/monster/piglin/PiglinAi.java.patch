@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/monster/piglin/PiglinAi.java
++++ b/net/minecraft/world/entity/monster/piglin/PiglinAi.java
+@@ -877,7 +_,7 @@
+         List<AbstractPiglin> adultPiglins = new ArrayList<>();
+ 
+         for (LivingEntity entity : livingEntities) {
+-            if (entity instanceof AbstractPiglin piglin && piglin.isAdult()) {
++            if (entity instanceof AbstractPiglin piglin && weft.area.Gate.looksAt(piglin) && piglin.isAdult()) { // Weft - areas
+                 adultPiglins.add(piglin);
+             }
+         }

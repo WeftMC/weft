@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/biome/BiomeManager.java
++++ b/net/minecraft/world/level/biome/BiomeManager.java
+@@ -28,6 +_,12 @@
+         return new BiomeManager(biomeSource, this.biomeZoomSeed);
+     }
+ 
++    // Weft start - world generation
++    public long weft$seed() {
++        return this.biomeZoomSeed;
++    }
++    // Weft end - world generation
++
+     public Holder<Biome> getBiome(final BlockPos pos) {
+         return this.getBiome(pos.getX(), pos.getY(), pos.getZ());
+     }

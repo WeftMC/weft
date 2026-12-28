@@ -1,0 +1,11 @@
+--- a/net/minecraft/server/level/TicketType.java
++++ b/net/minecraft/server/level/TicketType.java
+@@ -13,6 +_,8 @@
+     private final long id = ID_GENERATOR.getAndIncrement();
+     private java.util.Comparator<T> identifierComparator;
+     private volatile long[] counterTypes;
++    /** Its keys are numbers from 0 on, which are compared as such. */
++    public boolean weft$byNumber; // Weft - ticket order
+ 
+     @Override
+     public final long moonrise$getId() {

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/ai/goal/LlamaFollowCaravanGoal.java
++++ b/net/minecraft/world/entity/ai/goal/LlamaFollowCaravanGoal.java
+@@ -122,6 +_,7 @@
+     private boolean firstIsLeashed(final Llama currentMob, int counter) {
+         return counter <= 8
+             && currentMob.inCaravan()
++            && weft.area.Gate.looksAt(currentMob.getCaravanHead()) // Weft - areas
+             && (currentMob.getCaravanHead().isLeashed() || this.firstIsLeashed(currentMob.getCaravanHead(), ++counter));
+     }
+ }

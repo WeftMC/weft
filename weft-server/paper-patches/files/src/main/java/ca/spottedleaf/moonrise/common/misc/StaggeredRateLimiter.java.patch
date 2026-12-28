@@ -1,0 +1,40 @@
+--- a/src/main/java/ca/spottedleaf/moonrise/common/misc/StaggeredRateLimiter.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/misc/StaggeredRateLimiter.java
+@@ -99,6 +_,37 @@
+         }
+     }
+ 
++    // Weft start - chunk loaders ahead of the tick
++    /** From now on this one, made with the same intervals, is as the other one is now. */
++    public void weft$copy(final StaggeredRateLimiter other) {
++        this.rate = other.rate;
++        for (int i = 0; i < this.limiters.length; ++i) {
++            this.limiters[i].limiter.weft$copy(other.limiters[i].limiter);
++        }
++    }
++
++    /** What {@link #takeAllocation} would give after {@link #tick(long, double, double)}. Changes nothing. */
++    public long weft$preview(final long timeNow, final double newRate, final double allocFactor, final long maxTake) {
++        long min = Long.MAX_VALUE;
++        for (final Limiter limiter : this.limiters) {
++            AllocatingRateLimiter then = limiter.limiter;
++            if (newRate != this.rate) {
++                final double adjustedRate = limiter.rateFactor * newRate;
++                then = new AllocatingRateLimiter(adjustedRate, then.getIntervalNS(), allocFactor * AllocatingRateLimiter.getMaxAllocation(adjustedRate, then.getIntervalNS()), then.getLastAllocationUpdate());
++            }
++            min = Math.min(min, then.weft$preview(timeNow, maxTake));
++        }
++        return min;
++    }
++
++    /** For tests: the time begins anew, with nothing left to give. */
++    public void weft$restart(final long timeNow) {
++        for (final Limiter limiter : this.limiters) {
++            limiter.limiter.reset(limiter.limiter.getRate(), limiter.limiter.getIntervalNS(), 0.0, timeNow);
++        }
++    }
++    // Weft end - chunk loaders ahead of the tick
++
+     private static record Limiter(double rateFactor, AllocatingRateLimiter limiter) {
+         public void tick(final long timeNow) {
+             this.limiter.tickAllocation(timeNow);

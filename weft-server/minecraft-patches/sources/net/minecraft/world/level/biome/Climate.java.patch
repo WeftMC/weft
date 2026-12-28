@@ -1,0 +1,112 @@
+--- a/net/minecraft/world/level/biome/Climate.java
++++ b/net/minecraft/world/level/biome/Climate.java
+@@ -166,6 +_,12 @@
+             return this.values;
+         }
+ 
++        // Weft start - world generation
++        public Climate.RTree<T> weft$index() {
++            return this.index;
++        }
++        // Weft end - world generation
++
+         // Paper start - optimise chunk generation
+         private static final boolean DEBUG_PARAM_LOOKUP = false;
+         // Paper end - optimise chunk generation
+@@ -294,6 +_,63 @@
+             params[6] = 0L;
+         }
+ 
++        // Weft start - world generation - searches in another tree with the same answers
++        private Climate.RTree.@Nullable Leaf<T>[] weft$leaves; // in the order of findNearest0
++        private weft.worldgen.climate.@Nullable BiomeTree weft$tree;
++        private volatile boolean weft$known;
++
++        /** Null: search as usual. */
++        public weft.worldgen.climate.@Nullable BiomeTree weft$tree() {
++            if (!this.weft$known) {
++                synchronized (this) {
++                    if (!this.weft$known) {
++                        final List<Climate.RTree.Leaf<T>> leaves = new ArrayList<>();
++                        final List<Climate.Parameter[]> spaces = new ArrayList<>();
++                        if (weft.worldgen.climate.BiomeColumns.TREE.enabled() && this.root instanceof Climate.RTree.SubTree<T>) {
++                            weft$collect(this.root, leaves);
++                            leaves.forEach(leaf -> spaces.add(leaf.parameterSpace));
++                            this.weft$tree = weft.worldgen.climate.BiomeTree.of(spaces);
++                            this.weft$leaves = leaves.toArray(new Climate.RTree.Leaf[0]);
++                        }
++                        this.weft$known = true;
++                    }
++                }
++            }
++            return this.weft$tree;
++        }
++
++        private static <T> void weft$collect(final Climate.RTree.Node<T> node, final List<Climate.RTree.Leaf<T>> leaves) {
++            if (node instanceof final Climate.RTree.Leaf<T> leaf) {
++                leaf.weft$place = leaves.size();
++                leaves.add(leaf);
++            } else {
++                for (final Climate.RTree.Node<T> child : ((Climate.RTree.SubTree<T>)node).children) {
++                    weft$collect(child, leaves);
++                }
++            }
++        }
++
++        /** The entry at a place of the tree. */
++        public Climate.RTree.Leaf<T> weft$leaf(final int place) {
++            return this.weft$leaves[place];
++        }
++
++        /** What this thread found last. */
++        public ca.spottedleaf.moonrise.patches.chunk_gen.climate_rtree.RTreeLeafDistance<T> weft$last() {
++            return this.lastReturned.get();
++        }
++
++        public Climate.RTree.Leaf<T> weft$paper(final Climate.TargetPoint target, final Climate.RTree.@Nullable Leaf<T> last) {
++            final ca.spottedleaf.moonrise.patches.chunk_gen.climate_rtree.RTreeLeafDistance<T> found = new ca.spottedleaf.moonrise.patches.chunk_gen.climate_rtree.RTreeLeafDistance<>(last, Long.MAX_VALUE);
++            toParameterArray(target, found.parameterArray);
++            if (last != null) {
++                found.distance = last.distance(found.parameterArray);
++            }
++            this.findNearest0(found.parameterArray, found, (Climate.RTree.SubTree<T>)this.root);
++            return found.leaf;
++        }
++        // Weft end - world generation
++
+         @Override
+         public final T moonrise$findNearest(final Climate.TargetPoint target) {
+             if (this.root == null) {
+@@ -305,6 +_,18 @@
+             }
+ 
+             final ca.spottedleaf.moonrise.patches.chunk_gen.climate_rtree.RTreeLeafDistance<T> ret = this.lastReturned.get();
++            // Weft start - world generation
++            final weft.worldgen.climate.BiomeTree tree = this.weft$tree();
++            if (tree != null && weft.worldgen.climate.BiomeColumns.fits(target)) {
++                final Climate.RTree.Leaf<T> last = ret.leaf;
++                final Climate.RTree.Leaf<T> found = this.weft$leaves[tree.nearest(last == null ? -1 : last.weft$place, target)];
++                if (weft.Weft.VERIFY) {
++                    weft.Verify.check("gen.biometree", found == this.weft$paper(target, last), () -> "at " + target);
++                }
++                ret.leaf = found;
++                return found.value;
++            }
++            // Weft end - world generation
+             final long[] params = ret.parameterArray;
+             toParameterArray(target, params);
+             if (ret.leaf != null) {
+@@ -468,6 +_,13 @@
+ 
+         public static final class Leaf<T> extends Climate.RTree.Node<T> { // Paper - optimise chunk generation - public
+             private final T value;
++            // Weft start - world generation
++            public int weft$place; // in the order of the search
++
++            public T weft$value() {
++                return this.value;
++            }
++            // Weft end - world generation
+ 
+             private Leaf(final Climate.ParameterPoint parameterPoint, final T value) {
+                 super(parameterPoint.parameterSpace());

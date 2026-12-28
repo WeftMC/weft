@@ -1,0 +1,12 @@
+--- a/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
++++ b/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
+@@ -39,7 +_,8 @@
+             cursors.removeCursor(cursors.getCursor(0));
+         }
+ 
+-        for (Map.Entry<String, MapDecoration> entry : this.worldMap.decorations.entrySet()) {
++        final java.util.Map<String, MapDecoration> decorations = this.worldMap.weft$decorations(); // Weft - state
++        for (Map.Entry<String, MapDecoration> entry : decorations.entrySet()) { // Weft - state
+             String key = entry.getKey();
+             MapDecoration decoration = entry.getValue();
+             if (isPlayerMarker(decoration.type())) {

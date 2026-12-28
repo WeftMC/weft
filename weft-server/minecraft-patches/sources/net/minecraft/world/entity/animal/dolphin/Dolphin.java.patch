@@ -1,0 +1,43 @@
+--- a/net/minecraft/world/entity/animal/dolphin/Dolphin.java
++++ b/net/minecraft/world/entity/animal/dolphin/Dolphin.java
+@@ -488,6 +_,22 @@
+             this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public double weft$playerRange() {
++            return this.player != null ? Double.POSITIVE_INFINITY : Math.sqrt(Dolphin.SWIM_WITH_PLAYER_TARGETING.weft$maxRangeSqr());
++        }
++
++        @Override
++        public int weft$ask() {
++            if (getServerLevel(this.dolphin).getNearestPlayer(Dolphin.SWIM_WITH_PLAYER_TARGETING, this.dolphin) != null) {
++                return weft.ai.GoalDraws.ASK;
++            }
++            this.player = null;
++            return weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             this.player = getServerLevel(this.dolphin).getNearestPlayer(Dolphin.SWIM_WITH_PLAYER_TARGETING, this.dolphin);
+@@ -501,7 +_,7 @@
+ 
+         @Override
+         public void start() {
+-            this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN); // CraftBukkit
++            weft.lane.PluginTurns.on(this.player, () -> this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN)); // CraftBukkit // Weft - lane
+         }
+ 
+         @Override
+@@ -520,7 +_,7 @@
+             }
+ 
+             if (this.player.isSwimming() && this.player.level().getRandom().nextInt(6) == 0) {
+-                this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN); // CraftBukkit
++                weft.lane.PluginTurns.on(this.player, () -> this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN)); // CraftBukkit // Weft - lane
+             }
+         }
+     }

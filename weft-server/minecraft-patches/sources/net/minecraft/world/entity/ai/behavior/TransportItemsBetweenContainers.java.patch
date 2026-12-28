@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/entity/ai/behavior/TransportItemsBetweenContainers.java
++++ b/net/minecraft/world/entity/ai/behavior/TransportItemsBetweenContainers.java
+@@ -267,6 +_,19 @@
+             } else {
+                 onPickupFailure.accept(body, container);
+             }
++        // Weft start - lane - what it holds is put into the chest behind the event, so the chest has to be there still
++        } else if (weft.lane.Steps.isStep(io.papermc.paper.event.entity.ItemTransportingEntitySortEvent.getHandlerList())) {
++            weft.lane.Lane.call(() -> {
++                if (body.isRemoved()) {
++                    return;
++                }
++                if (isContainerRemoved(container)) {
++                    onPlaceFailure.accept(body, container);
++                } else {
++                    this.doReachedTargetInteraction(body, container, onPickupSuccess, onPickupFailure, onPlaceSuccess, onPlaceFailure);
++                }
++            });
++        // Weft end - lane
+         } else if (matchesLeavingItemsRequirement(body, container)) {
+             onPlaceSuccess.accept(body, container);
+         } else {
+@@ -275,6 +_,12 @@
+     }
+ 
+     private Optional<TransportItemsBetweenContainers.TransportItemTarget> getTransportTarget(final ServerLevel level, final PathfinderMob body) {
++        weft.area.Gate.outside(weft.area.Cause.BLOCK_ENTITY, level, body.blockPosition()); // Weft - areas - it goes over the block entities of the chunks around, and others may add some. No other area has land that near. What it does with a chest comes after getBlockEntity in the same turn, see hasValidTarget
++        // Weft start - lane - the event comes in the middle of the way through the chests of a chunk: a listener for somebody else must not take one away meanwhile
++        if (weft.lane.Steps.isStep(io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent.getHandlerList())) {
++            return weft.lane.Lane.ask(() -> body.isRemoved() ? Optional.empty() : this.getTransportTarget(level, body));
++        }
++        // Weft end - lane
+         AABB targetBlockSearchArea = this.getTargetSearchArea(body);
+         Set<GlobalPos> visitedPositions = getVisitedPositions(body);
+         Set<GlobalPos> unreachablePositions = getUnreachablePositions(body);

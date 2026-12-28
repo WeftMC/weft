@@ -1,0 +1,123 @@
+--- a/net/minecraft/world/entity/EntityFluidInteraction.java
++++ b/net/minecraft/world/entity/EntityFluidInteraction.java
+@@ -34,7 +_,68 @@
+         }
+     }
+ 
++    // Weft start - surroundings
++    private static final Holder<Fluid> weft$WATER = net.minecraft.world.level.material.Fluids.WATER.builtInRegistryHolder();
++
++    /** Whether everything here is what a search without a result leaves. */
++    public final boolean weft$isEmpty() {
++        return this.fluidTrackers.isEmpty();
++    }
++
++    /** What update() leaves if it finds nothing. */
++    public final void weft$clear() {
++        this.fluidTrackers.clear();
++        this.weft$forgetCurrents();
++    }
++
++    /** What update() leaves if it finds nothing but water sources, which do not flow. */
++    public final void weft$setStill(final double height, final boolean eyesInside) {
++        final EntityFluidInteraction.Tracker tracker;
++        if (this.fluidTrackers.size() == 1 && this.fluidTrackers.getFirst().fluidType == weft$WATER) {
++            tracker = this.fluidTrackers.getFirst();
++        } else {
++            this.fluidTrackers.clear();
++            tracker = this.getOrCreateTrackerFor(weft$WATER);
++        }
++        tracker.height = height;
++        tracker.eyesInside = eyesInside;
++        this.weft$forgetCurrents();
++    }
++
++    private void weft$forgetCurrents() {
++        if (this.weft$hasCurrents) {
++            for (final EntityFluidInteraction.CurrentAccumulator current : this.currentAccumulators.values()) current.reset();
++            this.weft$hasCurrents = false;
++        }
++    }
++
++    private boolean weft$hasCurrents; // whether update() may have added something to the accumulators
++
++    /** Whether a fluid with the tag has been touched, maybe one that is no higher than the feet. */
++    public final boolean weft$touches(final TagKey<Fluid> fluid) {
++        for (int i = 0; i < this.fluidTrackers.size(); ++i) {
++            if (this.fluidTrackers.get(i).weft$is(fluid)) return true;
++        }
++        return false;
++    }
++
++    /** All that can be asked here, for {@link weft.Verify}. */
++    public final String weft$state() {
++        final StringBuilder state = new StringBuilder();
++        for (final TagKey<Fluid> fluid : List.of(net.minecraft.tags.FluidTags.WATER, net.minecraft.tags.FluidTags.LAVA, net.minecraft.tags.FluidTags.ENTITY_FLOATABLE)) {
++            state.append(this.getFluidHeight(fluid)).append(this.isEyeInFluid(fluid) ? " eyes, " : ", ");
++        }
++        return state.toString();
++    }
++
++    /** Reads what every turn needs, see {@link weft.entity.EntityAhead}. */
++    public final int weft$read() {
++        return this.fluidTrackers.size();
++    }
++    // Weft end - surroundings
++
+     public boolean update(final Entity entity, final boolean ignoreCurrent) {
++        this.weft$hasCurrents |= !ignoreCurrent; // Weft - surroundings
+         this.fluidTrackers.removeIf(EntityFluidInteraction.Tracker::reset);
+         this.currentAccumulators.values().forEach(EntityFluidInteraction.CurrentAccumulator::reset);
+         AABB box = entity.getFluidInteractionBox();
+@@ -172,9 +_,10 @@
+ 
+     public double getFluidHeight(final TagKey<Fluid> fluid) {
+         double height = 0.0;
++        if (this.fluidTrackers.isEmpty()) return height; // Weft - surroundings
+ 
+         for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
+-            if (tracker.height > height && tracker.fluidType.is(fluid)) {
++            if (tracker.height > height && tracker.weft$is(fluid)) { // Weft - surroundings
+                 height = tracker.height;
+             }
+         }
+@@ -187,8 +_,9 @@
+     }
+ 
+     public boolean isEyeInFluid(final TagKey<Fluid> fluid) {
++        if (this.fluidTrackers.isEmpty()) return false; // Weft - surroundings
+         for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
+-            if (tracker.eyesInside && tracker.fluidType.is(fluid)) {
++            if (tracker.eyesInside && tracker.weft$is(fluid)) { // Weft - surroundings
+                 return true;
+             }
+         }
+@@ -241,6 +_,28 @@
+         public Tracker(final Holder<Fluid> fluidType) {
+             this.fluidType = fluidType;
+         }
++
++        // Weft start - surroundings - an entity asks for these two tags several times in every turn
++        private int weft$generation = -1; // the StateFacts.tagGeneration() of the next two
++        private boolean weft$water;
++        private boolean weft$lava;
++
++        boolean weft$is(final TagKey<Fluid> fluid) {
++            final boolean water = fluid == net.minecraft.tags.FluidTags.WATER;
++            if (!water && fluid != net.minecraft.tags.FluidTags.LAVA || !weft.entity.Surroundings.SWITCH.on()) {
++                return this.fluidType.is(fluid);
++            }
++            final int generation = weft.ai.StateFacts.tagGeneration();
++            if (this.weft$generation != generation) {
++                this.weft$water = this.fluidType.is(net.minecraft.tags.FluidTags.WATER);
++                this.weft$lava = this.fluidType.is(net.minecraft.tags.FluidTags.LAVA);
++                this.weft$generation = generation;
++            }
++            final boolean is = water ? this.weft$water : this.weft$lava;
++            if (weft.Weft.VERIFY) weft.Verify.check("fluid.tag", is == this.fluidType.is(fluid), fluid::toString);
++            return is;
++        }
++        // Weft end - surroundings
+ 
+         public boolean reset() {
+             if (this.height == 0.0 && !this.eyesInside) {

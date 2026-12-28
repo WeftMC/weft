@@ -1,0 +1,346 @@
+--- a/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
++++ b/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
+@@ -8,7 +_,6 @@
+ import io.netty.buffer.ByteBuf;
+ import java.nio.ByteBuffer;
+ import java.util.Collection;
+-import java.util.Iterator;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Objects;
+@@ -70,13 +_,22 @@
+     public boolean locked;
+     private final org.bukkit.craftbukkit.map.RenderData vanillaRender = new org.bukkit.craftbukkit.map.RenderData(); // Paper - Use Vanilla map renderer when possible
+     public final List<MapItemSavedData.HoldingPlayer> carriedBy = Lists.newArrayList();
+-    public final Map<Player, MapItemSavedData.HoldingPlayer> carriedByPlayers = Maps.newHashMap();
++    public final Map<Player, MapItemSavedData.HoldingPlayer> carriedByPlayers = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state - was a HashMap, each holder looks for itself without the lock
+     private final Map<String, MapBanner> bannerMarkers = Maps.newHashMap();
+     public final Map<String, MapDecoration> decorations = Maps.newLinkedHashMap();
++    // Weft start - state
++    // Several players can hold the same map, each in an area of its own, and it can hang in others, so what changes the collections or what a holder still has to be
++    // sent holds the lock of the map. No renderer of a plugin and no event runs under it, and no gate is asked: it could wait for somebody who wants the lock.
++    // A color is only an element of an array. Of a HoldingPlayer, inInventory, inventoryTicked and the times of the updates belong to the area of the player.
++    /** As it is now, nobody changes it any more. */
++    public synchronized Map<String, MapDecoration> weft$decorations() {
++        return new java.util.LinkedHashMap<>(this.decorations);
++    }
++    // Weft end - state
+     private final Map<String, MapFrame> frameMarkers = Maps.newHashMap();
+     private int trackedDecorationCount;
+     // Paper start - Rework map holder tracking
+-    private final java.util.Set<String> hiddenPlayerMarkers = new java.util.HashSet<>();
++    private final java.util.Set<String> hiddenPlayerMarkers = java.util.concurrent.ConcurrentHashMap.newKeySet(); // Weft - state - was a HashSet, renderers ask without the lock
+     // Vanilla rates for players carrying the map, players only viewing it in item frames use the item frame map settings
+     private static final int CARRIED_PIXEL_UPDATE_INTERVAL = 1;
+     private static final int CARRIED_DECORATION_UPDATE_INTERVAL = 5;
+@@ -183,7 +_,8 @@
+         return new MapItemSavedData(0, 0, scale, false, false, isLocked, dimension);
+     }
+ 
+-    public MapItemSavedData locked() {
++    // Weft - state - synchronized. Saving reads it with the same lock, see SavedDataStorage
++    public synchronized MapItemSavedData locked() {
+         MapItemSavedData result = new MapItemSavedData(
+             this.centerX, this.centerZ, this.scale, this.trackingPosition, this.unlimitedTracking, true, this.dimension
+         );
+@@ -215,8 +_,25 @@
+         return stack -> stack == mapStack || stack.is(mapStack.getItem()) && Objects.equals(mapId, stack.get(DataComponents.MAP_ID));
+     }
+ 
++    // Weft start - for a map that players carry
++    private static final weft.Switch weft$CARRIED = weft.Switch.of("carriedmaps", true);
++
++    /** The marker of a player with the map. It is not made again as long as the player stands still. */
++    private void weft$mark(final MapItemSavedData.HoldingPlayer holder, final Player player, final String name) {
++        final MapDecoration before = weft$CARRIED.on() ? this.decorations.get(name) : null;
++        final boolean marked = before != null && holder.weft$isMarked(before);
++        if (marked && !weft.Weft.VERIFY) return;
++        this.addDecoration(MapDecorationTypes.PLAYER, player.level(), name, player.getX(), player.getZ(), player.getYRot(), null);
++        final MapDecoration now = this.decorations.get(name);
++        if (marked) weft.Verify.check("carriedmaps", before.equals(now), () -> player + " " + before + " " + now);
++        holder.weft$marked(now);
++    }
++    // Weft end - for a map that players carry
++
+     // Paper start - Rework map holder tracking - frames use tickFrame; only update the ticking player, the map is in their inventory since it is ticked from there
+     public void tickCarriedBy(final Player tickingPlayer, final ItemStack itemStack) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         final MapItemSavedData.HoldingPlayer holdingPlayer = this.getOrCreateHolder(tickingPlayer);
+         if (!holdingPlayer.inInventory) {
+             holdingPlayer.inInventory = true;
+@@ -228,9 +_,7 @@
+ 
+             final String name = tickingPlayer.getPlainTextName();
+             if (tickingPlayer.level().dimension() == this.dimension && this.trackingPosition) {
+-                this.addDecoration(
+-                    MapDecorationTypes.PLAYER, tickingPlayer.level(), name, tickingPlayer.getX(), tickingPlayer.getZ(), tickingPlayer.getYRot(), null
+-                );
++                this.weft$mark(holdingPlayer, tickingPlayer, name); // Weft - for a map that players carry
+             } else {
+                 this.removeDecoration(name);
+             }
+@@ -242,6 +_,7 @@
+         }
+ 
+         this.addStaticDecorations(tickingPlayer.level(), itemStack);
++        } // Weft - state
+     }
+ 
+     // Called for a map on the player's cursor, which is not ticked, after their inventory and equipment were ticked.
+@@ -255,12 +_,17 @@
+         }
+         holdingPlayer.inventoryTicked = true;
+         final String name = player.getPlainTextName();
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         this.removeDecoration(name);
+         this.hiddenPlayerMarkers.remove(name);
++        } // Weft - state
+     }
+ 
+     // Frame logic split from tickCarriedBy, runs once per frame instead of once per viewer
+     public void tickFrame(final ItemFrame placedInFrame, final ItemStack itemStack) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         final Level level = placedInFrame.level();
+         if (this.trackingPosition) {
+         // Paper end - Rework map holder tracking
+@@ -290,6 +_,7 @@
+ 
+         // Paper start - Rework map holder tracking
+         this.addStaticDecorations(level, itemStack);
++        } // Weft - state
+     }
+ 
+     // Static decorations come from the stack, which may differ between stacks of this map, so this runs for every stack
+@@ -348,23 +_,34 @@
+             holdingPlayer.inventoryTicked = false;
+             return true;
+         }
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         this.removeFromInventory(holdingPlayer);
++        } // Weft - state
+         return false;
+     }
+ 
+     public void addFrameViewer(final Player player, final int frameId) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         this.getOrCreateHolder(player).viewedFrames.add(frameId);
++        } // Weft - state
+     }
+ 
+     public void removeFrameViewer(final Player player, final int frameId) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         final MapItemSavedData.HoldingPlayer holdingPlayer = this.carriedByPlayers.get(player);
+         if (holdingPlayer != null && holdingPlayer.viewedFrames.remove(frameId)) {
+             this.removeHolderIfUnused(holdingPlayer);
+         }
++        } // Weft - state
+     }
+ 
+     // Called when the player is removed from the world
+     public void removeHolder(final Player player) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         final MapItemSavedData.HoldingPlayer holdingPlayer = this.carriedByPlayers.remove(player);
+         player.subscribedMaps.remove(this);
+         player.inventoryMaps.remove(this);
+@@ -374,6 +_,7 @@
+             this.removeDecoration(name);
+             this.hiddenPlayerMarkers.remove(name);
+         }
++        } // Weft - state
+     }
+ 
+     // Players wearing map invisibility equipment are hidden from every viewer but themselves
+@@ -524,6 +_,11 @@
+         this.setColorsDirty(x, y, true);
+     }
+     public void setColorsDirty(final int x, final int y, final boolean markFileDirty) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        this.weft$colorsDirty(x, y, markFileDirty);
++    }
++
++    private synchronized void weft$colorsDirty(final int x, final int y, final boolean markFileDirty) { // Weft - state
+         if (markFileDirty) this.setDirty();
+     // Paper end - Fix unnecessary map data saves
+ 
+@@ -532,7 +_,7 @@
+         }
+     }
+ 
+-    private void setDecorationsDirty() {
++    private synchronized void setDecorationsDirty() { // Weft - state
+         this.carriedBy.forEach(MapItemSavedData.HoldingPlayer::markDecorationsDirty);
+     }
+ 
+@@ -542,6 +_,7 @@
+     }
+ 
+     public boolean toggleBanner(final LevelAccessor level, final BlockPos pos) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
+         double xPos = pos.getX() + 0.5;
+         double zPos = pos.getZ() + 0.5;
+         int scale = 1 << this.scale;
+@@ -554,6 +_,7 @@
+                 return false;
+             }
+ 
++            synchronized (this) { // Weft - state - after the world was asked
+             if (this.bannerMarkers.remove(banner.getId(), banner)) {
+                 this.removeDecoration(banner.getId());
+                 this.setDirty();
+@@ -566,35 +_,50 @@
+                 this.setDirty();
+                 return true;
+             }
++            } // Weft - state
+         }
+ 
+         return false;
+     }
+ 
+     public void checkBanners(final BlockGetter level, final int x, final int z) {
+-        Iterator<MapBanner> iterator = this.bannerMarkers.values().iterator();
+-
+-        while (iterator.hasNext()) {
+-            MapBanner expected = iterator.next();
+-            if (expected.pos().getX() == x && expected.pos().getZ() == z) {
+-                MapBanner current = MapBanner.fromWorld(level, expected.pos());
+-                if (!expected.equals(current)) {
+-                    iterator.remove();
++        // Weft start - state - the same, but the world is asked without the lock
++        for (final MapBanner expected : this.weft$bannersAt(x, z)) {
++            if (!expected.equals(MapBanner.fromWorld(level, expected.pos()))) {
++                weft.area.Gate.outside(weft.area.Cause.MAP);
++                synchronized (this) {
++                    if (this.bannerMarkers.remove(expected.getId(), expected)) {
+                     this.removeDecoration(expected.getId());
+                     this.setDirty();
++                    }
+                 }
+             }
+         }
+     }
++
++    private synchronized List<MapBanner> weft$bannersAt(final int x, final int z) {
++        List<MapBanner> found = List.of();
++        for (final MapBanner banner : this.bannerMarkers.values()) {
++            if (banner.pos().getX() == x && banner.pos().getZ() == z) {
++                if (found.isEmpty()) found = new java.util.ArrayList<>();
++                found.add(banner);
++            }
++        }
++        return found;
++    }
++    // Weft end - state
+ 
+     public Collection<MapBanner> getBanners() {
+         return this.bannerMarkers.values();
+     }
+ 
+     public void removedFromFrame(final BlockPos pos, final int entityID) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
++        synchronized (this) { // Weft - state
+         this.removeDecoration(getFrameKey(entityID));
+         this.frameMarkers.remove(MapFrame.frameId(pos));
+         this.setDirty();
++        } // Weft - state
+     }
+ 
+     public boolean updateColor(final int x, final int y, final byte newColor) {
+@@ -608,8 +_,9 @@
+     }
+ 
+     public void setColor(final int x, final int y, final byte newColor) {
++        weft.area.Gate.outside(weft.area.Cause.MAP); // Weft - areas
+         this.colors[x + y * 128] = newColor;
+-        this.setColorsDirty(x, y);
++        this.weft$colorsDirty(x, y, true); // Weft - areas
+     }
+ 
+     public void addClientSideDecorations(final List<MapDecoration> decorations) {
+@@ -661,6 +_,39 @@
+             this.player = player;
+         }
+ 
++        // Weft start - for a map that players carry
++        /** Made for the place below, null if there is none. */
++        @Nullable
++        private MapDecoration weft$decoration;
++        private double weft$x;
++        private double weft$z;
++        private float weft$yRot;
++        private int weft$centerX;
++        private int weft$centerZ;
++        private int weft$scale;
++        private boolean weft$unlimited;
++
++        /** Whether the decoration that is there now is the one for where the player is now. */
++        private boolean weft$isMarked(final MapDecoration decoration) {
++            return decoration == this.weft$decoration
++                && this.weft$x == this.player.getX() && this.weft$z == this.player.getZ() && this.weft$yRot == this.player.getYRot()
++                && this.weft$centerX == MapItemSavedData.this.centerX && this.weft$centerZ == MapItemSavedData.this.centerZ
++                && this.weft$scale == MapItemSavedData.this.scale && this.weft$unlimited == MapItemSavedData.this.unlimitedTracking
++                && MapItemSavedData.this.dimension != Level.NETHER; // there it turns with the time
++        }
++
++        private void weft$marked(@Nullable final MapDecoration decoration) {
++            this.weft$decoration = decoration;
++            this.weft$x = this.player.getX();
++            this.weft$z = this.player.getZ();
++            this.weft$yRot = this.player.getYRot();
++            this.weft$centerX = MapItemSavedData.this.centerX;
++            this.weft$centerZ = MapItemSavedData.this.centerZ;
++            this.weft$scale = MapItemSavedData.this.scale;
++            this.weft$unlimited = MapItemSavedData.this.unlimitedTracking;
++        }
++        // Weft end - for a map that players carry
++
+         private MapItemSavedData.MapPatch createPatch(final byte[] buffer) { // CraftBukkit
+             int startX = this.minDirtyX;
+             int startY = this.minDirtyY;
+@@ -691,6 +_,7 @@
+             // Use Vanilla map renderer when possible - much simpler/faster than the CB rendering
+             org.bukkit.craftbukkit.map.RenderData render = !vanillaMaps ? MapItemSavedData.this.mapView.render((org.bukkit.craftbukkit.entity.CraftPlayer) this.player.getBukkitEntity()) : MapItemSavedData.this.vanillaRender;
+             // Paper end
++            synchronized (MapItemSavedData.this) { // Weft - state
+             if (this.dirtyData && this.isPixelUpdateDue()) { // Paper - Rework map holder tracking - rendering may have marked the pixels dirty
+                 this.lastPixelUpdate = this.player.mapUpdateTick; // Paper - Rework map holder tracking
+                 this.dirtyData = false;
+@@ -698,11 +_,13 @@
+             } else {
+                 patch = null;
+             }
++            if (decorationsDue) this.dirtyDecorations = false; // Weft - state - here with the lock, who changes one from here on is seen the next time
++            } // Weft - state
+ 
+             Collection<MapDecoration> decorations;
+             if (decorationsDue) { // Paper - Rework map holder tracking
+                 this.lastDecorationUpdate = this.player.mapUpdateTick; // Paper - Rework map holder tracking
+-                this.dirtyDecorations = false;
++                // Weft - state - dirtyDecorations is reset above
+                 // CraftBukkit start
+                 Collection<MapDecoration> icons = new java.util.ArrayList<>();
+                 if (vanillaMaps) this.addSeenPlayers(icons); // Paper
+@@ -761,7 +_,7 @@
+         // Paper start
+         private void addSeenPlayers(java.util.Collection<MapDecoration> icons) {
+             org.bukkit.entity.Player player = (org.bukkit.entity.Player) this.player.getBukkitEntity();
+-            MapItemSavedData.this.decorations.forEach((name, mapIcon) -> {
++            MapItemSavedData.this.weft$decorations().forEach((name, mapIcon) -> { // Weft - state
+                 if (org.bukkit.craftbukkit.map.CraftMapRenderer.isPlayerMarker(mapIcon.type())) {
+                     if (io.papermc.paper.FeatureHooks.isMapMarkerHiddenFrom(MapItemSavedData.this, name, player.getName())) return;
+                     // If this cursor is for a player check visibility with vanish system
+@@ -775,6 +_,7 @@
+         }
+ 
+         private boolean shouldUseVanillaMap() {
++            if (weft$CARRIED.on()) return mapView.weft$isVanilla(); // Weft - do not copy the list of renderers, each player asks for each map that it sees
+             return mapView.getRenderers().size() == 1 && mapView.getRenderers().getFirst().getClass() == org.bukkit.craftbukkit.map.CraftMapRenderer.class;
+         }
+         // Paper end

@@ -1,0 +1,188 @@
+--- a/net/minecraft/world/ticks/LevelTicks.java
++++ b/net/minecraft/world/ticks/LevelTicks.java
+@@ -31,7 +_,7 @@
+ public class LevelTicks<T> implements LevelTickAccess<T> {
+     private static final Comparator<LevelChunkTicks<?>> CONTAINER_DRAIN_ORDER = (o1, o2) -> ScheduledTick.INTRA_TICK_DRAIN_ORDER.compare(o1.peek(), o2.peek());
+     private final LongPredicate tickCheck;
+-    private final Long2ObjectMap<LevelChunkTicks<T>> allContainers = new Long2ObjectOpenHashMap<>();
++    private final Long2ObjectMap<LevelChunkTicks<T>> allContainers; // Weft - areas - was made here
+     private final Long2LongMap nextTickForContainer = Util.make(new Long2LongOpenHashMap(), m -> m.defaultReturnValue(Long.MAX_VALUE));
+     private final Queue<LevelChunkTicks<T>> containersToTick = new PriorityQueue<>(CONTAINER_DRAIN_ORDER);
+     private final Queue<ScheduledTick<T>> toRunThisTick = new ArrayDeque<>();
+@@ -43,9 +_,49 @@
+         }
+     };
+ 
++    private long weft$nextDue = Long.MAX_VALUE; // Weft - skip the scan when nothing is due; no value in nextTickForContainer is lower
++
+     public LevelTicks(final LongPredicate tickCheck) {
+         this.tickCheck = tickCheck;
+-    }
++        this.allContainers = new weft.world.SharedByChunk<>(); // Weft - areas - chunks come and go while areas far from them run
++    }
++
++    // Weft start - areas
++    /** That of the level, if this is the one of an area. It knows all chunks, and only the chunks with ticks that are due are here. */
++    private @org.jspecify.annotations.Nullable LevelTicks<T> weft$home;
++    /** In that of the level: the ones of its areas for a place, while it is divided. */
++    private weft.area.@org.jspecify.annotations.Nullable Divided<LevelTicks<T>> weft$areas;
++
++    /** For an area of the same level. */
++    public LevelTicks<T> weft$forArea() {
++        return new LevelTicks<>(this);
++    }
++
++    private LevelTicks(final LevelTicks<T> home) {
++        this.tickCheck = home.tickCheck;
++        this.allContainers = home.allContainers;
++        this.weft$home = home;
++    }
++
++    /** From now on others answer for the places of their areas. Null: the level is one again. */
++    public void weft$divide(final weft.area.@org.jspecify.annotations.Nullable Divided<LevelTicks<T>> areas) {
++        this.weft$areas = areas;
++    }
++
++    /** The chunk goes from another one of this level to this one. While nothing ticks. */
++    public void weft$take(final LevelTicks<T> from, final long chunk) {
++        final LevelChunkTicks<T> container = this.allContainers.get(chunk);
++        if (from == this || container == null) {
++            return;
++        }
++        from.nextTickForContainer.remove(chunk);
++        final ScheduledTick<T> next = container.peek();
++        if (next != null) {
++            this.updateContainerScheduling(next);
++        }
++        container.setOnTickAdded(this.chunkScheduleUpdater);
++    }
++    // Weft end - areas
+ 
+     public void addContainer(final ChunkPos pos, final LevelChunkTicks<T> container) {
+         long posKey = pos.pack();
+@@ -53,6 +_,7 @@
+         ScheduledTick<T> nextTick = container.peek();
+         if (nextTick != null) {
+             this.nextTickForContainer.put(posKey, nextTick.triggerTick());
++            this.weft$nextDue = Math.min(this.weft$nextDue, nextTick.triggerTick()); // Weft - skip the scan when nothing is due
+         }
+ 
+         container.setOnTickAdded(this.chunkScheduleUpdater);
+@@ -69,6 +_,7 @@
+ 
+     @Override
+     public void schedule(final ScheduledTick<T> tick) {
++        weft.area.Gate.outside(weft.area.Cause.SCHEDULED_TICK); // Weft - areas
+         long chunkKey = ChunkPos.pack(tick.pos());
+         LevelChunkTicks<T> tickContainer = this.allContainers.get(chunkKey);
+         if (tickContainer == null) {
+@@ -98,6 +_,13 @@
+     }
+ 
+     private void sortContainersToTick(final long currentTick) {
++        // Weft start - skip the scan when nothing is due
++        final boolean weftNothingDue = this.weft$nextDue > currentTick;
++        if (weftNothingDue && weft.world.ScheduledTicks.NEXT_DUE.on() && !weft.Weft.VERIFY) {
++            return;
++        }
++        long weftNextDue = Long.MAX_VALUE;
++        // Weft end - skip the scan when nothing is due
+         ObjectIterator<Entry> it = Long2LongMaps.fastIterator(this.nextTickForContainer);
+ 
+         while (it.hasNext()) {
+@@ -114,13 +_,24 @@
+                         it.remove();
+                     } else if (scheduledTick.triggerTick() > currentTick) {
+                         entry.setValue(scheduledTick.triggerTick());
++                        weftNextDue = Math.min(weftNextDue, scheduledTick.triggerTick()); // Weft - skip the scan when nothing is due
+                     } else if (this.tickCheck.test(chunkPos)) {
+                         it.remove();
+                         this.containersToTick.add(candidateContainer);
++                    // Weft start - skip the scan when nothing is due
++                    } else {
++                        weftNextDue = Math.min(weftNextDue, nextTick);
+                     }
+                 }
++            } else {
++                weftNextDue = Math.min(weftNextDue, nextTick);
+             }
+         }
++        this.weft$nextDue = weftNextDue;
++        if (weft.Weft.VERIFY && weftNothingDue) {
++            weft.Verify.check("scheduled_tick_min", this.containersToTick.isEmpty(), () -> this.containersToTick.size() + " chunks were due at " + currentTick);
++        }
++        // Weft end - skip the scan when nothing is due
+     }
+ 
+     private void drainContainers(final long currentTick, final int maxTicksToProcess) {
+@@ -148,6 +_,7 @@
+ 
+     private void updateContainerScheduling(final ScheduledTick<T> nextTick) {
+         this.nextTickForContainer.put(ChunkPos.pack(nextTick.pos()), nextTick.triggerTick());
++        this.weft$nextDue = Math.min(this.weft$nextDue, nextTick.triggerTick()); // Weft - skip the scan when nothing is due
+     }
+ 
+     private void drainFromCurrentContainer(
+@@ -206,6 +_,12 @@
+ 
+     @Override
+     public boolean willTickThisTick(final BlockPos pos, final T type) {
++        // Weft start - areas
++        if (this.weft$areas != null) {
++            final LevelTicks<T> area = this.weft$areas.at(pos.getX() >> 4, pos.getZ() >> 4);
++            return area != null && area.willTickThisTick(pos, type);
++        }
++        // Weft end - areas
+         this.calculateTickSetIfNeeded();
+         return this.toRunThisTickSet.contains(ScheduledTick.probe(type, pos));
+     }
+@@ -234,21 +_,27 @@
+     }
+ 
+     public void clearArea(final BoundingBox area) {
+-        Predicate<ScheduledTick<T>> tickInsideBB = t -> area.isInside(t.pos());
++        if (this.weft$areas != null) { this.weft$areas.all().forEach(one -> one.weft$clear(area, this.weft$areas)); return; } // Weft - areas
++        this.weft$clear(area, null);
++    }
++
++    private void weft$clear(final BoundingBox area, final weft.area.@org.jspecify.annotations.Nullable Divided<LevelTicks<T>> areas) { // Weft - areas - the rest of it
++        Predicate<ScheduledTick<T>> predicate = scheduledTick -> area.isInside(scheduledTick.pos());
+         this.forContainersInArea(area, (pos, container) -> {
+-            ScheduledTick<T> previousTop = container.peek();
+-            container.removeIf(tickInsideBB);
+-            ScheduledTick<T> newTop = container.peek();
+-            if (newTop != previousTop) {
+-                if (newTop != null) {
+-                    this.updateContainerScheduling(newTop);
++            if (areas != null && areas.at(ChunkPos.getX(pos), ChunkPos.getZ(pos)) != this) return; // Weft - areas
++            ScheduledTick<T> scheduledTick = container.peek();
++            container.removeIf(predicate);
++            ScheduledTick<T> scheduledTick1 = container.peek();
++            if (scheduledTick1 != scheduledTick) {
++                if (scheduledTick1 != null) {
++                    this.updateContainerScheduling(scheduledTick1);
+                 } else {
+                     this.nextTickForContainer.remove(pos);
+                 }
+             }
+         });
+-        this.alreadyRunThisTick.removeIf(tickInsideBB);
+-        this.toRunThisTick.removeIf(tickInsideBB);
++        this.alreadyRunThisTick.removeIf(predicate);
++        this.toRunThisTick.removeIf(predicate);
+     }
+ 
+     public void copyArea(final BoundingBox area, final Vec3i offset) {
+@@ -258,8 +_,10 @@
+     public void copyAreaFrom(final LevelTicks<T> source, final BoundingBox area, final Vec3i offset) {
+         List<ScheduledTick<T>> ticksToAdd = new ArrayList<>();
+         Predicate<ScheduledTick<T>> tickInsideBB = t -> area.isInside(t.pos());
+-        source.alreadyRunThisTick.stream().filter(tickInsideBB).forEach(ticksToAdd::add);
+-        source.toRunThisTick.stream().filter(tickInsideBB).forEach(ticksToAdd::add);
++        for (final LevelTicks<T> one : source.weft$areas == null ? List.of(source) : source.weft$areas.all()) { // Weft - areas
++        one.alreadyRunThisTick.stream().filter(tickInsideBB).forEach(ticksToAdd::add);
++        one.toRunThisTick.stream().filter(tickInsideBB).forEach(ticksToAdd::add);
++        } // Weft - areas
+         source.forContainersInArea(area, (pos, container) -> container.getAll().filter(tickInsideBB).forEach(ticksToAdd::add));
+         LongSummaryStatistics info = ticksToAdd.stream().mapToLong(ScheduledTick::subTickOrder).summaryStatistics();
+         long minSubTick = info.getMin();

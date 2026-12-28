@@ -1,0 +1,44 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkUpgradeGenericStatusTask.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkUpgradeGenericStatusTask.java
+@@ -45,7 +_,11 @@
+         this.toStatus = toStatus;
+         this.neighbours = neighbours;
+         if (((ChunkSystemChunkStatus)this.toStatus).moonrise$isParallelCapable()) {
+-            this.generateTask = this.scheduler.parallelGenExecutor.createTask(this, priority);
++            // Weft start - near chunks first
++            this.generateTask = weft.worldgen.ChunkOrder.SWITCH.on()
++                ? this.scheduler.parallelGenExecutor.createTask(this, priority, this.scheduler.parallelGenExecutor.generateNextSubOrder() + ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)world).moonrise$getPlayerChunkLoader().weft$order.later(chunkX, chunkZ), 0L)
++                : this.scheduler.parallelGenExecutor.createTask(this, priority);
++            // Weft end - near chunks first
+         } else {
+             final int writeRadius = ((ChunkSystemChunkStatus)this.toStatus).moonrise$getWriteRadius();
+             if (writeRadius < 0) {
+@@ -69,6 +_,19 @@
+ 
+     @Override
+     public void run() {
++        // Weft start - generation threads give way to the tick
++        weft.worldgen.GenPipe.adopt();
++        try {
++            this.weft$run();
++        } finally {
++            if (this.toStatus == ChunkStatus.TERRAIN || this.toStatus == ChunkStatus.BIOMES) { // steps without neighbours
++                weft.worldgen.GenPipe.afterNoise();
++            }
++        }
++    }
++
++    private void weft$run() {
++        // Weft end - generation threads give way to the tick
+         final ChunkAccess chunk = this.fromChunk;
+ 
+         final ServerChunkCache serverChunkCache = this.world.getChunkSource();
+@@ -171,7 +_,7 @@
+         }
+         if (this.isEmptyTask()) {
+             if (this.generateTask.cancel()) {
+-                this.run();
++                this.weft$run(); // Weft - generation threads give way to the tick: this can be the server thread, and it is in the middle of something
+             }
+         } else {
+             this.generateTask.queue();

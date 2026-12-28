@@ -1,0 +1,34 @@
+--- a/net/minecraft/world/level/levelgen/Heightmap.java
++++ b/net/minecraft/world/level/levelgen/Heightmap.java
+@@ -50,6 +_,7 @@
+     }
+ 
+     public static void primeHeightmaps(final ChunkAccess chunk, final Set<Heightmap.Types> types) {
++        if (weft.worldgen.ground.Heights.prime(chunk, types)) return; // Weft - world generation
+         if (!types.isEmpty()) {
+             int size = types.size();
+             List<Heightmap> allHeightmaps = new ObjectArrayList<>(size);
+@@ -139,6 +_,23 @@
+         this.heightmapRaw[index] = (char)value;
+         // Paper end - optimise heightmap access
+     }
++
++    // Weft start - world generation
++    /** Sets all heights, counted from the lowest block of the chunk. Index x + z * 16. */
++    public final void weft$set(final int[] heights) {
++        final long[] raw = this.data.getRaw();
++        final int bits = this.data.getBits();
++        final int perLong = 64 / bits;
++        for (int word = 0, i = 0; i < 256; ++word) {
++            long packed = 0L;
++            for (int j = 0; j < perLong && i < 256; ++j, ++i) {
++                packed |= (long)heights[i] << j * bits;
++                this.heightmapRaw[i] = (char)heights[i];
++            }
++            raw[word] = packed;
++        }
++    }
++    // Weft end - world generation
+ 
+     public void setRawData(final ChunkAccess chunk, final Heightmap.Types type, final long[] data) {
+         long[] rawData = this.data.getRaw();

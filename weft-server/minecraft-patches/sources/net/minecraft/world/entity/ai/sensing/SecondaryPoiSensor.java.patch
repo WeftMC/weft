@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.java
++++ b/net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.java
+@@ -24,6 +_,12 @@
+     protected void doTick(final ServerLevel level, final Villager body) {
+         ResourceKey<Level> dimensionType = level.dimension();
+         BlockPos center = body.blockPosition();
++        // Weft start - secondary job sites
++        if (weft.ai.AiSwitches.POI_SECONDARY.on() && weft.ai.BlockScans.noSecondarySite(level, body, center)) {
++            body.getBrain().eraseMemory(MemoryModuleType.SECONDARY_JOB_SITE);
++            return;
++        }
++        // Weft end - secondary job sites
+         List<GlobalPos> jobSites = Lists.newArrayList();
+         int horizontalSearch = 4;
+ 

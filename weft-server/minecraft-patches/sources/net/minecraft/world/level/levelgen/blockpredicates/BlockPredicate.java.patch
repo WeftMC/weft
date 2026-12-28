@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/levelgen/blockpredicates/BlockPredicate.java
++++ b/net/minecraft/world/level/levelgen/blockpredicates/BlockPredicate.java
+@@ -25,6 +_,13 @@
+ 
+     BlockPredicateType<?> type();
+ 
++    // Weft start - basalt deltas
++    /** The same as {@code test(level, pos)} if {@code at} is the block at pos. */
++    default boolean weft$test(final LevelAccessor level, final BlockPos pos, final net.minecraft.world.level.block.state.BlockState at) {
++        return this.test(level, pos);
++    }
++    // Weft end - basalt deltas
++
+     static BlockPredicate allOf(final List<BlockPredicate> predicates) {
+         return new AllOfPredicate(predicates);
+     }

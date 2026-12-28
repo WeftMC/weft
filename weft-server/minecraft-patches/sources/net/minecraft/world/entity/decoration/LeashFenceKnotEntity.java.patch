@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/decoration/LeashFenceKnotEntity.java
++++ b/net/minecraft/world/entity/decoration/LeashFenceKnotEntity.java
+@@ -114,6 +_,7 @@
+ 
+     @Override
+     public void notifyLeasheeRemoved(final Leashable entity) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - asked by the one that was on the leash, in its turn
+         if (Leashable.leashableLeashedTo(this).isEmpty()) {
+             this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
+         }

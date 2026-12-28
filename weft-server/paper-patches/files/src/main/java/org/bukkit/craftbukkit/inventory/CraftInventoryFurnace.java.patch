@@ -1,0 +1,18 @@
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftInventoryFurnace.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftInventoryFurnace.java
+@@ -49,6 +_,7 @@
+ 
+     @Override
+     public boolean canSmelt(ItemStack stack) {
++        weft.lane.Api.container(this.inventory); // Weft - lane
+         if (stack == null || stack.isEmpty()) {
+             return false;
+         }
+@@ -59,6 +_,7 @@
+ 
+     @Override
+     public Furnace getHolder() {
++        weft.lane.Api.container(this.inventory); // Weft - lane
+         return (Furnace) this.inventory.getOwner();
+     }
+ }

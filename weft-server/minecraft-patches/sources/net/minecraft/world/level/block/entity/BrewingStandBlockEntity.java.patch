@@ -1,0 +1,33 @@
+--- a/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
+@@ -155,6 +_,22 @@
+         this.items = items;
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        // without an ingredient nothing can brew, which leaves the fuel and the bottles shown by the block
++        if (this.brewTime > 0 || !this.items.get(3).isEmpty() || this.lastPotionCount == null || this.fuel <= 0 && this.items.get(4).has(DataComponents.BREWING_FUEL)) {
++            return false;
++        }
++        for (int i = 0; i < 3; i++) {
++            if (this.lastPotionCount[i] == this.items.get(i).isEmpty()) {
++                return false;
++            }
++        }
++        return true;
++    }
++    // Weft end - skip idle block entities
++
+     protected int getUses(final ServerLevel level, final BrewingFuel brewingFuel) {
+         return brewingFuel.uses().get(this.getLootContext(level), 0);
+     }
+@@ -283,6 +_,7 @@
+ 
+     private static void doBrew(final ServerLevel level, final BlockPos pos, final BrewingStandBlockEntity entity) {
+         NonNullList<ItemStack> items = entity.getItems();
++        if (weft.lane.Steps.isStep(org.bukkit.event.inventory.BrewEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) doBrew(level, pos, entity); }); return; } // Weft - lane
+         ItemStack ingredient = items.get(3);
+ 
+         // Paper start - call BrewEvent

@@ -1,0 +1,39 @@
+--- a/net/minecraft/world/level/levelgen/material/MaterialSystem.java
++++ b/net/minecraft/world/level/levelgen/material/MaterialSystem.java
+@@ -82,6 +_,18 @@
+         this.icebergSurfaceNoise = randomState.getOrCreateNoise(Noises.ICEBERG_SURFACE);
+     }
+ 
++    // Weft start - world generation
++    /** The bands of the badlands from below, before they are shifted by the noise. Not to be written to. */
++    public final BlockState[] weft$bands() {
++        return this.clayBands;
++    }
++
++    /** The random part of the surface depth and of the icebergs. */
++    public final PositionalRandomFactory weft$noiseRandom() {
++        return this.noiseRandom;
++    }
++    // Weft end - world generation
++
+     // Paper start - optimise chunk generation
+     private static final ThreadLocal<ca.spottedleaf.moonrise.patches.chunk_gen.buffer_alloc.ThreadLocalFixedDensityBufferCache> BUFFERS_FOR_BUILD_SURFACE = ThreadLocal.withInitial(() -> {
+         return new ca.spottedleaf.moonrise.patches.chunk_gen.buffer_alloc.ThreadLocalFixedDensityBufferCache();
+@@ -273,7 +_,7 @@
+         return Optional.ofNullable(state);
+     }
+ 
+-    private void erodedBadlandsExtension(final BlockColumn column, final int blockX, final int blockZ, final int height, final LevelHeightAccessor protoChunk) {
++    public void erodedBadlandsExtension(final BlockColumn column, final int blockX, final int blockZ, final int height, final LevelHeightAccessor protoChunk) { // Weft - world generation - public
+         double pillarNoiseScale = 0.2;
+         double pillarBuffer = Math.min(
+             Math.abs(this.badlandsSurfaceNoise.get(blockX, 0.0, blockZ) * 8.25), this.badlandsPillarNoise.get(blockX * 0.2, 0.0, blockZ * 0.2) * 15.0F
+@@ -303,7 +_,7 @@
+         }
+     }
+ 
+-    private void frozenOceanExtension(
++    public void frozenOceanExtension( // Weft - world generation - public
+         final int minSurfaceLevel,
+         final Biome surfaceBiome,
+         final BlockColumn column,

@@ -1,0 +1,48 @@
+--- a/net/minecraft/world/level/levelgen/RandomState.java
++++ b/net/minecraft/world/level/levelgen/RandomState.java
+@@ -28,6 +_,10 @@
+     private static final int MAX_BUFFER_POOLS = 16;
+     private static final int MAX_BUFFER_AGE_TICKS = 20;
+     private final long seed;
++    // Weft start - world generation
++    public net.minecraft.world.level.levelgen.@org.jspecify.annotations.Nullable NoiseGeneratorSettings weft$settings; // what this was made from
++    public volatile weft.worldgen.@org.jspecify.annotations.Nullable Steps weft$steps;
++    // Weft end - world generation
+     private final PositionalRandomFactory random;
+     private final HolderGetter<NormalNoise> noises;
+     private final NoiseRouter router;
+@@ -37,9 +_,14 @@
+     private final DensityFunctionCompiler densityFunctionCompiler;
+     private final ReentrantLock densityBufferPoolLock = new ReentrantLock();
+     private final List<DensityBufferPool> densityBufferPools = new ArrayList<>(16);
++    private volatile Climate.@org.jspecify.annotations.Nullable Sampler weft$climate; // Weft - world generation
+ 
+     public static RandomState create(final HolderGetter<NormalNoise> noises, final long seed, final NoiseGeneratorSettings settings) {
+-        return create(noises, seed, settings.useLegacyRandomSource(), settings.defaultBlock(), settings.seaLevel(), settings.noiseRouter());
++        // Weft start - world generation
++        RandomState state = create(noises, seed, settings.useLegacyRandomSource(), settings.defaultBlock(), settings.seaLevel(), settings.noiseRouter());
++        state.weft$settings = settings;
++        return state;
++        // Weft end - world generation
+     }
+ 
+     public static RandomState create(
+@@ -114,6 +_,18 @@
+     }
+ 
+     public Climate.Sampler createClimateSampler(final SamplerContext context) {
++        // Weft start - world generation - the samplers are looked up once: a function can be a large tree, and all of it is the key
++        if (weft.worldgen.climate.Structures.SWITCH.on()) {
++            Climate.Sampler unbound = this.weft$climate;
++            if (unbound == null) {
++                this.weft$climate = unbound = this.router.createClimateSampler(this.samplersWithContext(SamplerContext.EMPTY_UNCACHED));
++            }
++            return new Climate.Sampler(
++                unbound.temperature().sampler().bind(context), unbound.humidity().sampler().bind(context), unbound.continentalness().sampler().bind(context),
++                unbound.erosion().sampler().bind(context), unbound.depth().sampler().bind(context), unbound.weirdness().sampler().bind(context)
++            );
++        }
++        // Weft end - world generation
+         return this.router.createClimateSampler(this.samplersWithContext(context));
+     }
+ 

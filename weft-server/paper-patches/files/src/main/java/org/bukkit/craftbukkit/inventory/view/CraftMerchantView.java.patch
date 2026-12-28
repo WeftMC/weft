@@ -1,0 +1,16 @@
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/view/CraftMerchantView.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/view/CraftMerchantView.java
+@@ -23,11 +_,13 @@
+     @NotNull
+     @Override
+     public Merchant getMerchant() {
++        weft.lane.Api.merchant(this.trader); // Weft - lane
+         return this.trader.getCraftMerchant();
+     }
+ 
+     @Override
+     public void updateRecipes() {
++        weft.lane.Api.merchant(this.trader); // Weft - lane
+         if (!(((CraftHumanEntity) this.getPlayer()).getHandle() instanceof final ServerPlayer player) || player.containerMenu != this.container) {
+             return;
+         }

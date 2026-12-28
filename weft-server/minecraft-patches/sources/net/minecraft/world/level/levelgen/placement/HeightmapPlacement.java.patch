@@ -1,0 +1,21 @@
+--- a/net/minecraft/world/level/levelgen/placement/HeightmapPlacement.java
++++ b/net/minecraft/world/level/levelgen/placement/HeightmapPlacement.java
+@@ -26,6 +_,18 @@
+         }
+     }
+ 
++    // Weft start - feature positions without lists
++    @Override
++    public void weft$positions(final weft.worldgen.Positions positions, final int next, final BlockPos pos) {
++        final int x = pos.getX();
++        final int z = pos.getZ();
++        final int height = positions.context.getHeight(this.heightmap, x, z);
++        if (height > positions.context.getMinY()) {
++            positions.next(next, new BlockPos(x, height, z));
++        }
++    }
++    // Weft end - feature positions without lists
++
+     @Override
+     public MapCodec<HeightmapPlacement> codec() {
+         return CODEC;

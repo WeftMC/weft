@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/decoration/ItemFrame.java
++++ b/net/minecraft/world/entity/decoration/ItemFrame.java
+@@ -185,6 +_,7 @@
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        if (weft.lane.Steps.isStep(io.papermc.paper.event.player.PlayerItemFrameChangeEvent.getHandlerList())) return weft.lane.Steps.hit(source, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - the item that the event has goes back into the frame and falls out of it: nobody may have taken it meanwhile
+         if (!this.fixed) {
+             if (this.isInvulnerableToBase(source)) {
+                 return false;

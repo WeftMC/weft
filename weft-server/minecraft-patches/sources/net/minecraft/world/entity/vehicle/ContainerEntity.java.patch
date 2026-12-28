@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/vehicle/ContainerEntity.java
++++ b/net/minecraft/world/entity/vehicle/ContainerEntity.java
+@@ -142,7 +_,7 @@
+         if (itemStack.isEmpty()) {
+             return ItemStack.EMPTY;
+         }
+-
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.getItemStacks().set(slot, ItemStack.EMPTY);
+         return itemStack;
+     }
+@@ -159,6 +_,7 @@
+ 
+     default void setChestVehicleItem(final int slot, final ItemStack itemStack) {
+         this.unpackChestVehicleLootTable(null);
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.getItemStacks().set(slot, itemStack);
+         itemStack.limitSize(this.getMaxStackSize(itemStack));
+     }

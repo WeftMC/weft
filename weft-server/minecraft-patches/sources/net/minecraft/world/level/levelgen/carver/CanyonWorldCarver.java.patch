@@ -1,0 +1,22 @@
+--- a/net/minecraft/world/level/levelgen/carver/CanyonWorldCarver.java
++++ b/net/minecraft/world/level/levelgen/carver/CanyonWorldCarver.java
+@@ -64,6 +_,10 @@
+     ) {
+         RandomSource random = RandomSource.createThreadLocalInstance(tunnelSeed);
+         float[] widthFactorPerHeight = this.initWidthFactors(context, random);
++        // Weft start - world generation
++        output.weft$shape(0.0, widthFactorPerHeight);
++        output.weft$tunnel(step);
++        // Weft end - world generation
+         float yRota = 0.0F;
+         float xRota = 0.0F;
+ 
+@@ -85,7 +_,7 @@
+             xRota += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 2.0F;
+             yRota += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 4.0F;
+             if (random.nextInt(4) != 0) {
+-                if (!WorldCarver.canReach(chunkPos, x, z, currentStep, distance, thickness)) {
++                if (!output.weft$canReach(chunkPos, x, z, currentStep, distance, thickness)) { // Weft - world generation
+                     return;
+                 }
+ 

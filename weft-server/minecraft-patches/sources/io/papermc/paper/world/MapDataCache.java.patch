@@ -1,0 +1,28 @@
+--- a/io/papermc/paper/world/MapDataCache.java
++++ b/io/papermc/paper/world/MapDataCache.java
+@@ -57,6 +_,12 @@
+     }
+ 
+     public @Nullable MapItemSavedData get(final MapId id) {
++        // Weft start - lane - listeners run on the server thread, and may need the map (as another thread than the one that initializes it) or the area that waits for it
++        if (weft.lane.Lane.isCall()) {
++            final LoadedMap ready = this.loaded.get(id.id());
++            return ready != null && ready.initialization == null && ready.markUsed() ? ready.data : weft.lane.Lane.ask(() -> this.get(id));
++        }
++        // Weft end - lane
+         while (true) {
+             final LoadedMap map = this.getOrLoad(id);
+             map.awaitInitialized();
+@@ -70,6 +_,12 @@
+ 
+     /** Sets the data of a new map and calls MapInitializeEvent for it. */
+     public void set(final MapId id, final MapItemSavedData data) {
++        // Weft start - lane
++        if (weft.lane.Lane.isCall()) {
++            weft.lane.Lane.call(() -> this.set(id, data));
++            return;
++        }
++        // Weft end - lane
+         data.id = id;
+         final LoadedMap map = new LoadedMap(data);
+         map.initialization = new Initialization(Thread.currentThread(), new Notifier(true));

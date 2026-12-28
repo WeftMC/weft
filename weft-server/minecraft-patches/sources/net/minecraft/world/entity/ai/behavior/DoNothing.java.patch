@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/ai/behavior/DoNothing.java
++++ b/net/minecraft/world/entity/ai/behavior/DoNothing.java
+@@ -29,6 +_,7 @@
+     @Override
+     public final boolean tryStart(final ServerLevel level, final LivingEntity body, final long timestamp) {
+         this.status = Behavior.Status.RUNNING;
++        weft.ai.BrainPlan.started(); // Weft - brain plan
+         int duration = this.minDuration + level.getRandom().nextInt(this.maxDuration + 1 - this.minDuration);
+         this.endTimestamp = timestamp + duration;
+         return true;

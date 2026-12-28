@@ -1,0 +1,56 @@
+--- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+@@ -70,6 +_,7 @@
+     private int velocityLoginMessageId = -1; // Paper - Add Velocity IP Forwarding Support
+     public java.util.@Nullable UUID requestedUuid; // Paper
+     private final io.papermc.paper.connection.PaperPlayerLoginConnection paperLoginConnection; // Paper - Config API
++    public long weft$readySince; // Weft - join queue
+ 
+     public ServerLoginPacketListenerImpl(final MinecraftServer minecraftserver, final Connection connection, final boolean transferred) {
+         this.server = minecraftserver;
+@@ -91,7 +_,9 @@
+         // Paper end - login cookie API
+ 
+         if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING) {
++            final long weftStart = System.nanoTime(); // Weft - join queue
+             this.verifyLoginAndFinishConnectionSetup(Objects.requireNonNull(this.authenticatedProfile));
++            weft.net.JoinQueue.loginDone(weftStart); // Weft - join queue
+         }
+ 
+         if (this.state == ServerLoginPacketListenerImpl.State.WAITING_FOR_DUPE_DISCONNECT
+@@ -206,6 +_,7 @@
+ 
+     private void startClientVerification(final GameProfile profile) {
+         this.authenticatedProfile = profile;
++        this.weft$readySince = System.nanoTime(); // Weft - join queue - before the state, which the main thread reads
+         this.state = ServerLoginPacketListenerImpl.State.VERIFYING;
+     }
+ 
+@@ -431,10 +_,27 @@
+         Validate.validState(this.state == ServerLoginPacketListenerImpl.State.PROTOCOL_SWITCHING, "Unexpected login acknowledgement packet"); // Paper - validate before handing off to main
+         net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet, this, this.server.packetProcessor()); // CraftBukkit
+         Validate.validState(this.state == ServerLoginPacketListenerImpl.State.PROTOCOL_SWITCHING, "Unexpected login acknowledgement packet");
++        // Weft start - no wait for the network thread at a protocol change
++        if (weft.net.ProtocolChange.NO_WAIT.on()) {
++            final ServerConfigurationPacketListenerImpl next = new ServerConfigurationPacketListenerImpl(
++                this.server, this.connection, CommonListenerCookie.createInitial(Objects.requireNonNull(this.authenticatedProfile), this.transferred)
++            );
++            final weft.net.ProtocolChange change = new weft.net.ProtocolChange(this.server, next, packet, next::startConfiguration, true);
++            this.connection.weft$setupOutboundProtocolLater(ConfigurationProtocols.CLIENTBOUND, this.connection.channel.newPromise().addListener(change));
++            this.connection.weft$setupInboundProtocolLater(ConfigurationProtocols.SERVERBOUND, next, this.connection.channel.newPromise().addListener(change));
++            this.state = ServerLoginPacketListenerImpl.State.ACCEPTED;
++            return;
++        }
++        // Weft end - no wait for the network thread at a protocol change
++        // Weft start - one wait per protocol change
++        final io.netty.channel.ChannelFuture weftOutbound = Connection.weft$ONE_WAIT.on() ? this.connection.weft$setupOutboundProtocolLater(ConfigurationProtocols.CLIENTBOUND) : null;
++        if (weftOutbound == null)
++        // Weft end - one wait per protocol change
+         this.connection.setupOutboundProtocol(ConfigurationProtocols.CLIENTBOUND);
+         CommonListenerCookie cookie = CommonListenerCookie.createInitial(Objects.requireNonNull(this.authenticatedProfile), this.transferred);
+         ServerConfigurationPacketListenerImpl configPacketListener = new ServerConfigurationPacketListenerImpl(this.server, this.connection, cookie);
+         this.connection.setupInboundProtocol(ConfigurationProtocols.SERVERBOUND, configPacketListener);
++        if (weftOutbound != null) Connection.weft$await(weftOutbound); // Weft - one wait per protocol change - done, the event loop did it before the inbound side
+         configPacketListener.startConfiguration();
+         this.state = ServerLoginPacketListenerImpl.State.ACCEPTED;
+     }

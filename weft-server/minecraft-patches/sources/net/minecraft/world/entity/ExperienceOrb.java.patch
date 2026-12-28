@@ -1,0 +1,27 @@
+--- a/net/minecraft/world/entity/ExperienceOrb.java
++++ b/net/minecraft/world/entity/ExperienceOrb.java
+@@ -147,7 +_,7 @@
+             this.firstTick = false;
+         } else {
+             super.tick();
+-            boolean colliding = !this.level().noCollision(this.getBoundingBox());
++            boolean colliding = !weft.entity.Room.noCollision(this, null, this.getBoundingBox()); // Weft - items
+             if (this.isEyeInFluid(FluidTags.WATER)) {
+                 this.setUnderwaterMovement();
+             } else if (!colliding) {
+@@ -277,6 +_,7 @@
+         List<ExperienceOrb> orbs = level.getEntities(EntityTypeTest.forClass(ExperienceOrb.class), box, orbx -> canMerge(orbx, id, value));
+         if (!orbs.isEmpty()) {
+             ExperienceOrb orb = orbs.get(0);
++            weft.area.Gate.writes(orb, weft.area.Cause.OTHER_ENTITY); // Weft - areas
+             orb.count++;
+             orb.age = 0;
+             return true;
+@@ -320,6 +_,7 @@
+ 
+     @Override
+     public final boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        weft.area.Gate.changes(this, weft.area.Cause.DAMAGE); // Weft - areas
+         if (this.isInvulnerableToBase(source)) {
+             return false;
+         }

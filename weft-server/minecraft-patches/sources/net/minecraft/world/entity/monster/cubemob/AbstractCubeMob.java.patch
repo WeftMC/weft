@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/monster/cubemob/AbstractCubeMob.java
++++ b/net/minecraft/world/entity/monster/cubemob/AbstractCubeMob.java
+@@ -267,7 +_,7 @@
+             && this.isWithinMeleeAttackRange(target)
+             && this.hasLineOfSight(target)) {
+             DamageSource damageSource = this.damageSources().mobAttack(this);
+-            if (target.hurtServer(level, damageSource, this.getAttackDamage())) {
++            if (target.weft$hurt(level, damageSource, this.getAttackDamage())) { // Weft - lane
+                 this.playSound(SoundEvents.SLIME_ATTACK, 1.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
+                 EnchantmentHelper.doPostAttackEffects(level, target, damageSource);
+             }

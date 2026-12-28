@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/creaking/Creaking.java
++++ b/net/minecraft/world/entity/monster/creaking/Creaking.java
+@@ -157,6 +_,7 @@
+         }
+ 
+         if (!this.isInvulnerableTo(level, source) && this.invulnerabilityAnimationRemainingTicks <= 0 && !this.isDeadOrDying()) {
++            weft.area.Gate.writes(this, weft.area.Cause.DAMAGE); // Weft - areas
+             Player responsiblePlayer = this.blameSourceForDamage(source);
+             Entity directEntity = source.getDirectEntity();
+             if (!(directEntity instanceof LivingEntity) && !(directEntity instanceof Projectile) && responsiblePlayer == null) {

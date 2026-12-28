@@ -1,0 +1,71 @@
+--- a/net/minecraft/world/level/blockscan/OrderedBlockMatcher.java
++++ b/net/minecraft/world/level/blockscan/OrderedBlockMatcher.java
+@@ -19,6 +_,25 @@
+         this.positions = positions;
+     }
+ 
++    // Weft start - block scans
++    private @org.jspecify.annotations.Nullable BlockPos weft$center;
++    private int weft$width;
++    private int weft$height;
++
++    /** All positions are in this box. */
++    public OrderedBlockMatcher weft$around(final BlockPos center, final int width, final int height) {
++        this.weft$center = center.immutable();
++        this.weft$width = width;
++        this.weft$height = height;
++        return this;
++    }
++
++    /** Whether no block of the box can fit, so that nothing has to be looked at. */
++    private boolean weft$nothing(final Predicate<BlockState> wanted) {
++        return this.weft$center != null && weft.ai.BlockScans.nothing(this.level, this.weft$center, this.weft$width, this.weft$height, wanted);
++    }
++    // Weft end - block scans
++
+     public OrderedBlockMatcher filterPos(final Predicate<? super BlockPos> predicate) {
+         this.positions = Iterables.filter(this.positions, predicate::test);
+         return this;
+@@ -32,6 +_,7 @@
+ 
+     @Override
+     public boolean atLeastMatched(final int n) {
++        if (this.weft$nothing(this.statePredicate)) return false; // Weft - block scans
+         return BlockScanUtils.findBlocksWithCache(this.level, this.positions, this.statePredicate, new BlockStateConsumer() {
+             private int count = 0;
+ 
+@@ -44,11 +_,13 @@
+ 
+     @Override
+     protected boolean anyMatched(final Predicate<BlockState> statePredicate) {
++        if (this.weft$nothing(statePredicate)) return false; // Weft - block scans
+         return BlockScanUtils.findBlocksWithCache(this.level, this.positions, statePredicate, (var0, var1) -> Continuation.ABORT);
+     }
+ 
+     @Override
+     public void forEach(final BiConsumer<BlockPos, BlockState> consumer) {
++        if (this.weft$nothing(this.statePredicate)) return; // Weft - block scans
+         BlockScanUtils.findBlocksWithCache(this.level, this.positions, this.statePredicate, (pos, state) -> {
+             consumer.accept(pos, state);
+             return Continuation.CONTINUE;
+@@ -57,10 +_,12 @@
+ 
+     @Override
+     public boolean forEachUntil(final BlockStateConsumer consumer) {
++        if (this.weft$nothing(this.statePredicate)) return false; // Weft - block scans
+         return BlockScanUtils.findBlocksWithCache(this.level, this.positions, this.statePredicate, consumer);
+     }
+ 
+     public Optional<BlockPos> findFirst() {
++        if (this.weft$nothing(this.statePredicate)) return Optional.empty(); // Weft - block scans
+         MutableObject<Optional<BlockPos>> result = new MutableObject<>(Optional.empty());
+         BlockScanUtils.findBlocksWithCache(this.level, this.positions, this.statePredicate, (pos, var2) -> {
+             result.setValue(Optional.of(pos.immutable()));
+@@ -70,6 +_,7 @@
+     }
+ 
+     public Optional<BlockPos> findFirst(final BiPredicate<BlockPos, BlockState> predicate) {
++        if (this.weft$nothing(this.statePredicate)) return Optional.empty(); // Weft - block scans
+         MutableObject<Optional<BlockPos>> result = new MutableObject<>(Optional.empty());
+         BlockScanUtils.findBlocksWithCache(this.level, this.positions, this.statePredicate, (pos, state) -> {
+             if (predicate.test(pos, state)) {

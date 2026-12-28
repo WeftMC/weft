@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/TripWireBlock.java
++++ b/net/minecraft/world/level/block/TripWireBlock.java
+@@ -215,6 +_,7 @@
+             if (!allowed) {
+                 return;
+             }
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         }
+         // CraftBukkit end
+ 

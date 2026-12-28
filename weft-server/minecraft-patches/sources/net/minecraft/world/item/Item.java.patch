@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/item/Item.java
++++ b/net/minecraft/world/item/Item.java
+@@ -146,6 +_,7 @@
+     }
+ 
+     public Item(final Item.Properties properties) {
++        weft.lane.PluginBlocks.made(this); // Weft - lane
+         this.descriptionId = properties.effectiveDescriptionId();
+         DataComponentInitializers.Initializer<Item> componentInitializer = properties.finalizeInitializer(
+             Component.translatable(this.descriptionId), properties.effectiveModel()

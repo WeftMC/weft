@@ -1,0 +1,22 @@
+--- a/net/minecraft/world/level/levelgen/placement/BiomeFilter.java
++++ b/net/minecraft/world/level/levelgen/placement/BiomeFilter.java
+@@ -25,6 +_,19 @@
+         return context.generator().getBiomeGenerationSettings(biome).hasFeature(feature);
+     }
+ 
++    // Weft start - feature positions without lists
++    @Override
++    public void weft$positions(final weft.worldgen.Positions positions, final int next, final BlockPos pos) {
++        final boolean fits = positions.biomeFits(pos);
++        if (weft.Weft.VERIFY && fits) {
++            weft.Verify.check("gen.decoration biome", this.shouldPlace(positions.context, positions.random, pos), () -> positions.context.topFeature() + " at " + pos);
++        }
++        if (fits || this.shouldPlace(positions.context, positions.random, pos)) {
++            positions.next(next, pos);
++        }
++    }
++    // Weft end - feature positions without lists
++
+     @Override
+     public MapCodec<BiomeFilter> codec() {
+         return CODEC;

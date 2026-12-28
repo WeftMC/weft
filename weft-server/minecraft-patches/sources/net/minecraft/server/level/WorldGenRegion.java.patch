@@ -1,0 +1,92 @@
+--- a/net/minecraft/server/level/WorldGenRegion.java
++++ b/net/minecraft/server/level/WorldGenRegion.java
+@@ -136,6 +_,11 @@
+         this.centerChunkX = centerPos.x();
+         this.centerChunkZ = centerPos.z();
+         this.writeRadius = generatingStep.blockStateWriteRadius();
++        // Weft start - the sections in the middle remembered
++        this.weft$firstSection = level.getMinSectionY();
++        this.weft$remember = WEFT_SWITCH.on();
++        if (this.weft$remember) this.weft$rememberSections();
++        // Weft end - the sections in the middle remembered
+         this.environmentAttributes = EnvironmentAttributeSystem.builder().addStaticLayers(this).build();
+     }
+ 
+@@ -181,6 +_,26 @@
+         // Paper end - optimise chunk generation
+     }
+ 
++    // Weft start - the sections in the middle remembered
++    // Nearly every block is asked for in the 3x3 chunks around the center. The chunks are fixed when the region is made, and a chunk never gets another array of sections.
++    private static final weft.Switch WEFT_SWITCH = weft.Switch.of("gen.region", true);
++    private final boolean weft$remember;
++    private final net.minecraft.world.level.chunk.LevelChunkSection[] @Nullable [] weft$nearSections = new net.minecraft.world.level.chunk.LevelChunkSection[9][]; // only of chunks that are being built and that may be read
++    private final int weft$firstSection;
++
++    private void weft$rememberSections() {
++        final int radius = Math.min(1, Math.min(this.writeRadius, this.generatingStep.directDependencies().size() - 1)); // farther away is warned of
++        for (int z = -radius; z <= radius; ++z) {
++            for (int x = -radius; x <= radius; ++x) {
++                final ChunkAccess chunk = this.cache.get(this.centerChunkX + x, this.centerChunkZ + z);
++                if (chunk != null && chunk.getClass() == net.minecraft.world.level.chunk.ProtoChunk.class) {
++                    this.weft$nearSections[(z + 1) * 3 + x + 1] = chunk.getSections();
++                }
++            }
++        }
++    }
++    // Weft end - the sections in the middle remembered
++
+     @Override
+     public @Nullable ChunkAccess getChunk(final int chunkX, final int chunkZ, final ChunkStatus targetStatus, final boolean loadOrGenerate) {
+         int distance = this.center.getPos().getChessboardDistance(chunkX, chunkZ);
+@@ -244,6 +_,26 @@
+     public BlockState getBlockState(final BlockPos pos) {
+         int chunkX = SectionPos.blockToSectionCoord(pos.getX());
+         int chunkZ = SectionPos.blockToSectionCoord(pos.getZ());
++        // Weft start - the sections in the middle remembered
++        final int column = chunkX - this.centerChunkX + 1;
++        final int row = chunkZ - this.centerChunkZ + 1;
++        if ((column | row | 2 - column | 2 - row) >= 0) {
++            final net.minecraft.world.level.chunk.LevelChunkSection[] sections = this.weft$nearSections[row * 3 + column];
++            if (sections != null) {
++                final int y = pos.getY();
++                final int index = (y >> 4) - this.weft$firstSection;
++                if (index < 0 || index >= sections.length) {
++                    return net.minecraft.world.level.block.Blocks.VOID_AIR.defaultBlockState();
++                }
++                final net.minecraft.world.level.chunk.LevelChunkSection section = sections[index];
++                final BlockState state = section.hasOnlyAir() ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : section.getBlockState(pos.getX() & 15, y & 15, pos.getZ() & 15);
++                if (weft.Weft.VERIFY) {
++                    weft.Verify.check("gen.region block", this.isWithinWriteZone(chunkX, chunkZ) && this.getChunk(chunkX, chunkZ).getBlockState(pos) == state, () -> state + " at " + pos);
++                }
++                return state;
++            }
++        }
++        // Weft end - the sections in the middle remembered
+         this.warnIfReadOutsideWriteZone(chunkX, chunkZ);
+         return this.getChunk(chunkX, chunkZ).getBlockState(pos);
+     }
+@@ -372,6 +_,13 @@
+     }
+ 
+     private boolean hasSetFarWarned = false; // Paper - Buffer OOB setBlock calls
++    // Weft start - rows of ore
++    /** True: {@link #ensureCanWrite} says yes to every block of the chunk. False: ask it. */
++    public final boolean weft$canWrite(final int chunkX, final int chunkZ) {
++        return this.isWithinWriteZone(chunkX, chunkZ) && !this.center.isUpgrading();
++    }
++    // Weft end - rows of ore
++
+     @Override
+     public boolean ensureCanWrite(final BlockPos pos) {
+         if (!this.isWithinWriteZone(pos)) {
+@@ -413,7 +_,8 @@
+ 
+         ChunkAccess chunk = this.getChunk(pos);
+         BlockState oldState = chunk.setBlockState(pos, blockState, updateFlags);
+-        if (oldState != null && (updateFlags & Block.UPDATE_SKIP_POI) == 0) { // Paper - temporary flag
++        if (oldState != null && (updateFlags & Block.UPDATE_SKIP_POI) == 0 // Paper - temporary flag
++            && (!this.weft$remember || oldState.weft$hasPoi() || blockState.weft$hasPoi())) { // Weft - points of interest: nothing to do if neither is one
+             this.level.updatePOIOnBlockStateChange(pos, oldState, blockState);
+         }
+ 

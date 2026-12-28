@@ -1,0 +1,30 @@
+--- a/net/minecraft/world/level/block/Block.java
++++ b/net/minecraft/world/level/block/Block.java
+@@ -163,6 +_,7 @@
+         }
+ 
+         for (Entity collidingEntity : level.getEntities(null, offsetShape.bounds())) {
++            weft.world.ChunkPreview.entityMoves(); // Weft - chunk preview
+             double offset = Shapes.collide(Direction.Axis.Y, collidingEntity.getBoundingBox().move(0.0, 1.0, 0.0), List.of(offsetShape), -1.0);
+             collidingEntity.teleportRelative(0.0, 1.0 + offset, 0.0);
+         }
+@@ -250,6 +_,7 @@
+ 
+     public Block(final BlockBehaviour.Properties properties) {
+         super(properties);
++        weft.lane.PluginBlocks.made(this); // Weft - lane
+         StateDefinition.Builder<Block, BlockState> builder = new StateDefinition.Builder<>(this);
+         this.createBlockStateDefinition(builder);
+         this.stateDefinition = builder.create(Block::defaultBlockState, BlockState::new);
+@@ -482,8 +_,9 @@
+             ItemEntity entity = entityFactory.get();
+             entity.setDefaultPickUpDelay();
+             // CraftBukkit start
+-            if (level.captureDrops != null) {
+-                level.captureDrops.add(entity);
++            final List<ItemEntity> captureDrops = level.weft$capturedDrops(); // Weft - state
++            if (captureDrops != null) { // Weft - state
++                captureDrops.add(entity); // Weft - state
+             } else {
+                 level.addFreshEntity(entity);
+             }

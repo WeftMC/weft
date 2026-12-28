@@ -1,0 +1,22 @@
+--- a/ca/spottedleaf/moonrise/patches/fast_palette/FastHashMapPalette.java
++++ b/ca/spottedleaf/moonrise/patches/fast_palette/FastHashMapPalette.java
+@@ -134,6 +_,11 @@
+             this.idToValue[nextId] = value;
+             this.insertEntryIfAbsent(value, nextId);
+             ++this.size;
++            // Weft start - palette order
++            // Other threads read sections without a lock, above all the light engine. They must not see an index in the storage before
++            // the entry it stands for. Only a new entry needs that, so most changes of a block pay nothing.
++            java.lang.invoke.VarHandle.storeStoreFence();
++            // Weft end - palette order
+             return nextId;
+         }
+ 
+@@ -254,6 +_,7 @@
+ 
+     @Override
+     public FastHashMapPalette<T> copy() {
++        if (this.bits == 0 && this.size == 1) return this; // Weft - one value - full, so it never changes, as the palette of Minecraft for one value; only read() writes into it, and that gets a new one
+         return new FastHashMapPalette<>(this);
+     }
+ }

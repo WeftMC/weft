@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/biome/MobSpawnSettings.java
++++ b/net/minecraft/world/level/biome/MobSpawnSettings.java
+@@ -84,6 +_,16 @@
+         return this.mobSpawnCosts;
+     }
+ 
++    // Weft start - spawn tables
++    public Map<MobCategory, WeightedList<MobSpawnSettings.SpawnerData>> weft$spawners() {
++        return this.spawnsByCategory;
++    }
++
++    public Map<EntityType<?>, MobSpawnSettings.MobSpawnCost> weft$spawnCosts() {
++        return this.mobSpawnCosts;
++    }
++    // Weft end - spawn tables
++
+     public static class Builder {
+         // Paper start - Perf: keep track of data in a pair set to give O(1) contains calls - we have to hook removals incase plugins mess with it
+         private final Map<MobCategory, MobListBuilder<MobSpawnSettings.SpawnerData>> spawnsByCategory = new EnumMap<>(MobCategory.class); // Paper - explict MobListBuilder

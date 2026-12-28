@@ -1,0 +1,14 @@
+--- a/net/minecraft/world/level/levelgen/feature/ReplaceBlobsFeature.java
++++ b/net/minecraft/world/level/levelgen/feature/ReplaceBlobsFeature.java
+@@ -42,6 +_,11 @@
+         int radiusZ = this.radius.sample(random);
+         int maximumRadius = Math.max(radiusX, Math.max(radiusY, radiusZ));
+         boolean replacedAny = false;
++        // Weft start - blobs by rows
++        if (weft.worldgen.Blobs.SWITCH.on() && level instanceof net.minecraft.server.level.WorldGenRegion weft$region && weft.worldgen.Blobs.fits(weft$region, centerPos, radiusX, radiusZ, targetBlock)) {
++            return weft.worldgen.Blobs.replace(weft$region, centerPos, radiusX, radiusY, radiusZ, targetBlock, this.replaceState);
++        }
++        // Weft end - blobs by rows
+ 
+         for (BlockPos pos : BlockPos.withinBoxByManhattanDistance(centerPos, radiusX, radiusY, radiusZ)) {
+             if (pos.distManhattan(centerPos) > maximumRadius) {

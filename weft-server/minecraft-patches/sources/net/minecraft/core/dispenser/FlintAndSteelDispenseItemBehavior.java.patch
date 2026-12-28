@@ -1,0 +1,18 @@
+--- a/net/minecraft/core/dispenser/FlintAndSteelDispenseItemBehavior.java
++++ b/net/minecraft/core/dispenser/FlintAndSteelDispenseItemBehavior.java
+@@ -60,6 +_,15 @@
+                 final java.util.function.BooleanSupplier tntPrimedEvents = () -> (
+                     blockDispenseEventResult[0] = org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockDispenseEvent(source, targetPos, dispensed, this)) == null
+                     && org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(level, targetPos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.DISPENSER, null, source.pos());
++                // Weft start - lane - nobody else may take it between the event and its end
++                if (weft.lane.Steps.isPrime()) {
++                    this.setSuccess(weft.lane.Steps.atBlock(level, targetPos, target.getBlock(), () -> {
++                        if (!TntBlock.prime(level, targetPos, null, dispensed, tntPrimedEvents)) return false;
++                        level.removeBlock(targetPos, false);
++                        return true;
++                    }));
++                } else
++                // Weft end - lane
+                 if (TntBlock.prime(level, targetPos, null, dispensed, tntPrimedEvents)) {
+                 // Paper end - Call BlockDispenseEvent / TNTPrimeEvent
+                     level.removeBlock(targetPos, false);

@@ -1,0 +1,47 @@
+--- a/net/minecraft/world/entity/ai/goal/DolphinJumpGoal.java
++++ b/net/minecraft/world/entity/ai/goal/DolphinJumpGoal.java
+@@ -26,19 +_,33 @@
+         if (this.dolphin.getRandom().nextInt(this.interval) != 0) {
+             return false;
+         }
+-
+-        Direction motion = this.dolphin.getMotionDirection();
+-        int stepX = motion.getStepX();
+-        int stepZ = motion.getStepZ();
+-        BlockPos dolphinPos = this.dolphin.blockPosition();
+-
+-        for (int i : STEPS_TO_CHECK) {
+-            if (!this.waterIsClear(dolphinPos, stepX, stepZ, i) || !this.surfaceIsClear(dolphinPos, stepX, stepZ, i)) {
+-                return false;
++        return this.weft$canUseAfterDraw(); // Weft - goal draws
++
++    }
++
++    // Weft start - goal draws
++    public final int weft$bound() {
++        return this.interval;
++    }
++
++    @Override
++    public boolean weft$canUseAfterDraw() {
++        if (weft.Weft.VERIFY) weft.ai.GoalCheck.reached(this);
++        {
++            // Weft end - goal draws
++            Direction motionDirection = this.dolphin.getMotionDirection();
++            int stepX = motionDirection.getStepX();
++            int stepZ = motionDirection.getStepZ();
++            BlockPos blockPos = this.dolphin.blockPosition();
++
++            for (int i : STEPS_TO_CHECK) {
++                if (!this.waterIsClear(blockPos, stepX, stepZ, i) || !this.surfaceIsClear(blockPos, stepX, stepZ, i)) {
++                    return false;
++                }
+             }
++
++            return true;
+         }
+-
+-        return true;
+     }
+ 
+     private boolean waterIsClear(final BlockPos dolphinPos, final int stepX, final int stepZ, final int currentStep) {

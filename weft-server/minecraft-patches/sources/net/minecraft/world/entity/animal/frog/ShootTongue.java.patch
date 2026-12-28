@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/animal/frog/ShootTongue.java
++++ b/net/minecraft/world/entity/animal/frog/ShootTongue.java
+@@ -92,7 +_,7 @@
+         if (tongueTarget.isPresent()) {
+             Entity target = tongueTarget.get();
+             if (target.isAlive()) {
+-                body.doHurtTarget(level, target);
++                body.weft$attack(level, target);
+                 if (!target.isAlive()) {
+                     target.remove(Entity.RemovalReason.KILLED, org.bukkit.event.entity.EntityRemoveEvent.Cause.DEATH); // CraftBukkit - add Bukkit remove cause
+                 }

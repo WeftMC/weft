@@ -1,0 +1,31 @@
+--- a/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
++++ b/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
+@@ -19,6 +_,28 @@
+         this.setFlags(EnumSet.of(Goal.Flag.TARGET));
+     }
+ 
++    // Weft start - goal draws
++    @Override
++    public int weft$ask() {
++        if (!this.tameAnimal.isTame() || this.tameAnimal.isOrderedToSit()) {
++            return weft.ai.GoalDraws.REFUSES;
++        }
++        final LivingEntity owner = this.tameAnimal.getOwner();
++        if (owner == null) {
++            return weft.ai.GoalDraws.REFUSES;
++        }
++        final DamageSource lastDamageSource = owner.getLastDamageSource(100);
++        if (lastDamageSource == null || lastDamageSource.is(DamageTypeTags.NO_WOLF_RETALIATION)) {
++            return weft.ai.GoalDraws.REFUSES;
++        }
++        if (owner.getLastHurtByMobTimestamp() != this.timestamp) {
++            return weft.ai.GoalDraws.ASK;
++        }
++        this.ownerLastHurtBy = owner.getLastHurtByMob();
++        return weft.ai.GoalDraws.REFUSES;
++    }
++    // Weft end - goal draws
++
+     @Override
+     public boolean canUse() {
+         if (this.tameAnimal.isTame() && !this.tameAnimal.isOrderedToSit()) {

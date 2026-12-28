@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/levelgen/synth/GradientNoise.java
++++ b/net/minecraft/world/level/levelgen/synth/GradientNoise.java
+@@ -50,6 +_,20 @@
+         }
+     }
+ 
++    // Weft start - world generation - read by weft.worldgen.climate.Octave
++    public final double weft$offsetX() {
++        return this.offsetX;
++    }
++
++    public final double weft$offsetY() {
++        return this.offsetY;
++    }
++
++    public final double weft$offsetZ() {
++        return this.offsetZ;
++    }
++    // Weft end - world generation
++
+     protected int permute(final int x) {
+         return this.perms[x & 0xFF] & 0xFF;
+     }

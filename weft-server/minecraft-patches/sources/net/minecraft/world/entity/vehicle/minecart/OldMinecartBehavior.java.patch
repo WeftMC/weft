@@ -1,0 +1,160 @@
+--- a/net/minecraft/world/entity/vehicle/minecart/OldMinecartBehavior.java
++++ b/net/minecraft/world/entity/vehicle/minecart/OldMinecartBehavior.java
+@@ -55,6 +_,12 @@
+             boolean onRails = BaseRailBlock.isRail(state);
+             this.minecart.setOnRails(onRails);
+             if (onRails) {
++                // Weft start - rail table
++                if (weft.ai.AiSwitches.RAIL_TABLE.on() && this.weft$serverClass && this.minecart.weft$classInfo.serverClass()) {
++                    this.weft$rail = var11;
++                    this.weft$railState = state;
++                }
++                // Weft end - rail table
+                 this.moveAlongTrack(level);
+                 if (state.is(Blocks.ACTIVATOR_RAIL)) {
+                     this.minecart.activateMinecart(level, var11.getX(), var11.getY(), var11.getZ(), state.getValue(PoweredRailBlock.POWERED));
+@@ -92,10 +_,29 @@
+         }
+     }
+ 
++    // Weft start - rail table
++    private final boolean weft$serverClass = weft.entity.ClassInfo.isVanilla(this.getClass());
++    /** What tick() has just looked up for moveAlongTrack(), otherwise null. */
++    @Nullable
++    private BlockPos weft$rail;
++    @Nullable
++    private BlockState weft$railState;
++    // Weft end - rail table
++
+     @Override
+     public void moveAlongTrack(final ServerLevel level) {
+-        BlockPos pos = this.minecart.getCurrentBlockPosOrRailBelow();
+-        BlockState state = this.level().getBlockState(pos);
++        // Weft start - rail table
++        final BlockPos rail = this.weft$rail;
++        final BlockState railState = this.weft$railState;
++        this.weft$rail = null;
++        this.weft$railState = null;
++        if (weft.Weft.VERIFY && rail != null) {
++            final BlockPos real = this.minecart.getCurrentBlockPosOrRailBelow();
++            weft.Verify.check("rail.state", real.equals(rail) && this.level().getBlockState(real) == railState, rail::toShortString);
++        }
++        BlockPos pos = rail != null ? rail : this.minecart.getCurrentBlockPosOrRailBelow();
++        BlockState state = rail != null ? railState : this.level().getBlockState(pos);
++        // Weft end - rail table
+         this.minecart.resetFallDistance();
+         double x = this.minecart.getX();
+         double y = this.minecart.getY();
+@@ -302,45 +_,59 @@
+     }
+ 
+     public @Nullable Vec3 getPos(double x, double y, double z) {
+-        int xt = Mth.floor(x);
+-        int yt = Mth.floor(y);
+-        int zt = Mth.floor(z);
+-        if (this.level().getBlockState(new BlockPos(xt, yt - 1, zt)).is(BlockTags.RAILS)) {
+-            yt--;
+-        }
+-
+-        BlockState state = this.level().getBlockState(new BlockPos(xt, yt, zt));
+-        if (BaseRailBlock.isRail(state)) {
+-            RailShape shape = state.getValue(((BaseRailBlock)state.getBlock()).getShapeProperty());
+-            Pair<Vec3i, Vec3i> exits = AbstractMinecart.exits(shape);
+-            Vec3i exit0 = exits.getFirst();
+-            Vec3i exit1 = exits.getSecond();
+-            double x0 = xt + 0.5 + exit0.getX() * 0.5;
+-            double y0 = yt + 0.0625 + exit0.getY() * 0.5;
+-            double z0 = zt + 0.5 + exit0.getZ() * 0.5;
+-            double x1 = xt + 0.5 + exit1.getX() * 0.5;
+-            double y1 = yt + 0.0625 + exit1.getY() * 0.5;
+-            double z1 = zt + 0.5 + exit1.getZ() * 0.5;
+-            double xD = x1 - x0;
+-            double yD = (y1 - y0) * 2.0;
+-            double zD = z1 - z0;
+-            double progress;
+-            if (xD == 0.0) {
+-                progress = z - zt;
+-            } else if (zD == 0.0) {
+-                progress = x - xt;
++        // Weft start - rail table
++        if (weft.ai.AiSwitches.RAIL_TABLE.on()) {
++            final Vec3 pos = weft.ai.RailTable.pos(this.level(), x, y, z);
++            if (weft.Weft.VERIFY) {
++                weft.Verify.check("rail.pos", java.util.Objects.equals(pos, this.weft$originalPos(x, y, z)), () -> pos + " at " + x + ", " + y + ", " + z);
++            }
++            return pos;
++        }
++        return this.weft$originalPos(x, y, z);
++    }
++
++    @Nullable
++    private Vec3 weft$originalPos(double x, double y, double z) {
++        // Weft end - rail table
++        int floor = Mth.floor(x);
++        int floor1 = Mth.floor(y);
++        int floor2 = Mth.floor(z);
++        if (this.level().getBlockState(new BlockPos(floor, floor1 - 1, floor2)).is(BlockTags.RAILS)) {
++            floor1--;
++        }
++
++        BlockState blockState = this.level().getBlockState(new BlockPos(floor, floor1, floor2));
++        if (BaseRailBlock.isRail(blockState)) {
++            RailShape railShape = blockState.getValue(((BaseRailBlock)blockState.getBlock()).getShapeProperty());
++            Pair<Vec3i, Vec3i> pair = AbstractMinecart.exits(railShape);
++            Vec3i vec3i = pair.getFirst();
++            Vec3i vec3i1 = pair.getSecond();
++            double d = floor + 0.5 + vec3i.getX() * 0.5;
++            double d1 = floor1 + 0.0625 + vec3i.getY() * 0.5;
++            double d2 = floor2 + 0.5 + vec3i.getZ() * 0.5;
++            double d3 = floor + 0.5 + vec3i1.getX() * 0.5;
++            double d4 = floor1 + 0.0625 + vec3i1.getY() * 0.5;
++            double d5 = floor2 + 0.5 + vec3i1.getZ() * 0.5;
++            double d6 = d3 - d;
++            double d7 = (d4 - d1) * 2.0;
++            double d8 = d5 - d2;
++            double d9;
++            if (d6 == 0.0) {
++                d9 = z - floor2;
++            } else if (d8 == 0.0) {
++                d9 = x - floor;
+             } else {
+-                double xx = x - x0;
+-                double zz = z - z0;
+-                progress = (xx * xD + zz * zD) * 2.0;
++                double d10 = x - d;
++                double d11 = z - d2;
++                d9 = (d10 * d6 + d11 * d8) * 2.0;
+             }
+ 
+-            x = x0 + xD * progress;
+-            y = y0 + yD * progress;
+-            z = z0 + zD * progress;
+-            if (yD < 0.0) {
++            x = d + d6 * d9;
++            y = d1 + d7 * d9;
++            z = d2 + d8 * d9;
++            if (d7 < 0.0) {
+                 y++;
+-            } else if (yD > 0.0) {
++            } else if (d7 > 0.0) {
+                 y += 0.5;
+             }
+ 
+@@ -373,7 +_,7 @@
+                         );
+                         if (!collisionEvent.callEvent()) continue;
+                         // CraftBukkit end
+-                        entity.startRiding(this.minecart);
++                        weft.lane.PluginTurns.on(entity, () -> entity.startRiding(this.minecart));
+                     } else {
+                         // CraftBukkit start
+                         if (!this.minecart.isPassengerOfSameVehicle(entity)) {
+@@ -383,7 +_,7 @@
+                             if (!collisionEvent.callEvent()) continue;
+                         }
+                         // CraftBukkit end
+-                        entity.push(this.minecart);
++                        weft.lane.PluginTurns.on(entity, () -> entity.push(this.minecart));
+                     }
+                 }
+             }

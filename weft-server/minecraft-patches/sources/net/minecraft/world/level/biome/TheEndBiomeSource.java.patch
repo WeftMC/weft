@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/biome/TheEndBiomeSource.java
++++ b/net/minecraft/world/level/biome/TheEndBiomeSource.java
+@@ -61,6 +_,12 @@
+         return (quartX, quartY, quartZ) -> this.getNoiseBiome(quartX, quartY, quartZ, sampler);
+     }
+ 
++    // Weft start - world generation
++    public Holder<Biome> weft$biome(final int quartX, final int quartZ, final Climate.Sampler sampler) {
++        return this.getNoiseBiome(quartX, 0, quartZ, sampler);
++    }
++    // Weft end - world generation
++
+     private Holder<Biome> getNoiseBiome(final int quartX, final int quartY, final int quartZ, final Climate.Sampler sampler) {
+         int blockX = QuartPos.toBlock(quartX);
+         int blockY = QuartPos.toBlock(quartY);

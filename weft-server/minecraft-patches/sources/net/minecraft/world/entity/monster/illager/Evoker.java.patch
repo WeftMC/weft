@@ -1,0 +1,17 @@
+--- a/net/minecraft/world/entity/monster/illager/Evoker.java
++++ b/net/minecraft/world/entity/monster/illager/Evoker.java
+@@ -290,6 +_,14 @@
+             .range(16.0)
+             .selector((target, level) -> ((Sheep)target).getColor() == DyeColor.BLUE);
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return Evoker.this.getTarget() == null && !Evoker.this.isCastingSpell() && Evoker.this.tickCount >= this.nextAttackTickCount
++                && getServerLevel(Evoker.this.level()).getGameRules().get(GameRules.MOB_GRIEFING) ? weft.ai.GoalDraws.ASK : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             if (Evoker.this.getTarget() != null) {

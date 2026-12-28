@@ -1,0 +1,30 @@
+--- a/net/minecraft/server/network/ServerCommandSuggestionsProvider.java
++++ b/net/minecraft/server/network/ServerCommandSuggestionsProvider.java
+@@ -28,9 +_,27 @@
+     public void tick() {
+         if (this.player.tickCount % 1 == 0) {
+             this.hasBudget = true;
++            // Weft start - lane - commands and suggestions of plugins are asked on the server thread
++            if (weft.area.Here.onAreaThread()) {
++                if (this.lastRequest.get() != null) this.trySchedule();
++                return;
++            }
++            // Weft end - lane
+             this.tryProcessRequest();
+         }
+     }
++
++    // Weft start - team
++    /** Whether nobody waits for an answer. */
++    public boolean weft$isAtRest() {
++        return this.lastRequest.get() == null;
++    }
++
++    /** {@link #tick} while {@link #weft$isAtRest}. What has come since then is for the next tick. */
++    public void weft$rest() {
++        this.hasBudget = true;
++    }
++    // Weft end - team
+ 
+     private void tryProcessRequest() {
+         if (this.hasBudget) {

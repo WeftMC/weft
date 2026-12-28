@@ -1,0 +1,43 @@
+--- a/net/minecraft/world/entity/UpdateInterval.java
++++ b/net/minecraft/world/entity/UpdateInterval.java
+@@ -11,12 +_,26 @@
+         public int nextInterval(final int tick) {
+             return 0;
+         }
++
++        // Weft start - skip idle entities
++        @Override
++        public int weft$period() {
++            return Integer.MAX_VALUE;
++        }
++        // Weft end - skip idle entities
+     };
+ 
+     boolean test(int tick);
+ 
+     int nextInterval(int tick);
+ 
++    // Weft start - skip idle entities
++    /** {@link #test} is true for the multiples of this number, for none if it is {@link Integer#MAX_VALUE}. -1: nobody knows. */
++    default int weft$period() {
++        return -1;
++    }
++    // Weft end - skip idle entities
++
+     static UpdateInterval periodic(final int period) {
+         return new UpdateInterval() {
+             @Override
+@@ -28,6 +_,13 @@
+             public int nextInterval(final int tick) {
+                 return tick / period * period + period;
+             }
++
++            // Weft start - skip idle entities
++            @Override
++            public int weft$period() {
++                return period;
++            }
++            // Weft end - skip idle entities
+         };
+     }
+ }

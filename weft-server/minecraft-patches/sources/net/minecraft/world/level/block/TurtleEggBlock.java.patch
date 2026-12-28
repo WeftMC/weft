@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/block/TurtleEggBlock.java
++++ b/net/minecraft/world/level/block/TurtleEggBlock.java
+@@ -78,7 +_,7 @@
+                 level.getCraftServer().getPluginManager().callEvent((org.bukkit.event.entity.EntityInteractEvent) cancellable);
+             }
+ 
+-            if (cancellable.isCancelled()) {
++            if (cancellable.isCancelled() || weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 return;
+             }
+             // CraftBukkit end

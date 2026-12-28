@@ -1,0 +1,39 @@
+--- a/net/minecraft/world/level/levelgen/blending/BlendingData.java
++++ b/net/minecraft/world/level/levelgen/blending/BlendingData.java
+@@ -385,6 +_,36 @@
+         return value & ~(value >> 31);
+     }
+ 
++    // Weft start - world generation - for weft.worldgen.climate.Blending, which only reads
++    public float[] weft$heights() {
++        return this.heights;
++    }
++
++    public float[][] weft$densities() {
++        return this.densities;
++    }
++
++    public List<@Nullable List<@Nullable Holder<Biome>>> weft$biomes() {
++        return this.biomes;
++    }
++
++    public float weft$density(final int cellX, final int cellY, final int cellZ) {
++        return this.getDensity(cellX, cellY, cellZ);
++    }
++
++    public int weft$minCellY() {
++        return this.getColumnMinY();
++    }
++
++    public static int weft$cellX(final int index) {
++        return getX(index);
++    }
++
++    public static int weft$cellZ(final int index) {
++        return getZ(index);
++    }
++    // Weft end - world generation
++
+     public LevelHeightAccessor getAreaWithOldGeneration() {
+         return this.areaWithOldGeneration;
+     }
