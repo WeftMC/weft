@@ -53,6 +53,14 @@
          return bestNeighborSignal;
      }
  
+@@ -437,6 +_,7 @@
+                 if (state.canSurvive(level, pos)) {
+                     this.updateSurroundingRedstone(level, pos, state, orientation, false); // Paper - Optimize redstone (Eigencraft)
+                 } else {
++                    if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(level, pos, this, () -> { dropResources(state, level, pos); return level.removeBlock(pos, false); }); return; } // Weft - lane - nobody else may break it once more between its item and its end
+                     dropResources(state, level, pos);
+                     level.removeBlock(pos, false);
+                 }
 @@ -450,12 +_,12 @@
  
      @Override

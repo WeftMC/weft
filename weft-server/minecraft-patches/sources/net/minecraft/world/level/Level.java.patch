@@ -11,8 +11,8 @@
 +    // Weft start - state
 +    @Nullable protected final weft.state.Updates.All weft$updates;
 +
-+    protected final NeighborUpdater weft$neighborUpdater() {
-+        return weft.state.Shared.isShared() && this.weft$updates != null ? this.weft$updates.now().neighbors : this.neighborUpdater;
++    protected final NeighborUpdater weft$neighborUpdater(final BlockPos pos) {
++        return weft.state.Shared.isShared() && this.weft$updates != null ? this.weft$updates.at(pos) : this.neighborUpdater;
 +    }
 +    // Weft end - state
 +    protected final List<TickingBlockEntity> pendingBlockEntityTickers = Lists.newArrayList();
@@ -261,12 +261,25 @@
                  this.onBlockStateChange(blockposition, iblockdata1, iblockdata2);
              }
              // CraftBukkit end
+@@ -1256,6 +_,12 @@
+         if (blockState.isAir()) {
+             return false;
+         } else {
++            // Weft start - lane - the block goes only after its event and after what falls out: nobody else may break it meanwhile
++            if (dropBlock ? weft.lane.Steps.isBreak(com.destroystokyo.paper.event.block.BlockDestroyEvent.getHandlerList()) : weft.lane.Steps.isStep(com.destroystokyo.paper.event.block.BlockDestroyEvent.getHandlerList())) {
++                final boolean drops = dropBlock;
++                return weft.lane.Steps.atBlock(this, pos, blockState.getBlock(), () -> this.destroyBlock(pos, drops, entity, recursionLeft));
++            }
++            // Weft end - lane
+             FluidState fluidState = this.getFluidState(pos);
+             // Paper start - BlockDestroyEvent; while the above setAir method is named same and looks very similar
+             // they are NOT used with same intent and the above should not fire this event. The above method is more of a BlockSetToAirEvent,
 @@ -1322,7 +_,7 @@
  
      @Override
      public void neighborShapeChanged(Direction direction, BlockPos pos, BlockPos neighborPos, BlockState neighborState, int flags, int recursionLeft) {
 -        this.neighborUpdater.shapeUpdate(direction, neighborState, pos, neighborPos, flags, recursionLeft);
-+        this.weft$neighborUpdater().shapeUpdate(direction, neighborState, pos, neighborPos, flags, recursionLeft);
++        this.weft$neighborUpdater(pos).shapeUpdate(direction, neighborState, pos, neighborPos, flags, recursionLeft);
      }
  
      @Override

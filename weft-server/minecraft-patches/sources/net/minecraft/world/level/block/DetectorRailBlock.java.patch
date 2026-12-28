@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/DetectorRailBlock.java
++++ b/net/minecraft/world/level/block/DetectorRailBlock.java
+@@ -100,6 +_,7 @@
+                 org.bukkit.event.block.BlockRedstoneEvent eventRedstone = new org.bukkit.event.block.BlockRedstoneEvent(block, flag ? 15 : 0, flag ? 15 : 0);
+                 level.getCraftServer().getPluginManager().callEvent(eventRedstone);
+ 
++                if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 flag = eventRedstone.getNewCurrent() > 0;
+             }
+             // CraftBukkit end

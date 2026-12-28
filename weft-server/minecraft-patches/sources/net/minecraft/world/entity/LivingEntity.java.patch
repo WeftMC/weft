@@ -970,7 +970,7 @@
      }
  
      public void completeUsingItem() {
-+        if (this instanceof ServerPlayer && weft.lane.Steps.isHands()) { weft.lane.Lane.call(this::weft$completeUsingItem); return; } // Weft - lane - not completeUsingItem: the player's own part in front of this has happened
++        if (this instanceof ServerPlayer && weft.lane.Steps.isHands()) { weft.lane.Lane.call(() -> { weft.lane.Lane.reach(this); if (!this.isRemoved()) this.weft$completeUsingItem(); }); return; } // Weft - lane - not completeUsingItem: the player's own part in front of this has happened
 +        this.weft$completeUsingItem(); // Weft - lane
 +    }
 +

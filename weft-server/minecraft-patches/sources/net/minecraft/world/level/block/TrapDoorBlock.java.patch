@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/TrapDoorBlock.java
++++ b/net/minecraft/world/level/block/TrapDoorBlock.java
+@@ -157,6 +_,7 @@
+                 if (oldPower == 0 ^ power == 0 || neighborBlock.defaultBlockState().isSignalSource()) {
+                     org.bukkit.event.block.BlockRedstoneEvent eventRedstone = new org.bukkit.event.block.BlockRedstoneEvent(bblock, oldPower, power);
+                     level.getCraftServer().getPluginManager().callEvent(eventRedstone);
++                    if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                     hasNeighborSignal = eventRedstone.getNewCurrent() > 0;
+                 }
+                 // CraftBukkit end

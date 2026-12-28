@@ -1,5 +1,56 @@
 --- a/net/minecraft/world/entity/item/FallingBlockEntity.java
 +++ b/net/minecraft/world/entity/item/FallingBlockEntity.java
+@@ -86,6 +_,12 @@
+     }
+ 
+     public static FallingBlockEntity fall(Level level, BlockPos pos, BlockState blockState) {
++        // Weft start - lane - the block goes only after its event: nobody else may break it meanwhile. If somebody has, what is given back is in no world, as if the event had been cancelled
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
++            return weft.lane.Lane.ask(() -> level.getBlockState(pos).is(blockState.getBlock()) ? FallingBlockEntity.fall(level, pos, blockState)
++                : new FallingBlockEntity(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, blockState));
++        }
++        // Weft end - lane
+         FallingBlockEntity fallingBlockEntity = new FallingBlockEntity(
+             level,
+             pos.getX() + 0.5,
+@@ -190,6 +_,26 @@
+                         this.discard(EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
+                     }
+                 } else {
++                    // Weft start - lane - what is there has to be there still when the block is written, and nobody else may take it between the event and its end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
++                        final BlockPos place = blockPos;
++                        final boolean water = flag1;
++                        weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.weft$land(serverLevel, block, place, flag, water); });
++                    } else {
++                        this.weft$land(serverLevel, block, blockPos, flag, flag1);
++                    }
++                }
++            }
++
++            this.setDeltaMovement(this.getDeltaMovement().scale(0.98));
++        }
++    }
++
++    private void weft$land(ServerLevel serverLevel, Block block, BlockPos blockPos, boolean flag, boolean flag1) {
++        {
++            {
++                {
++                    // Weft end - lane
+                     BlockState blockState = this.level().getBlockState(blockPos);
+                     this.setDeltaMovement(this.getDeltaMovement().multiply(0.7, -0.5, 0.7));
+                     if (!blockState.is(Blocks.MOVING_PISTON)) {
+@@ -258,9 +_,7 @@
+                     }
+                 }
+             }
+-
+-            this.setDeltaMovement(this.getDeltaMovement().scale(0.98));
+-        }
++        } // Weft - lane - what stood here is above now
+     }
+ 
+     public void callOnBrokenAfterFall(Block block, BlockPos pos) {
 @@ -397,6 +_,7 @@
      @Nullable
      @Override

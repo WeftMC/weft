@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
++++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+@@ -308,6 +_,19 @@
+         }
+     }
+ 
++    // Weft start - lane - the same as in the loop of moveBlocks
++    private static BlockState weft$breaks(Level level, BlockPos at, BlockPos piston) {
++        BlockState state = level.getBlockState(at);
++        dropResources(state, level, at, state.hasBlockEntity() ? level.getBlockEntity(at) : null, piston);
++        level.setBlock(at, Blocks.AIR.defaultBlockState(), 18);
++        level.gameEvent(GameEvent.BLOCK_DESTROY, at, GameEvent.Context.of(state));
++        if (!state.is(BlockTags.FIRE)) {
++            level.addDestroyBlockEffect(at, state);
++        }
++        return state;
++    }
++    // Weft end - lane
++
+     private boolean moveBlocks(Level level, BlockPos pos, Direction facing, boolean extending) {
+         BlockPos blockPos = pos.relative(facing);
+         if (!extending && level.getBlockState(blockPos).is(Blocks.PISTON_HEAD)) {
+@@ -377,6 +_,12 @@
+ 
+             for (int i1 = toDestroy.size() - 1; i1 >= 0; i1--) {
+                 BlockPos blockPos2 = toDestroy.get(i1);
++                // Weft start - lane - nobody else may break it once more between its item and its end
++                if (weft.lane.Steps.isBreak(io.papermc.paper.event.block.BlockBreakBlockEvent.getHandlerList())) {
++                    blockStates[i++] = weft.lane.Lane.ask(() -> weft$breaks(level, blockPos2, pos));
++                    continue;
++                }
++                // Weft end - lane
+                 BlockState blockState1 = level.getBlockState(blockPos2);
+                 BlockEntity blockEntity = blockState1.hasBlockEntity() ? level.getBlockEntity(blockPos2) : null;
+                 dropResources(blockState1, level, blockPos2, blockEntity, pos); // Paper - Add BlockBreakBlockEvent

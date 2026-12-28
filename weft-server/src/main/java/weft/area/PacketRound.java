@@ -94,23 +94,30 @@ public final class PacketRound {
 
         @Override
         public void run() {
+            if (!this.hands || !Here.onAreaThread()) {
+                this.handle();
+            } else if (Steps.isHands()) {
+                Lane.call(() -> { // as a whole: no listener for somebody else comes between the event and what is written after it
+                    Lane.reach(this.listener.player);
+                    this.handle(); // unless a listener has sent him to another area while this thread waited, and the thread of that one has handled it, with what he has sent after it
+                });
+            } else {
+                final Here here = Here.now();
+                here.hands = true;
+                try {
+                    this.handle();
+                } finally {
+                    here.hands = false;
+                }
+            }
+        }
+
+        private void handle() {
             final Runnable handler = this.handler;
             if (handler != null) {
                 this.handler = null;
                 this.listener.weft$packets.remove(this); // the first one
-                if (!this.hands || !Here.onAreaThread()) {
-                    handler.run();
-                } else if (Steps.isHands()) {
-                    Lane.call(handler); // as a whole: no listener for somebody else comes between the event and what is written after it
-                } else {
-                    final Here here = Here.now();
-                    here.hands = true;
-                    try {
-                        handler.run();
-                    } finally {
-                        here.hands = false;
-                    }
-                }
+                handler.run();
             }
         }
     }

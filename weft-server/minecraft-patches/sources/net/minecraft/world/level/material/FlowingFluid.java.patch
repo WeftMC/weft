@@ -9,6 +9,63 @@
  
      // Paper start - fluid method optimisations
      private FluidState sourceFalling;
+@@ -160,6 +_,7 @@
+                 FluidState newLiquid = this.getNewLiquid(level, blockPos, blockState1);
+                 Fluid type = newLiquid.getType();
+                 if (fluidState1.canBeReplacedWith(level, blockPos, type, Direction.DOWN) && canHoldSpecificFluid(level, blockPos, blockState1, type)) {
++                    if (weft$isFlow(blockState1)) { if (!weft.lane.Lane.ask(() -> this.weft$flow(level, pos, blockState, Direction.DOWN, blockPos, blockState1, newLiquid))) return; } else { // Weft - lane
+                     // CraftBukkit start
+                     org.bukkit.block.Block source = org.bukkit.craftbukkit.block.CraftBlock.at(level, pos);
+                     org.bukkit.event.block.BlockFromToEvent event = new org.bukkit.event.block.BlockFromToEvent(source, org.bukkit.block.BlockFace.DOWN);
+@@ -170,6 +_,7 @@
+                     }
+                     // CraftBukkit end
+                     this.spreadTo(level, blockPos, blockState1, Direction.DOWN, newLiquid);
++                    } // Weft - lane
+                     if (this.sourceNeighborCount(level, pos) >= 3) {
+                         this.spreadToSides(level, pos, fluidState, blockState);
+                     }
+@@ -199,6 +_,7 @@
+                 BlockPos blockPos = pos.relative(direction);
+                 final BlockState blockStateIfLoaded = level.getBlockStateIfLoaded(blockPos); // Paper - Prevent chunk loading from fluid flowing
+                 if (blockStateIfLoaded == null) continue; // Paper - Prevent chunk loading from fluid flowing
++                if (weft$isFlow(blockStateIfLoaded)) { weft.lane.Lane.call(() -> this.weft$flow(level, pos, blockState, direction, blockPos, blockStateIfLoaded, fluidState1)); continue; } // Weft - lane
+                 // CraftBukkit start
+                 org.bukkit.block.Block source = org.bukkit.craftbukkit.block.CraftBlock.at(level, pos);
+                 org.bukkit.event.block.BlockFromToEvent event = new org.bukkit.event.block.BlockFromToEvent(source, org.bukkit.craftbukkit.block.CraftBlock.notchToBlockFace(direction));
+@@ -213,6 +_,32 @@
+         }
+     }
+ 
++    // Weft start - lane
++    /** Whether the server thread has to do it as a whole, from the event until what stood there has fallen out and gone: nobody else may break it meanwhile. */
++    private static boolean weft$isFlow(final BlockState state) {
++        return state.isAir() || state.getBlock() instanceof LiquidBlockContainer ? weft.lane.Steps.isStep(org.bukkit.event.block.BlockFromToEvent.getHandlerList())
++            : weft.lane.Steps.isBreak(org.bukkit.event.block.BlockFromToEvent.getHandlerList(), io.papermc.paper.event.block.BlockBreakBlockEvent.getHandlerList());
++    }
++
++    /** The event and the flowing. If somebody has changed one of the two places while the area waited, it is what is there now that counts, as if he had come first. */
++    private boolean weft$flow(final ServerLevel level, final BlockPos from, final BlockState source, final Direction direction, final BlockPos to, final BlockState state, final FluidState fluid) {
++        final BlockState nowFrom = level.getBlockState(from);
++        final BlockState nowTo = level.getBlockState(to);
++        FluidState comes = fluid;
++        if (nowFrom != source || nowTo != state) {
++            if (!nowFrom.getFluidState().getType().isSame(this)) return false;
++            comes = this.getNewLiquid(level, to, nowTo);
++            if (comes.isEmpty() || !this.canMaybePassThrough(level, from, nowFrom, direction, to, nowTo, nowTo.getFluidState())
++                || !nowTo.getFluidState().canBeReplacedWith(level, to, comes.getType(), direction) || !canHoldSpecificFluid(level, to, nowTo, comes.getType())) return false;
++        }
++        final org.bukkit.event.block.BlockFromToEvent event = new org.bukkit.event.block.BlockFromToEvent(org.bukkit.craftbukkit.block.CraftBlock.at(level, from), org.bukkit.craftbukkit.block.CraftBlock.notchToBlockFace(direction));
++        level.getCraftServer().getPluginManager().callEvent(event);
++        if (event.isCancelled()) return false;
++        this.spreadTo(level, to, nowTo, direction, comes);
++        return true;
++    }
++    // Weft end - lane
++
+     protected FluidState getNewLiquid(ServerLevel level, BlockPos pos, BlockState state) {
+         int i = 0;
+         int i1 = 0;
 @@ -362,6 +_,61 @@
          return i;
      }

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/DaylightDetectorBlock.java
++++ b/net/minecraft/world/level/block/DaylightDetectorBlock.java
+@@ -71,6 +_,7 @@
+         i = Mth.clamp(i, 0, 15);
+         if (state.getValue(POWER) != i) {
+             i = org.bukkit.craftbukkit.event.CraftEventFactory.callRedstoneChange(level, pos, state.getValue(DaylightDetectorBlock.POWER), i).getNewCurrent(); // CraftBukkit - Call BlockRedstoneEvent
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             level.setBlock(pos, state.setValue(POWER, Integer.valueOf(i)), 3);
+         }
+     }

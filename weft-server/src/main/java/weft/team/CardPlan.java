@@ -98,10 +98,10 @@ final class CardPlan extends Plan {
         for (int place = first; place < end; ++place) {
             this.loud.how[place] = LoudTurns.FENCE;
             final Entity entity = this.entities[place];
-            if (entity == null) {
-                continue;
+            if (entity == null || entity.isPassenger() && this.isAmong(entity.getRootVehicle(), first, end)) {
+                continue; // whoever comes together with its vehicle is asked for with it
             }
-            final int count = this.collect(entity, place, first);
+            final int count = this.collect(entity, place, first, end);
             if (count < 0) {
                 return false;
             } else if (count > 1) {
@@ -177,12 +177,24 @@ final class CardPlan extends Plan {
         return entity != null && entity.weft$cardPlace >= first && entity.weft$cardPlace < end && this.entities[entity.weft$cardPlace] == entity;
     }
 
-    /** Everybody before this place who reaches somebody at another one, or refers to him. -1 if there is somebody of whom that is not so simple. */
-    private int collect(final Entity entity, final int place, final int first) {
+    /** The place of one of the new ones, and of those new ones that ride it: all of them are one for the others, as in the first step. */
+    private final Member.Ints together = new Member.Ints();
+
+    /** Everybody before this place who reaches somebody at another one or who rides him, or refers to him. -1 if there is somebody of whom that is not so simple. */
+    private int collect(final Entity entity, final int place, final int first, final int end) {
         final int[] cards = this.cards.cards;
-        for (final Entity bound : entity.getRootVehicle().getSelfAndPassengers().toList()) {
-            if (bound != entity && this.placeOf(bound) >= 0 && this.placeOf(bound) < first) {
-                return -1; // the turn of the one is a part of that of the other
+        final Member.Ints together = this.together;
+        together.size = 0;
+        together.add(place);
+        if (entity.isPassenger() || entity.isVehicle()) {
+            for (final Entity bound : entity.getRootVehicle().getSelfAndPassengers().toList()) {
+                if (bound == entity) {
+                    continue;
+                } else if (this.placeOf(bound) >= 0 && this.placeOf(bound) < first) {
+                    return -1; // the turn of the one is a part of that of the other
+                } else if (!entity.isPassenger() && this.isAmong(bound, first, end)) {
+                    together.add(bound.weft$cardPlace);
+                }
             }
         }
         int count = 0;
@@ -193,7 +205,10 @@ final class CardPlan extends Plan {
             } else if (kind.type == Vex.class) {
                 return -1; // it looks for what its owner looks for
             }
-            final int mode = this.reaches(who, kind, place);
+            int mode = -1;
+            for (int i = 0; i < together.size && mode != WRITE; ++i) {
+                mode = Math.max(mode, this.reaches(who, kind, together.values[i]));
+            }
             if (mode < 0) {
                 continue;
             } else if (kind.group == Kind.PROJECTILE) {
@@ -209,8 +224,10 @@ final class CardPlan extends Plan {
             this.reachers[count++] = turn << 1 | mode;
         }
         for (int i = 0; i < this.referring.size; ++i) {
-            if (this.referred.values[i] == place) {
-                this.reachers[count++] = this.referring.values[i] << 1 | READ;
+            for (int j = 0; j < together.size; ++j) {
+                if (this.referred.values[i] == together.values[j]) {
+                    this.reachers[count++] = this.referring.values[i] << 1 | READ;
+                }
             }
         }
         return count;
@@ -228,9 +245,9 @@ final class CardPlan extends Plan {
         int missed = 0;
         for (int place = plan.size; place < end; ++place) {
             if (plan.entities[place] == null || whole.resource[place] != place) {
-                continue; // everybody in a crowded tile counts as one there
+                continue; // everybody in a crowded tile counts as one there, and who rides as a part of its vehicle
             }
-            final int count = plan.collect(plan.entities[place], place, plan.size);
+            final int count = plan.collect(plan.entities[place], place, plan.size, end);
             for (int turn = 0; turn < plan.size; ++turn) {
                 final int mode = whole.modeOf(turn, place);
                 boolean found = mode < 0;

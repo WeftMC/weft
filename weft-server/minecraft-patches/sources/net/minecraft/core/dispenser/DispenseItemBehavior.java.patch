@@ -1,5 +1,21 @@
 --- a/net/minecraft/core/dispenser/DispenseItemBehavior.java
 +++ b/net/minecraft/core/dispenser/DispenseItemBehavior.java
+@@ -457,6 +_,15 @@
+                 } else if (CampfireBlock.canLight(blockState) || CandleBlock.canLight(blockState) || CandleCakeBlock.canLight(blockState)) {
+                     serverLevel.setBlockAndUpdate(blockPos, blockState.setValue(BlockStateProperties.LIT, Boolean.valueOf(true)));
+                     serverLevel.gameEvent(null, GameEvent.BLOCK_CHANGE, blockPos);
++                // Weft start - lane - nobody else may take it between the event and its end
++                } else if (blockState.getBlock() instanceof TntBlock && weft.lane.Steps.isPrime()) {
++                    this.setSuccess(weft.lane.Steps.atBlock(serverLevel, blockPos, blockState.getBlock(), () -> {
++                        if (!org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(serverLevel, blockPos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.DISPENSER, null, blockSource.pos())) return false;
++                        TntBlock.explode(serverLevel, blockPos);
++                        serverLevel.removeBlock(blockPos, false);
++                        return true;
++                    }));
++                // Weft end - lane
+                 } else if (blockState.getBlock() instanceof TntBlock && org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(serverLevel, blockPos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.DISPENSER, null, blockSource.pos())) { // CraftBukkit - TNTPrimeEvent
+                     TntBlock.explode(serverLevel, blockPos);
+                     serverLevel.removeBlock(blockPos, false);
 @@ -500,7 +_,7 @@
                      }
                  }

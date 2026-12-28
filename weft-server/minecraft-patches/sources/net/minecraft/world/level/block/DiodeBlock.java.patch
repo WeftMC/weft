@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/level/block/DiodeBlock.java
++++ b/net/minecraft/world/level/block/DiodeBlock.java
+@@ -96,8 +_,10 @@
+             this.checkTickOnNeighbor(level, pos, state);
+         } else {
+             BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
++            if (weft.lane.Steps.isBreak()) { if (!weft.lane.Steps.atBlock(level, pos, this, () -> { dropResources(state, level, pos, blockEntity); return level.removeBlock(pos, false); })) return; } else { // Weft - lane - nobody else may break it once more between its item and its end
+             dropResources(state, level, pos, blockEntity);
+             level.removeBlock(pos, false);
++            } // Weft - lane
+ 
+             for (Direction direction : Direction.values()) {
+                 level.updateNeighborsAt(pos.relative(direction), this);

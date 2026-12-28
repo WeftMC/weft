@@ -922,25 +922,25 @@
 -        if (captureBlockStates) { return; } // Paper - Cancel all physics during placement
 -        this.neighborUpdater.updateNeighborsAtExceptFromFacing(pos, block, null, orientation);
 +        if (this.weft$capturesBlocks()) { return; } // Paper - Cancel all physics during placement
-+        this.weft$neighborUpdater().updateNeighborsAtExceptFromFacing(pos, block, null, orientation);
++        this.weft$neighborUpdater(pos).updateNeighborsAtExceptFromFacing(pos, block, null, orientation);
      }
  
      @Override
      public void updateNeighborsAtExceptFromFacing(BlockPos pos, Block block, Direction facing, @Nullable Orientation orientation) {
 -        this.neighborUpdater.updateNeighborsAtExceptFromFacing(pos, block, facing, orientation);
-+        this.weft$neighborUpdater().updateNeighborsAtExceptFromFacing(pos, block, facing, orientation);
++        this.weft$neighborUpdater(pos).updateNeighborsAtExceptFromFacing(pos, block, facing, orientation);
      }
  
      @Override
      public void neighborChanged(BlockPos pos, Block block, @Nullable Orientation orientation) {
 -        this.neighborUpdater.neighborChanged(pos, block, orientation);
-+        this.weft$neighborUpdater().neighborChanged(pos, block, orientation);
++        this.weft$neighborUpdater(pos).neighborChanged(pos, block, orientation);
      }
  
      @Override
      public void neighborChanged(BlockState state, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
 -        this.neighborUpdater.neighborChanged(state, pos, block, orientation, movedByPiston);
-+        this.weft$neighborUpdater().neighborChanged(state, pos, block, orientation, movedByPiston);
++        this.weft$neighborUpdater(pos).neighborChanged(state, pos, block, orientation, movedByPiston);
      }
  
      @Override

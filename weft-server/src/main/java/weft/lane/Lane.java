@@ -198,9 +198,14 @@ public final class Lane {
                 Steps.heard(event);
             }
             final Entity subject = here.ofAreaThread ? Steps.subject(event) : null;
+            final Steps.Ground ground = here.ofAreaThread ? Steps.ground(event) : null;
             call(here, () -> {
                 if (subject != null && subject.isRemoved()) {
                     ((org.bukkit.event.Cancellable)event).setCancelled(true); // it has gone while this thread waited: then this has never happened
+                    return;
+                }
+                if (ground != null && ground.isOther()) {
+                    ground.refuse(event); // the same if somebody else has taken the block that it is about, or put another one there
                     return;
                 }
                 Bukkit.getPluginManager().callEvent(event);
@@ -266,6 +271,12 @@ public final class Lane {
     /** The same for a place. Land that nobody has is not foreign: the area thread loads or refuses it as it would do otherwise. */
     public static boolean isForeign(final Level level, final double x, final double z) {
         return Areas.isAsking() && level instanceof final ServerLevel server && isForeignNow(server.weft$areas.at(Mth.floor(x) >> 4, Mth.floor(z) >> 4));
+    }
+
+    /** Whether the server thread is in the turn of an area, or calls listeners for one, and this is the land of another one. */
+    public static boolean isElsewhere(final ServerLevel level, final BlockPos pos) {
+        final Here here = Areas.isAsking() ? Here.orNull() : null;
+        return here != null && !here.ofAreaThread && here.area != null && !isOwn(here, level.weft$areas.at(pos));
     }
 
     private static boolean isForeignNow(@Nullable final Area area) {

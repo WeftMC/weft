@@ -1,8 +1,11 @@
 --- a/net/minecraft/world/level/redstone/CollectingNeighborUpdater.java
 +++ b/net/minecraft/world/level/redstone/CollectingNeighborUpdater.java
-@@ -66,6 +_,7 @@
+@@ -65,7 +_,10 @@
+         }
      }
  
++    public boolean weft$isBusy() { return this.count > 0; } // Weft - state
++
      private void runUpdates() {
 +        if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())) { weft.lane.Lane.call(this::runUpdates); return; } // Weft - lane
          try {
