@@ -5,7 +5,13 @@ Weft is a Minecraft server forked from [Paper](https://github.com/PaperMC/Paper)
 This branch is Weft for **Minecraft 1.20.1**, on top of Paper 1.20.1 build 196. Weft for 1.21.4 is on the branch [`main`](https://github.com/jayden0903/weft/tree/main).
 
 > [!WARNING]
-> This is a test build, not a beta. It has been tested with bots only, not on a server with real players. Back up your worlds before you try it.
+> This is a beta. It has been tested with bots only, not yet on a server with many real players. Back up your worlds before you try it.
+
+## Trying it
+
+Download the jar from the [releases](https://github.com/jayden0903/weft/releases) and use it in place of your Paper 1.20.1 jar (not in `plugins`). You need Java 17 or newer. `/version` then says Weft.
+
+With 4 or more processors the tick runs on several threads. Plugin code stays on the main thread. If something behaves differently than on Paper, write `one-thread=true` into `config/weft.properties` and restart, then start once with `-Dweft.all=false`. Every optimization also has a switch of its own, see `/weft flags`.
 
 ## Building
 
