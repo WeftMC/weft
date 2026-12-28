@@ -1,0 +1,40 @@
+name: It is slow
+description: Lag, low TPS, or slower than on Paper.
+labels: [performance]
+body:
+  - type: dropdown
+    id: minecraft
+    attributes:
+      label: Minecraft version
+      options: ["1.21.4", "1.20.1"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Weft version
+      description: What `/version` says.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: When does it lag?
+      description: Players online, what they do, and what `/mspt` and `/tps` say.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Processor and memory
+      description: For example Ryzen 5 9600X, 12 GB for the server.
+  - type: textarea
+    id: profile
+    attributes:
+      label: Profile
+      description: A link from `/spark profiler`, taken while it lags.
+  - type: textarea
+    id: plugins
+    attributes:
+      label: Plugins
+      description: The list from `/plugins`.

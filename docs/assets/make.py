@@ -4,8 +4,8 @@
 A new version, or a new release of one: change VERSIONS and NEXT, run this, done. It draws the cards and writes the
 two parts of README.md between the comments "versions" and "sources". No fonts and no libraries are needed.
 
-The branch of another version has a short README with two of these pictures:  make.py 1.20.1 <folder of that branch>
-The picture that chats show for a link, to be turned into social.png, 1280x640:  make.py social <file.svg>
+The branch of another version has a short README with its own card:  make.py 1.20.1 <folder of that branch>
+Not drawn here: opening.webp and social.jpg, pictures of the game with 400 bots on Weft 1.21.4 and the logo on top.
 """
 import glob
 import os
@@ -21,12 +21,12 @@ NEXT = ['1.21.11', '26.2', '26.3', '26.4.1']  # in the making
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = "system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
-# stone: the three faces of a block of another server, top, right, left. land: the same for the opening picture.
+# stone: the three faces of a block of another server, top, right, left.
 THEMES = {
     'light': dict(ink='#1f2328', soft='#59636e', line='#d1d9e0', panel='#f6f8fa', track='#e6eaef', top='#ff7a3d', thread='#e5481f', shade='#b93512',
-                  stone=('#b7c0ca', '#97a2ae', '#7b8794'), land=('#dde3e9', '#c3cbd4', '#a9b3be')),
+                  stone=('#b7c0ca', '#97a2ae', '#7b8794')),
     'dark': dict(ink='#f0f6fc', soft='#9198a1', line='#3d444d', panel='#151b23', track='#1e252e', top='#ff8f59', thread='#ff6b3d', shade='#c4431b',
-                 stone=('#8b949e', '#6e7781', '#4d555f'), land=('#3a424c', '#2b323b', '#20262e')),
+                 stone=('#8b949e', '#6e7781', '#4d555f')),
 }
 WIDTH = 720    # of a picture as wide as the page. On a phone it is shown half as large, so no text is smaller than 24.
 RADIUS = 16    # of the corners of the opening picture and of the cards
@@ -47,13 +47,6 @@ def mark(c, x, y, size=100.0, threads=3, gap=0.075):
             o.append('<path d="M%sz" fill="%s" stroke="%s"/>' % (
                 ' '.join('%.2f %.2f' % (x + across[0] * s + along[0] * l, y + across[1] * s + along[1] * l) for s, l in corners), color, color))
     return ''.join(o) + '</g>'
-
-
-def word(c):
-    """weft: one bar runs through the f and the t."""
-    return ('<g fill="{0}"><path d="M-1.100 0H10.800L18.920 31 26.820 0H38.180L46.080 31 54.200 0H66.100L53.500 48H38.530L32.500 24.300 26.470 48H11.500z"/>'
-            '<path fill-rule="evenodd" d="M126.450 30.250A28 28 0 1 0 118.250 44.880L110.370 36.510A16.500 16.500 0 0 1 83.580 30.250zM83.580 18.750A16.500 16.500 0 0 1 114.520 18.750z"/></g>'
-            '<path d="M165 -18.300H160.500A14 14 0 0 0 146.500 -4.300V48M185.500 -14V28.300A14 14 0 0 0 199.500 42.300H206M134 5.750H206" fill="none" stroke="{0}" stroke-width="11.500"/>').format(c['ink'])
 
 
 def icon(folder, c):
@@ -77,40 +70,6 @@ def picture(folder, name, width, height, label, body, style=''):
 
 def text(x, y, size, color, words, weight=400, anchor='start'):
     return '<text x="%.1f" y="%.1f" font-size="%d" font-weight="%d" fill="%s" text-anchor="%s">%s</text>' % (x, y, size, weight, color, anchor, words)
-
-
-# The opening picture: land made of the blocks of the logo. One digit is the height of one block, the first line is the back.
-LAND = ['0123322211',
-        '0112322111',
-        '0112221110',
-        '0011111100',
-        '0001111000',
-        '0000000000',
-        '0000000000']
-ROW = 3  # the row of blocks with the orange threads
-
-
-def opening(height=300, radius=RADIUS, edge=35, right=49.7, down=53.5, y=0):
-    """edge: of a block. right, down: how far the nearest corner of the land is from the right and the lower edge. y: moves the text."""
-    def body(c):
-        x0, y0 = WIDTH - right, height + down
-        a, b = (edge * 0.866, -edge / 2), (-edge * 0.866, -edge / 2)
-        hexagon = [(0, edge), (a[0], a[1] + edge), a, (0, -edge), b, (b[0], b[1] + edge)]
-        yield '<defs><clipPath id="panel"><rect width="%d" height="%d" rx="%d"/></clipPath>' % (WIDTH, height, radius)
-        for name, colors in (('land', c['land']), ('thread', (c['top'], c['thread'], c['land'][2]))):
-            yield '<g id="%s"><path d="M%sz" fill="%s"/>%s</g>' % (name, ' '.join('%.2f %.2f' % corner for corner in hexagon), c['panel'],
-                                                                 mark(dict(zip(('top', 'thread', 'ink'), colors)), 0, 0, edge * 2))
-        yield '</defs><g clip-path="url(#panel)"><rect width="%d" height="%d" fill="%s"/>' % (WIDTH, height, c['panel'])
-        blocks = [(i, j, int(digit)) for j, line in enumerate(reversed(LAND)) for i, digit in enumerate(line)]
-        for i, j, top in sorted(blocks, key=lambda block: -block[0] - block[1]):
-            for h in range(-1, top + 1):
-                left, up = x0 + i * a[0] + j * b[0], y0 + i * a[1] + j * b[1] - h * edge
-                if left - a[0] < WIDTH and up - edge < height:
-                    yield '<use href="#%s" x="%.1f" y="%.1f"/>' % ('thread' if i == ROW and h == top else 'land', left, up)
-        yield '</g><g transform="translate(40 %d) scale(1.12)">' % (y + 34) + mark(c, 43.3, 50) + '<g transform="translate(116 30)">' + word(c) + '</g></g>'
-        yield text(40, y + 212, 32, c['ink'], 'Same plugins, shorter ticks', 650)
-        yield text(40, y + 250, 24, c['soft'], 'A Minecraft server forked from Paper')
-    return body
 
 
 def state_and_java(state, java):
@@ -264,19 +223,15 @@ def put_sources(readme):
     put(readme, 'sources', '<p align="center">\n  <sub>' + ' · '.join(parts) + '</sub>\n</p>')
 
 
-if sys.argv[1:2] == ['social']:
-    write(sys.argv[2], WIDTH, 360, 'Weft', opening(360, 0, edge=40, right=27, down=62, y=30)(THEMES['dark']))
-elif sys.argv[1:]:
+if sys.argv[1:]:
     one, folder = [v for v in VERSIONS if v[0] == sys.argv[1]], sys.argv[2]
     assets = os.path.join(folder, 'docs', 'assets')
     os.makedirs(assets, exist_ok=True)
-    picture(assets, 'opening', WIDTH, 300, 'Weft', opening())
     cards(assets, one)
     put_cards(os.path.join(folder, 'README.md'), one)
 else:
     page = os.path.join(HERE, '..', '..', 'README.md')
     icon(HERE, THEMES['dark'])
-    picture(HERE, 'opening', WIDTH, 300, 'Weft', opening())
     cards(HERE, VERSIONS)
     town(HERE, [('Weft', 20), ('Paper', 6), ('Leaf', 6.6), ('Folia', 0.9)])
     sketch(HERE)

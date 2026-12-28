@@ -1,0 +1,51 @@
+name: Something is wrong
+description: A crash, an error, a plugin that does not work, or something that behaves differently than on Paper.
+labels: [bug]
+body:
+  - type: dropdown
+    id: minecraft
+    attributes:
+      label: Minecraft version
+      options: ["1.21.4", "1.20.1"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Weft version
+      description: What `/version` says.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen?
+      description: With the steps to see it, if you know them.
+    validations:
+      required: true
+  - type: dropdown
+    id: paper
+    attributes:
+      label: Does it also happen on Paper?
+      description: With the same plugins and a copy of the same world.
+      options: ["No", "Yes", "Not tried"]
+    validations:
+      required: true
+  - type: dropdown
+    id: off
+    attributes:
+      label: Does it also happen with the optimizations off?
+      description: Start once with `-Dweft.all=false` in front of `-jar`. This tells us the most.
+      options: ["No, then it works", "Yes, it still happens", "Not tried"]
+    validations:
+      required: true
+  - type: textarea
+    id: plugins
+    attributes:
+      label: Plugins
+      description: The list from `/plugins`, with Skript's version if you use it.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or crash report
+      description: Drop `logs/latest.log` here as a file. Look through it first and take out addresses of players.
