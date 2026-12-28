@@ -19,6 +19,8 @@ import org.objectweb.asm.Type;
 import weft.Weft;
 import weft.skript.Name;
 import weft.skript.Names;
+import weft.skript.line.Line;
+import weft.skript.line.Releases;
 import weft.skript.SkriptPatches;
 
 /**
@@ -45,8 +47,8 @@ final class Writer implements Opcodes {
     private static final String ARITHMETIC = "ch/njol/skript/expressions/arithmetic/";
     private static final String EVENT_VALUE = "ch/njol/skript/expressions/base/EventValueExpression";
     private static final String PROPERTY = "org/skriptlang/skript/lang/properties/PropertyBaseExpression";
+    private static final String SIMPLE_PROPERTY = "ch/njol/skript/expressions/base/SimplePropertyExpression";
     private static final String PROPERTY_CONDITION = "ch/njol/skript/conditions/base/PropertyCondition";
-    private static final String REFERENCE = "org/skriptlang/skript/common/function/FunctionReference";
     private static final String FUNCTION = LANG + "function/";
     private static final String CODE = "weft/skript/compile/Code";
     private static final String RUN = "weft/skript/compile/LoopRun";
@@ -72,6 +74,8 @@ final class Writer implements Opcodes {
     record Step(Kind kind, Object then, Object otherwise) {
     }
 
+    /** What is different in the Skript that is loaded. */
+    final Line version = Releases.now();
     final Object trigger;
     final ClassLoader skript;
     final boolean insensitive;
@@ -140,7 +144,11 @@ final class Writer implements Opcodes {
 
     /** Null if the function may give something else for the same arguments, or if this is no function. */
     Answers answers() {
-        return this.callable && Tree.call(this.function, "getReturnType") != null ? Answers.of(this.items, this.parameters.size(), this.skript) : null;
+        // where the code ends and Skript's tree goes on, nobody has looked at what comes then
+        if (!this.callable || Tree.call(this.function, "getReturnType") == null || this.steps.values().stream().anyMatch(step -> step.kind == Kind.LEAVE || step.kind == Kind.WALK)) {
+            return null;
+        }
+        return Answers.of(this.items, this.parameters.size(), this.skript);
     }
 
     /** Whether the first line leaves for the tree already. */
@@ -228,8 +236,10 @@ final class Writer implements Opcodes {
 
     /** What a line looks at itself. A section looks at its condition or its list, not at the lines in it. */
     List<Object> parts(final Object item) {
+        if (this.simpleName(item).equals("SecConditional")) {
+            return Conditions.each(item);
+        }
         final Object part = switch (this.simpleName(item)) {
-            case "SecConditional" -> Tree.get(item, "conditional");
             case "SecLoop" -> Tree.get(item, "expression");
             case "EffReturn" -> Tree.get(item, "value");
             case "EffExit", "EffContinue" -> null;
@@ -241,8 +251,8 @@ final class Writer implements Opcodes {
     /** The name of one of the classes that are known here, else "". */
     String simpleName(final Object of) {
         final Class<?> type = of.getClass();
-        final String name = type.getName();
-        return type.getClassLoader() == this.skript && Known.is(name) ? name.substring(name.lastIndexOf('.') + 1) : "";
+        final String name = this.version.sameAs(type.getName());
+        return type.getClassLoader() == this.skript && (this.version.known().contains(name) || this.version.known().contains(type.getName())) ? name.substring(name.lastIndexOf('.') + 1) : "";
     }
 
     private Step step(final Object item) {
@@ -263,7 +273,7 @@ final class Writer implements Opcodes {
                 }
                 final Object first = Tree.get(section, "first");
                 final Object then = first == null ? after : first;
-                return parsed || Tree.get(item, "conditional") == null ? new Step(Kind.GO, then, null) : new Step(Kind.IF, then, next);
+                return parsed || Conditions.of(item) == null ? new Step(Kind.GO, then, null) : new Step(Kind.IF, then, next);
             }
             case "SecLoop" -> {
                 if (Tree.is(item, "iterableSingle") || this.peeked.contains(item)) {
@@ -274,7 +284,7 @@ final class Writer implements Opcodes {
                 return new Step(Kind.LOOP, first == null ? Tree.call(item, "getNext") : first, Tree.call(item, "getActualNext"));
             }
             case "EffExit" -> {
-                final Object outer = Tree.get(item, "outerSection");
+                final Object outer = Exits.outer(item);
                 if (outer == null) {
                     return this.exits(item) ? new Step(Kind.EXIT, null, null) : new Step(Kind.LEAVE, null, null);
                 }
@@ -285,7 +295,7 @@ final class Writer implements Opcodes {
                 return this.exits(item) ? new Step(Kind.EXIT, Tree.get(item, "loop"), null) : new Step(Kind.LEAVE, null, null);
             }
             case "EffReturn" -> {
-                return this.exits(item) ? new Step(Kind.RETURN, Tree.call(Tree.get(item, "handler"), "getNext"), null) : new Step(Kind.LEAVE, null, null);
+                return this.exits(item) ? new Step(Kind.RETURN, Exits.afterReturn(item), null) : new Step(Kind.LEAVE, null, null);
             }
             default -> {
                 final Class<?> type = item.getClass();
@@ -311,7 +321,7 @@ final class Writer implements Opcodes {
 
     /** Whether all sections that a line ends are ones that run here. */
     private boolean exits(final Object item) {
-        for (final Object section : (List<?>) Tree.get(item, "sectionsToExit")) {
+        for (final Object section : Exits.of(item)) {
             if (!this.simpleName(section).equals("SecLoop") || Tree.is(section, "iterableSingle") || this.peeked.contains(section)) {
                 return false;
             }
@@ -342,11 +352,17 @@ final class Writer implements Opcodes {
     }
 
     static Object[] parameters(final Object function) {
+        if (Releases.now().argumentsByPlace()) {
+            return (Object[]) Tree.call(function, "getParameters");
+        }
         final Object all = Tree.call(Tree.call(Tree.call(function, "getSignature"), "parameters"), "all");
         return all instanceof final Object[] array ? array : ((java.util.Collection<?>) all).toArray();
     }
 
     static boolean plain(final Object parameter) {
+        if (Releases.now().argumentsByPlace()) {
+            return Tree.is(parameter, "single") && !Tree.is(parameter, "keyed");
+        }
         if (!(Boolean) Tree.call(parameter, "isSingle")) {
             return false;
         }
@@ -399,9 +415,9 @@ final class Writer implements Opcodes {
                 if (this.isProperty(expression)) {
                     return this.isOne(Tree.get(expression, "expr"));
                 }
-                // what Skript itself brings keeps to what it says; an addon may not
+                // what Skript itself brings keeps to what it says, but for those that Singles knows; an addon may not
                 return expression.getClass().getClassLoader() == this.skript && !this.isLiteral(expression)
-                    && (Boolean) Tree.call(expression, "isSingle") && (Boolean) Tree.call(expression, "getAnd");
+                    && (Boolean) Tree.call(expression, "isSingle") && (Boolean) Tree.call(expression, "getAnd") && Singles.isTrue(this, expression);
             }
         }
     }
@@ -689,7 +705,7 @@ final class Writer implements Opcodes {
                         this.to.visitJumpInsn(IFEQ, this.at(step.otherwise));
                     }
                     case IF -> {
-                        this.truth(Tree.get(item, "conditional"));
+                        this.truth(Conditions.of(item));
                         this.to.visitJumpInsn(IFEQ, this.at(step.otherwise));
                     }
                     case LOOP -> this.loop(item, step);
@@ -727,7 +743,7 @@ final class Writer implements Opcodes {
         }
 
         private void exit(final Object item) {
-            for (final Object section : (List<?>) Tree.get(item, "sectionsToExit")) {
+            for (final Object section : Exits.of(item)) {
                 this.endLoop(section, this.run.get(section));
             }
         }
@@ -1005,14 +1021,20 @@ final class Writer implements Opcodes {
                     }
                     final Label nothing = new Label();
                     final Label same = new Label();
+                    final Label empty = new Label();
                     final Label other = new Label();
                     this.value(changer);
                     this.check(changer);
-                    this.invoke(TRIGGER, "weft$copy", "(Ljava/lang/Object;)Ljava/lang/Object;");
                     final int by = this.free++;
                     this.to.visitInsn(DUP);
                     this.to.visitVarInsn(ASTORE, by);
                     this.to.visitJumpInsn(IFNULL, nothing);
+                    this.to.visitVarInsn(ALOAD, by);
+                    this.invoke(TRIGGER, "weft$copy", "(Ljava/lang/Object;)Ljava/lang/Object;");
+                    this.to.visitInsn(DUP);
+                    this.to.visitVarInsn(ASTORE, by);
+                    // a slot with nothing in it is a value, and what Skript does with that is up to Skript: it fails
+                    this.to.visitJumpInsn(IFNULL, empty);
                     this.raw(changed);
                     this.to.visitVarInsn(ALOAD, by);
                     this.constant(operator(Writer.this.skript, mode.equals("ADD") ? "ADDITION" : "SUBTRACTION"), "org/skriptlang/skript/lang/arithmetic/Operator");
@@ -1027,6 +1049,7 @@ final class Writer implements Opcodes {
                     this.to.visitJumpInsn(GOTO, nothing);
                     this.to.visitLabel(other);
                     this.to.visitInsn(POP);
+                    this.to.visitLabel(empty);
                     final Elements.Uses uses = Writer.this.elements.of(changed);
                     this.flush(uses);
                     this.constant(changed, EXPRESSION);
@@ -1228,7 +1251,7 @@ final class Writer implements Opcodes {
                     this.to.visitMethodInsn(INVOKEVIRTUAL, PROPERTY, "weft$of", "(L" + EVENT + ";Ljava/lang/Object;)Ljava/lang/Object;", false);
                 }
                 case "EventValueExpression" -> {
-                    if (!Tree.is(expression, "single")) {
+                    if (!(Boolean) Tree.call(expression, "isSingle")) {
                         this.ask(expression);
                         return;
                     }
@@ -1254,6 +1277,11 @@ final class Writer implements Opcodes {
                         this.to.visitInsn(Tree.is(expression, "isIndex") ? ICONST_1 : ICONST_0);
                         this.invoke(TRIGGER, "weft$looped", "(Ljava/lang/Object;Z)Ljava/lang/Object;");
                     }
+                    final Object declared = Tree.call(expression, "getReturnType");
+                    if (declared != Object.class) {
+                        this.constant(declared, "java/lang/Class");
+                        this.invoke(TRIGGER, "weft$stored", "(Ljava/lang/Object;Ljava/lang/Class;)Ljava/lang/Object;");
+                    }
                 }
                 case "ExprDefaultValue" -> {
                     if (!Writer.this.isOne(expression)) {
@@ -1267,6 +1295,7 @@ final class Writer implements Opcodes {
                     this.to.visitInsn(POP);
                     this.value(Tree.get(expression, "defaultValues"));
                     this.to.visitLabel(there);
+                    this.chosen(expression);
                 }
                 case "ExprTernary" -> {
                     if (!Writer.this.isOne(expression)) {
@@ -1282,6 +1311,7 @@ final class Writer implements Opcodes {
                     this.to.visitLabel(not);
                     this.value(Tree.get(expression, "ifFalse"));
                     this.to.visitLabel(done);
+                    this.chosen(expression);
                 }
                 case "ExprArithmetic" -> this.calculation(Tree.get(expression, "arithmeticGettable"));
                 case "ExprNow" -> {
@@ -1309,8 +1339,9 @@ final class Writer implements Opcodes {
                     }
                     if (Writer.this.isProperty(expression) && Writer.this.isOne(expression)) {
                         this.value(Tree.get(expression, "expr"));
-                        this.constant(expression, CONVERTER);
-                        this.invoke(TRIGGER, "weft$convert", "(Ljava/lang/Object;L" + CONVERTER + ";)Ljava/lang/Object;");
+                        final boolean old = Writer.this.version.oldConverters();
+                        this.constant(expression, old ? SIMPLE_PROPERTY : CONVERTER);
+                        this.invoke(TRIGGER, old ? "weft$property" : "weft$convert", "(Ljava/lang/Object;L" + (old ? SIMPLE_PROPERTY : CONVERTER) + ";)Ljava/lang/Object;");
                     } else {
                         this.ask(expression);
                     }
@@ -1389,13 +1420,25 @@ final class Writer implements Opcodes {
         }
 
         private void typed(final Class<?>[] types) {
+            this.typed(types, "weft$typed");
+        }
+
+        /** What becomes of the value that one of these chose, see {@link Line#ofChosen}. */
+        private void chosen(final Object expression) {
+            final String by = Writer.this.version.ofChosen();
+            if (by != null) {
+                this.typed((Class<?>[]) Tree.get(expression, "types"), by);
+            }
+        }
+
+        private void typed(final Class<?>[] types, final String by) {
             for (final Class<?> type : types) {
                 if (type == Object.class) {
                     return;
                 }
             }
             this.constant(types, "[Ljava/lang/Class;");
-            this.invoke(TRIGGER, "weft$typed", "(Ljava/lang/Object;[Ljava/lang/Class;)Ljava/lang/Object;");
+            this.invoke(TRIGGER, by, "(Ljava/lang/Object;[Ljava/lang/Class;)Ljava/lang/Object;");
         }
 
         /** Leaves a text. */
@@ -1442,7 +1485,7 @@ final class Writer implements Opcodes {
             }
             final Object left = Tree.get(part, "left");
             final Object right = Tree.get(part, "right");
-            final Object info = Tree.get(part, "operationInfo");
+            final Object info = operation(part);
             final Label none = new Label();
             final Label done = new Label();
             this.calculation(left);
@@ -1487,54 +1530,52 @@ final class Writer implements Opcodes {
 
         /** Calls a function and leaves what it returns, not converted yet. Jumps with an empty stack if it has to be done as before. */
         private boolean function(final Object reference, final Label slow) {
-            if (!reference.getClass().getName().equals(REFERENCE.replace('/', '.'))) {
+            if (!reference.getClass().getName().equals(Writer.this.version.reference().replace('/', '.'))) {
                 return false;
             }
-            Object function = Tree.get(reference, "cachedFunction");
+            final boolean byPlace = Writer.this.version.argumentsByPlace();
+            Object function = Calls.known(reference);
             if (function == null && Compiler.AT_ONCE) {
                 // looking for it is for the server thread alone
-                function = Tree.call(reference, "function");
+                function = Calls.find(reference);
             }
             if (function == null) {
                 Writer.this.missing.add(reference);
             }
-            final Map<?, ?> arguments = (Map<?, ?>) Tree.get(reference, "cachedArguments");
-            if (function == null || arguments == null || function.getClass().getClassLoader() != Writer.this.skript || callsAreEvents(Writer.this.skript)) {
+            if (function == null || function.getClass().getClassLoader() != Writer.this.skript || callsAreEvents(Writer.this.skript)) {
                 return false;
             }
             final Object[] wanted = parameters(function);
             if (wanted.length > MOST_PARAMETERS) {
                 return false;
             }
-            // by the names of the parameters; null for those that are not given
-            final Object[] given = new Object[wanted.length];
-            int found = 0;
+            if (!byPlace && !(Boolean) Tree.call(reference, "weft$is", function)) {
+                // the script with the function is gone, and until there is another one Skript asks for it each time
+                return false;
+            }
+            // null for those that are not given
+            final Object[] given = Calls.given(reference, wanted);
+            if (given == null) {
+                return false;
+            }
             for (int i = 0; i < wanted.length; ++i) {
                 if (!plain(wanted[i])) {
                     return false;
                 }
-                final Object argument = arguments.get(Tree.call(wanted[i], "name"));
-                if (argument != null) {
-                    ++found;
-                    given[i] = Tree.get(argument, "expression");
-                    if (!Writer.this.isOne(given[i])) {
-                        return false;
-                    }
+                if (given[i] == null ? byPlace && this.byDefault(wanted[i]) == null : !Writer.this.isOne(given[i])) {
+                    return false;
                 }
-            }
-            if (found != arguments.size()) {
-                return false;
             }
             final String type = function.getClass().getName();
             final String name = (String) Tree.call(function, "getName");
             final boolean script = type.equals("ch.njol.skript.lang.function.ScriptFunction");
-            final boolean floor = type.equals("org.skriptlang.skript.common.function.DefaultFunctionImpl") && name.equals("floor") && given.length == 1 && found == 1;
+            final boolean floor = isFloor(type, name) && given.length == 1 && given[0] != null;
             final boolean simple = type.startsWith("ch.njol.skript.classes.data.DefaultFunctions$") && Tree.extendsClass(function.getClass(), "ch.njol.skript.lang.function.SimpleJavaFunction")
                 && given.length >= 1 && given.length <= 2;
             if (!script && !floor && !simple) {
                 return false;
             }
-            if (simple) {
+            if (simple && !byPlace) {
                 for (final Object parameter : wanted) {
                     if (this.byDefault(parameter) == null && Tree.get(parameter, "def") != null) {
                         return false;
@@ -1542,9 +1583,9 @@ final class Writer implements Opcodes {
                 }
             }
             final Label fits = new Label();
-            this.constant(reference, REFERENCE);
+            this.constant(reference, Writer.this.version.reference());
             this.constant(function, OBJECT);
-            this.to.visitMethodInsn(INVOKEVIRTUAL, REFERENCE, "weft$is", "(Ljava/lang/Object;)Z", false);
+            this.to.visitMethodInsn(INVOKEVIRTUAL, Writer.this.version.reference(), "weft$is", "(Ljava/lang/Object;)Z", false);
             this.to.visitJumpInsn(IFNE, fits);
             // a script was loaded again, so this code is for a function that is not there any more
             this.constant(Writer.this.trigger, TRIGGER);
@@ -1560,8 +1601,8 @@ final class Writer implements Opcodes {
                 this.constant(function, FUNCTION + "SimpleJavaFunction");
                 this.number(given.length);
                 for (int i = 0; i < 2; ++i) {
-                    this.given(i < given.length ? given[i] : null);
-                    final Object otherwise = i < given.length ? this.byDefault(wanted[i]) : null;
+                    this.given(given, wanted, i, byPlace);
+                    final Object otherwise = !byPlace && i < given.length ? this.byDefault(wanted[i]) : null;
                     if (otherwise != null) {
                         this.constant(otherwise, OBJECT);
                         this.invoke(TRIGGER, "weft$orElse", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
@@ -1579,18 +1620,26 @@ final class Writer implements Opcodes {
             this.to.visitVarInsn(ALOAD, code);
             this.constant(function, FUNCTION + "Function");
             for (int i = 0; i < MOST_PARAMETERS; ++i) {
-                // the very same objects, as Skript hands them over. What is not there stays an unset variable
-                this.given(i < given.length ? given[i] : null);
+                this.given(given, wanted, i, byPlace);
             }
             this.invoke(TRIGGER, "weft$call", "(L" + CODE + ";L" + FUNCTION + "Function;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;");
             return true;
         }
 
-        private void given(final Object expression) {
-            if (expression == null) {
+        /**
+         * One of the values, as Skript hands them over: the very same objects or copies of them, see {@link Line#clonesArguments}, and what is not there stays an unset variable. In an older
+         * Skript, where the arguments are given by place, what is not written there has its own value already.
+         */
+        private void given(final Object[] given, final Object[] wanted, final int at, final boolean byPlace) {
+            if (at >= wanted.length || given[at] == null && !byPlace) {
                 this.to.visitInsn(ACONST_NULL);
+            } else if (given[at] == null) {
+                this.constant(this.byDefault(wanted[at]), OBJECT);
             } else {
-                this.value(expression);
+                this.value(given[at]);
+                if (Writer.this.version.clonesArguments()) {
+                    this.invoke("ch/njol/skript/registrations/Classes", "weft$clone", "(Ljava/lang/Object;)Ljava/lang/Object;");
+                }
             }
         }
 
@@ -1600,7 +1649,26 @@ final class Writer implements Opcodes {
 
         // --- conditions; each leaves 1 or 0
 
+        /** Asks one after the other until it is decided. */
+        private void all(final Object[] all, final boolean and) {
+            final Label decided = new Label();
+            final Label done = new Label();
+            for (final Object one : all) {
+                this.truth(one);
+                this.to.visitJumpInsn(and ? IFEQ : IFNE, decided);
+            }
+            this.to.visitInsn(and ? ICONST_1 : ICONST_0);
+            this.to.visitJumpInsn(GOTO, done);
+            this.to.visitLabel(decided);
+            this.to.visitInsn(and ? ICONST_0 : ICONST_1);
+            this.to.visitLabel(done);
+        }
+
         private void truth(final Object condition) {
+            if (condition instanceof final Conditions several) {
+                this.all(several.all(), !several.any());
+                return;
+            }
             ++Writer.this.known;
             final String name = Writer.this.simpleName(condition);
             if (name.equals("CompoundConditional")) {
@@ -1611,18 +1679,7 @@ final class Writer implements Opcodes {
                     return;
                 }
                 if (operator.equals("AND") || operator.equals("OR")) {
-                    final Label decided = new Label();
-                    final Label done = new Label();
-                    final boolean and = operator.equals("AND");
-                    for (final Object one : all) {
-                        this.truth(one);
-                        this.to.visitJumpInsn(and ? IFEQ : IFNE, decided);
-                    }
-                    this.to.visitInsn(and ? ICONST_1 : ICONST_0);
-                    this.to.visitJumpInsn(GOTO, done);
-                    this.to.visitLabel(decided);
-                    this.to.visitInsn(and ? ICONST_0 : ICONST_1);
-                    this.to.visitLabel(done);
+                    this.all(all, operator.equals("AND"));
                     return;
                 }
             } else if (Tree.extendsClass(condition.getClass(), "ch.njol.skript.lang.Condition")) {
@@ -1812,10 +1869,26 @@ final class Writer implements Opcodes {
     /** An addon wants an event for each call of a function. Code that did not ask first would be thrown away at its first call, again and again. */
     private static boolean callsAreEvents(final ClassLoader skript) {
         try {
+            if (Releases.now().argumentsByPlace()) {
+                return (Boolean) Class.forName(Releases.now().reference().replace('/', '.'), true, skript).getMethod("weft$asked").invoke(null);
+            }
             return Class.forName("ch.njol.skript.lang.function.Functions", true, skript).getField("callFunctionEvents").getBoolean(null);
         } catch (final ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** What a calculation does with its values, null if that depends on what they are. */
+    static Object operation(final Object chain) {
+        // an older Skript also has there what it found for the first values, see Kept
+        return Releases.now().keepsOperation() && (Tree.call(Tree.get(chain, "left"), "getReturnType") == Object.class || Tree.call(Tree.get(chain, "right"), "getReturnType") == Object.class) ? null
+            : Tree.get(chain, "operationInfo");
+    }
+
+    /** Whether this is Skript's own floor(). */
+    static boolean isFloor(final String type, final String name) {
+        // since 2.13 it is of the new kind
+        return name.equals("floor") && (type.startsWith("ch.njol.skript.classes.data.DefaultFunctions$") || type.equals("org.skriptlang.skript.common.function.DefaultFunctionImpl"));
     }
 
     /** An operator by the name of its constant. */

@@ -150,7 +150,13 @@ public class Trigger extends TriggerSection {
         final Object[] values = expression.getArray(event);
         final Object own = values.length == 0 ? null : values[0];
         Verify.check("skript.code", values.length <= 1 && (own == value || own != null && value != null && own.getClass() == value.getClass()
-            && (own.equals(value) || weft$shown(own).equals(weft$shown(value)) || weft$isNew(own))), () -> expression + ": " + value + ", Skript has " + own);
+            && (own.equals(value) || weft$isSameSlot(own, value) || weft$shown(own).equals(weft$shown(value)) || weft$isNew(own))), () -> expression + ": " + value + ", Skript has " + own);
+    }
+
+    /** Before both are written out: Skript 2.9 looks through all of its names with the lore of the item for that, which stopped a server with these checks for 13 seconds. */
+    @Add
+    private static boolean weft$isSameSlot(final Object own, final Object value) {
+        return own instanceof final Slot one && value instanceof final Slot other && one.isSameSlot(other) && java.util.Objects.equals(one.getItem(), other.getItem());
     }
 
     @Add
@@ -253,6 +259,15 @@ public class Trigger extends TriggerSection {
     @Add
     static Object weft$orDefault(final Object value, final Class<?> type) {
         return value == null ? Arithmetics.getDefaultValue(type) : value;
+    }
+
+    /** A loop-value goes through an array of the type that the looped list names. A calculation in that list may give another one, and then this fails. */
+    @Add
+    static Object weft$stored(final Object value, final Class<?> type) {
+        if (value != null && !type.isInstance(value)) {
+            throw new ArrayStoreException(value.getClass().getName());
+        }
+        return value;
     }
 
     @Add

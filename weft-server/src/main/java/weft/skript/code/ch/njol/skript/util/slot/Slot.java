@@ -5,4 +5,6 @@ import org.bukkit.inventory.ItemStack;
 public abstract class Slot {
 
     public abstract ItemStack getItem();
+
+    public abstract boolean isSameSlot(Slot other);
 }

@@ -95,7 +95,7 @@ public final class Compiler {
             final Object still = of.get();
             boolean found = false;
             for (final Object reference : still == null ? List.of() : references) {
-                found |= Tree.call(reference, "function") != null;
+                found |= Calls.find(reference) != null;
             }
             if (found) {
                 request(still);
@@ -183,6 +183,9 @@ public final class Compiler {
                     LOGGER.info("[Weft] {}: too long, {} bytes", Writer.describe(trigger), code.size());
                 }
                 return;
+            }
+            if (Weft.VERIFY) {
+                MembersCheck.look(code.file(), skript, describe(trigger));
             }
             final MethodHandles.Lookup hidden = lookup.defineHiddenClassWithClassData(code.file(), code.constants(), true);
             final Code made = (Code) hidden.findConstructor(hidden.lookupClass(), MethodType.methodType(void.class)).invoke();

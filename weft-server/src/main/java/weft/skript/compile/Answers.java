@@ -5,9 +5,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import weft.skript.Immutable;
+import weft.skript.line.Releases;
 
 /**
  * What a function of a script gave before, by its arguments. Scripts write numbers and bars with such functions, for every
@@ -33,6 +33,8 @@ public final class Answers {
     /** The calls of Skript's functions in it, and the functions they were for when the code was made. */
     public final Object[] references;
     public final Object[] functions;
+    /** Calculations that stay with what they found first. Empty in a newer Skript. */
+    private final Kept[] kept;
 
     private final int width;
     private Object[] table;
@@ -45,10 +47,11 @@ public final class Answers {
     /** Where the answer to the last question goes, below zero for nowhere. */
     private int at;
 
-    private Answers(final int parameters, final List<Object> references) {
+    private Answers(final int parameters, final List<Object> references, final List<Kept> kept) {
+        this.kept = kept.toArray(new Kept[0]);
         this.width = parameters + 1;
         this.references = references.toArray();
-        this.functions = references.stream().map(reference -> Tree.get(reference, "cachedFunction")).toArray();
+        this.functions = references.stream().map(Calls::known).toArray();
     }
 
     // --- the server thread
@@ -61,6 +64,9 @@ public final class Answers {
      */
     public Object get(final Object first, final Object second, final Object third, final Object fourth, final int accuracy, final boolean sensitive) {
         this.at = -1;
+        if (Kept.others(this.kept)) {
+            return null;
+        }
         if (this.rest > 0) {
             --this.rest;
             return null;
@@ -102,7 +108,7 @@ public final class Answers {
     /** What {@link #get} should have given. Nothing is kept if the function failed, or gave nothing. */
     public void keep(final int at, final Object first, final Object second, final Object third, final Object fourth, final Object answer) {
         final Object[] table = this.table;
-        if (at < 0 || table == null || answer == null || !fits(answer)) {
+        if (at < 0 || table == null || answer == null || !fits(answer) || Kept.others(this.kept)) {
             return;
         }
         final int width = this.width;
@@ -140,12 +146,13 @@ public final class Answers {
                 return null;
             }
         }
-        return new Answers(parameters, look.references);
+        return new Answers(parameters, look.references, look.kept);
     }
 
     private static final class Look {
         private final ClassLoader skript;
         private final List<Object> references = new ArrayList<>();
+        private final List<Kept> kept = new ArrayList<>();
         private final Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
 
         Look(final ClassLoader skript) {
@@ -154,12 +161,13 @@ public final class Answers {
 
         private String name(final Object of) {
             final Class<?> type = of.getClass();
-            return type.getClassLoader() == this.skript && Known.is(type.getName()) ? type.getSimpleName() : "";
+            final String name = Releases.now().sameAs(type.getName());
+            return type.getClassLoader() == this.skript && Known.is(name) ? name.substring(name.lastIndexOf('.') + 1) : "";
         }
 
         boolean line(final Object line) {
             return switch (this.name(line)) {
-                case "SecConditional" -> Tree.is(line, "parseIf") || Tree.get(line, "conditional") == null || this.holds(Tree.get(line, "conditional"));
+                case "SecConditional" -> Tree.is(line, "parseIf") || Conditions.each(line).stream().allMatch(this::holds);
                 case "SecLoop" -> !Tree.is(line, "iterableSingle") && this.list(Tree.get(line, "expression"));
                 case "EffReturn" -> this.value(Tree.get(line, "value"));
                 case "EffExit", "EffContinue" -> true;
@@ -202,8 +210,8 @@ public final class Answers {
                     // a text also becomes the world of that name, if there is one just now
                     Tree.get(expression, "converter").getClass().getClassLoader() == this.skript && calculated((Class<?>) Tree.get(expression, "to")) && this.value(Tree.get(expression, "source"));
                 case "ExprArithmetic" -> this.calculation(Tree.get(expression, "arithmeticGettable"));
-                case "ExprDefaultValue" -> this.value(Tree.get(expression, "values")) && this.value(Tree.get(expression, "defaultValues"));
-                case "ExprTernary" -> this.holds(Tree.get(expression, "condition")) && this.value(Tree.get(expression, "ifTrue")) && this.value(Tree.get(expression, "ifFalse"));
+                case "ExprDefaultValue" -> this.value(Tree.get(expression, "values")) && this.value(Tree.get(expression, "defaultValues")) && becomes(expression);
+                case "ExprTernary" -> this.holds(Tree.get(expression, "condition")) && this.value(Tree.get(expression, "ifTrue")) && this.value(Tree.get(expression, "ifFalse")) && becomes(expression);
                 case "ExprLoopValue" -> !Tree.get(expression, "selectedState").toString().equals("NEXT");
                 case "ExprFunctionCall" -> this.call(Tree.get(expression, "reference"));
                 default -> false;
@@ -218,12 +226,24 @@ public final class Answers {
             if (part.getClass().getName().equals("ch.njol.skript.expressions.arithmetic.ArithmeticExpressionInfo")) {
                 return this.value(Tree.get(part, "expression"));
             }
-            return part.getClass().getName().equals("ch.njol.skript.expressions.arithmetic.ArithmeticChain") && this.calculation(Tree.get(part, "left")) && this.calculation(Tree.get(part, "right"));
+            if (!part.getClass().getName().equals("ch.njol.skript.expressions.arithmetic.ArithmeticChain")) {
+                return false;
+            }
+            final Kept kept = Kept.of(part);
+            if (kept != null) {
+                this.kept.add(kept);
+            }
+            return this.calculation(Tree.get(part, "left")) && this.calculation(Tree.get(part, "right"));
+        }
+
+        /** Whether what becomes of the value that one of these chose only depends on the value, see {@link weft.skript.line.Line#ofChosen}. */
+        private static boolean becomes(final Object expression) {
+            return Releases.now().ofChosen() == null || Arrays.stream((Class<?>[]) Tree.get(expression, "types")).allMatch(type -> type == Object.class || calculated(type));
         }
 
         private boolean call(final Object reference) {
-            final Object function = Tree.get(reference, "cachedFunction");
-            final Object arguments = Tree.get(reference, "cachedArguments");
+            final Object function = Calls.known(reference);
+            final List<Object> arguments = Calls.all(reference);
             if (function == null || arguments == null || function.getClass().getClassLoader() != this.skript) {
                 return false;
             }
@@ -235,8 +255,8 @@ public final class Answers {
             if (this.seen.add(reference)) {
                 this.references.add(reference);
             }
-            for (final Object argument : ((Map<?, ?>) arguments).values()) {
-                if (!this.value(Tree.get(argument, "expression"))) {
+            for (final Object argument : arguments) {
+                if (!this.value(argument)) {
                     return false;
                 }
             }

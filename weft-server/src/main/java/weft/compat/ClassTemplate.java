@@ -4,13 +4,16 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -22,6 +25,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 /**
@@ -31,6 +35,9 @@ import org.objectweb.asm.tree.MethodNode;
  * names below a package of ours: {@code weft.skript.code.ch.njol.X} stands for {@code ch.njol.X}. A stand-in is never
  * loaded; only its class file is read, and the package is cut off from every name in it. Members without annotation say
  * what the class of the plugin has already.</p>
+ *
+ * <p>If releases of the plugin differ, there can be several packages of stand-ins, one for what all of them share and others for what some have instead. For a class
+ * that is in more than one, the members with annotation are put together: the more special one counts if both have it, and {@link Leave} takes one away.</p>
  */
 public final class ClassTemplate {
 
@@ -46,6 +53,13 @@ public final class ClassTemplate {
     public @interface Add {
     }
 
+    /** In a more special stand-in: what the common one has under this name does not get into the class. At the class: nothing of the common one does. */
+    @Retention(RetentionPolicy.CLASS)
+    @Target({ElementType.TYPE, ElementType.METHOD, ElementType.FIELD})
+    public @interface Leave {
+    }
+
+    private static final String LEAVE = Type.getDescriptor(Leave.class);
     private static final String REPLACE = Type.getDescriptor(Replace.class);
     private static final String ADD = Type.getDescriptor(Add.class);
     public static final String PREFIX = "weft$";
@@ -60,39 +74,17 @@ public final class ClassTemplate {
      * @return the class file of the plugin with the methods of the template
      */
     public static byte[] apply(final byte[] pluginClass, final byte[] template, final String prefix, final Map<String, String> renamed) {
-        final ClassNode from = new ClassNode();
-        final ClassReader reader = new ClassReader(template);
-        final String self = reader.getClassName();
-        final Set<String> lambdas = new HashSet<>();
-        reader.accept(new ClassVisitor(Opcodes.ASM9) {
-            @Override
-            public MethodVisitor visitMethod(final int access, final String name, final String descriptor, final String signature, final String[] exceptions) {
-                if ((access & Opcodes.ACC_SYNTHETIC) != 0 && name.startsWith("lambda$")) {
-                    lambdas.add(name);
-                }
-                return null;
-            }
-        }, ClassReader.SKIP_CODE);
-        reader.accept(new ClassRemapper(from, new Remapper() {
-            @Override
-            public String map(final String name) {
-                return name.startsWith(prefix) ? name.substring(prefix.length()) : name;
-            }
+        return apply(pluginClass, List.of(template), List.of(prefix), renamed);
+    }
 
-            @Override
-            public String mapMethodName(final String owner, final String name, final String descriptor) {
-                if (!owner.equals(self)) {
-                    return name;
-                }
-                if (lambdas.contains(name)) {
-                    return LAMBDA + name;
-                }
-                final boolean original = name.startsWith(PREFIX);
-                final String other = renamed.get(original ? name.substring(PREFIX.length()) : name);
-                return other == null ? name : original ? PREFIX + other : other;
-            }
-        }), ClassReader.SKIP_DEBUG);
-
+    /**
+     * The same with several stand-ins of one class.
+     *
+     * @param templates the most special first
+     * @param prefixes  all packages of stand-ins
+     */
+    public static byte[] apply(final byte[] pluginClass, final List<byte[]> templates, final List<String> prefixes, final Map<String, String> renamed) {
+        final ClassNode from = merged(templates, name -> original(name, prefixes), renamed);
         final ClassNode to = new ClassNode();
         new ClassReader(pluginClass).accept(to, 0);
         if (!to.name.equals(from.name)) {
@@ -141,6 +133,100 @@ public final class ClassTemplate {
         final ClassWriter writer = new ClassWriter(0);
         to.accept(writer);
         return writer.toByteArray();
+    }
+
+    /** Whether something gets into the class. */
+    public static boolean changes(final List<byte[]> templates, final List<String> prefixes) {
+        final ClassNode all = merged(templates, name -> original(name, prefixes), Map.of());
+        return all.fields.stream().anyMatch(field -> has(field.invisibleAnnotations, ADD))
+            || all.methods.stream().anyMatch(method -> has(method.invisibleAnnotations, ADD) || has(method.invisibleAnnotations, REPLACE));
+    }
+
+    /** What the most special stand-in says, and of the others the members with annotation that it does not have. */
+    public static ClassNode merged(final List<byte[]> templates, final UnaryOperator<String> names, final Map<String, String> renamed) {
+        final ClassNode out = read(templates.get(0), names, renamed, templates.size() == 1 ? LAMBDA : LAMBDA + "0$");
+        for (int i = 1; i < templates.size() && !has(out.invisibleAnnotations, LEAVE); ++i) {
+            final ClassNode next = read(templates.get(i), names, renamed, LAMBDA + i + '$');
+            if (!next.name.equals(out.name)) {
+                throw new IllegalStateException(next.name + " is not " + out.name);
+            }
+            final Set<String> taken = new HashSet<>();
+            out.fields.stream().filter(field -> isMarked(field.invisibleAnnotations)).forEach(field -> taken.add(field.name));
+            out.methods.stream().filter(method -> isMarked(method.invisibleAnnotations)).forEach(method -> taken.add(method.name + method.desc));
+            next.fields.stream().filter(field -> isMarked(field.invisibleAnnotations) && !taken.contains(field.name)).forEach(out.fields::add);
+            next.methods.stream().filter(method -> isMarked(method.invisibleAnnotations) && !taken.contains(method.name + method.desc)
+                || method.name.startsWith(LAMBDA) || method.name.equals("<clinit>")).forEach(out.methods::add);
+            out.invisibleAnnotations = next.invisibleAnnotations;
+        }
+        if (templates.size() > 1) {
+            // those of methods that are not taken may name what is not there
+            final Set<String> named = new HashSet<>();
+            final List<MethodNode> todo = new ArrayList<>(out.methods);
+            todo.removeIf(method -> method.name.startsWith(LAMBDA));
+            while (!todo.isEmpty()) {
+                for (final AbstractInsnNode instruction : todo.remove(todo.size() - 1).instructions) {
+                    if (instruction instanceof final InvokeDynamicInsnNode dynamic) {
+                        for (final Object argument : dynamic.bsmArgs) {
+                            if (argument instanceof final Handle handle && handle.getOwner().equals(out.name) && handle.getName().startsWith(LAMBDA) && named.add(handle.getName())) {
+                                out.methods.stream().filter(method -> method.name.equals(handle.getName())).forEach(todo::add);
+                            }
+                        }
+                    }
+                }
+            }
+            out.methods.removeIf(method -> method.name.startsWith(LAMBDA) && !named.contains(method.name));
+        }
+        return out;
+    }
+
+    private static ClassNode read(final byte[] template, final UnaryOperator<String> names, final Map<String, String> renamed, final String lambda) {
+        final ClassNode from = new ClassNode();
+        final ClassReader reader = new ClassReader(template);
+        final String self = reader.getClassName();
+        final Set<String> lambdas = new HashSet<>();
+        reader.accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(final int access, final String name, final String descriptor, final String signature, final String[] exceptions) {
+                if ((access & Opcodes.ACC_SYNTHETIC) != 0 && name.startsWith("lambda$")) {
+                    lambdas.add(name);
+                }
+                return null;
+            }
+        }, ClassReader.SKIP_CODE);
+        reader.accept(new ClassRemapper(from, new Remapper() {
+            @Override
+            public String map(final String name) {
+                return names.apply(name);
+            }
+
+            @Override
+            public String mapMethodName(final String owner, final String name, final String descriptor) {
+                if (!owner.equals(self)) {
+                    return name;
+                }
+                if (lambdas.contains(name)) {
+                    return lambda + name;
+                }
+                final boolean original = name.startsWith(PREFIX);
+                final String other = renamed.get(original ? name.substring(PREFIX.length()) : name);
+                return other == null ? name : original ? PREFIX + other : other;
+            }
+        }), ClassReader.SKIP_DEBUG);
+        return from;
+    }
+
+    private static boolean isMarked(final List<AnnotationNode> annotations) {
+        return has(annotations, REPLACE) || has(annotations, ADD) || has(annotations, LEAVE);
+    }
+
+    /** The class of the plugin that a name stands for, or the name itself. */
+    public static String original(final String name, final List<String> prefixes) {
+        for (final String prefix : prefixes) {
+            if (name.startsWith(prefix)) {
+                return name.substring(prefix.length());
+            }
+        }
+        return name;
     }
 
     /** The values of the added static fields are set first of all. Straight code only, so there are no frames to move. */

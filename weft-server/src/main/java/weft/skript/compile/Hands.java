@@ -6,6 +6,7 @@ import java.lang.invoke.MethodType;
 import org.bukkit.event.Event;
 import weft.skript.Changes;
 import weft.skript.Name;
+import weft.skript.line.Releases;
 
 /** What {@link Still} needs of Skript itself, whose classes the server cannot name. There is one for every Skript that was loaded. */
 final class Hands {
@@ -40,7 +41,7 @@ final class Hands {
         final Class<?> string = Class.forName("ch.njol.skript.lang.VariableString", true, skript);
         final Class<?> loop = Class.forName("ch.njol.skript.sections.SecLoop", true, skript);
         final Class<?> chain = Class.forName("ch.njol.skript.expressions.arithmetic.ArithmeticChain", true, skript);
-        final Class<?> reference = Class.forName("org.skriptlang.skript.common.function.FunctionReference", true, skript);
+        final Class<?> reference = Class.forName(Releases.now().reference().replace('/', '.'), true, skript);
         final Class<?> relation = Class.forName("org.skriptlang.skript.lang.comparator.Relation", true, skript);
         final Class<?> comparator = Class.forName("org.skriptlang.skript.lang.comparator.Comparator", true, skript);
         final Class<?> converter = Class.forName("org.skriptlang.skript.lang.converter.Converter", true, skript);
@@ -67,7 +68,8 @@ final class Hands {
         this.looped = general(lookup.findStatic(trigger, "weft$looped", MethodType.methodType(object, object, boolean.class)));
         this.start = general(lookup.findVirtual(loop, "weft$start", MethodType.methodType(LoopRun.class, Event.class)));
         this.end = general(lookup.findVirtual(loop, "weft$end", MethodType.methodType(void.class, LoopRun.class)));
-        this.functionEvents = lookup.findStaticGetter(Class.forName("ch.njol.skript.lang.function.Functions", true, skript), "callFunctionEvents", boolean.class);
+        this.functionEvents = Releases.now().argumentsByPlace() ? lookup.findStatic(reference, "weft$asked", MethodType.methodType(boolean.class))
+            : lookup.findStaticGetter(Class.forName("ch.njol.skript.lang.function.Functions", true, skript), "callFunctionEvents", boolean.class);
         this.check = general(lookup.findVirtual(Class.forName("ch.njol.skript.lang.Condition", true, skript), "check", MethodType.methodType(boolean.class, Event.class)));
         this.settings = general(lookup.findStatic(trigger, "weft$settings", MethodType.methodType(int.class)));
         this.isFunction = general(lookup.findVirtual(reference, "weft$is", MethodType.methodType(boolean.class, object)));
@@ -260,7 +262,7 @@ final class Hands {
         }
     }
 
-    /** Whether somebody wants to hear of every call of a function. */
+    /** Whether somebody wants to hear of every call of a function, or a setting leaves some out. */
     boolean functionEvents() {
         try {
             return (boolean) this.functionEvents.invokeExact();

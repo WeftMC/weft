@@ -5,14 +5,12 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import weft.skript.line.Line;
+import weft.skript.line.Releases;
 
 /** What the parts of a trigger have to do with its local variables and its loops. */
-final class Elements {
+public final class Elements {
 
-    /** Parts of Skript that ask for local variables, or change them, without an expression for it. */
-    private static final Set<String> BY_THEMSELVES = Set.of(
-        "ch.njol.skript.effects.EffCopy", "ch.njol.skript.effects.EffTransform", "ch.njol.skript.effects.EffTeleport", "ch.njol.skript.effects.Delay",
-        "ch.njol.skript.effects.IndeterminateDelay", "ch.njol.skript.lang.EffectSectionEffect", "ch.njol.skript.lang.ExpressionSection");
     /** Not looked into: these belong to the script or to Skript, not to the line. */
     private static final Set<String> NOT_OF_THE_LINE = Set.of(
         "org.skriptlang.skript.lang.script.Script", "ch.njol.skript.classes.ClassInfo", "ch.njol.skript.aliases.ItemType", "ch.njol.skript.aliases.ItemData",
@@ -80,7 +78,7 @@ final class Elements {
             || !first && Tree.extendsClass(type, "ch.njol.skript.lang.TriggerSection")) {
             return;
         }
-        if (BY_THEMSELVES.contains(name) || name.contains(".sections.") || name.contains("ExprSec") || Tree.extendsClass(type, "ch.njol.skript.util.AsyncEffect")) {
+        if (usesLocals(name, Releases.now()) || Tree.extendsClass(type, ASYNC)) {
             uses.all = true;
         }
         if (Tree.extendsClass(type, "ch.njol.skript.expressions.base.SectionExpression")) {
@@ -101,6 +99,14 @@ final class Elements {
             return;
         }
         Tree.children(at, child -> this.look(child, uses, seen, false));
+    }
+
+    /** These run later, and take the local variables with them. */
+    public static final String ASYNC = "ch.njol.skript.util.AsyncEffect";
+
+    /** Whether an element asks for local variables, or changes them, without an expression for it, as far as its name says. */
+    public static boolean usesLocals(final String name, final Line line) {
+        return line.usesLocals().contains(name) || name.contains(".sections.") || name.contains("ExprSec");
     }
 
     private void name(final Object text, final boolean list, final Uses uses) {

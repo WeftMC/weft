@@ -274,9 +274,11 @@ abstract class Part {
     /** The UUID of the player. */
     static final class Id extends Part {
         private final Part of;
+        private final boolean isText;
 
-        Id(final Part of) {
+        Id(final Part of, final boolean isText) {
             this.of = of;
+            this.isText = isText;
         }
 
         @Override
@@ -284,7 +286,8 @@ abstract class Part {
             if (this.of.of(sight) != sight.subject) {
                 throw Sight.STOP;
             }
-            return sight.subject.getUniqueId();
+            final java.util.UUID id = sight.subject.getUniqueId();
+            return this.isText ? id.toString() : id;
         }
     }
 
@@ -341,16 +344,20 @@ abstract class Part {
     static final class Default extends Part {
         private final Part value;
         private final Part otherwise;
+        private final Class<?>[] types;
 
-        Default(final Part value, final Part otherwise) {
+        /** @param types what the value has to be, null if it stays as it is */
+        Default(final Part value, final Part otherwise, final Class<?>[] types) {
             this.value = value;
             this.otherwise = otherwise;
+            this.types = types;
         }
 
         @Override
         Object of(final Sight sight) {
             final Object value = this.value.of(sight);
-            return value == null ? this.otherwise.of(sight) : value;
+            final Object chosen = value == null ? this.otherwise.of(sight) : value;
+            return this.types == null ? chosen : typed(chosen, this.types, sight);
         }
     }
 
@@ -358,16 +365,20 @@ abstract class Part {
         private final Part condition;
         private final Part first;
         private final Part second;
+        private final Class<?>[] types;
 
-        Choice(final Part condition, final Part first, final Part second) {
+        /** @param types what the value has to be, null if it stays as it is */
+        Choice(final Part condition, final Part first, final Part second, final Class<?>[] types) {
             this.condition = condition;
             this.first = first;
             this.second = second;
+            this.types = types;
         }
 
         @Override
         Object of(final Sight sight) {
-            return (this.condition.holds(sight) ? this.first : this.second).of(sight);
+            final Object chosen = (this.condition.holds(sight) ? this.first : this.second).of(sight);
+            return this.types == null ? chosen : typed(chosen, this.types, sight);
         }
     }
 
@@ -395,17 +406,28 @@ abstract class Part {
         private final boolean leftIsChain;
         /** ADDITION, SUBTRACTION, MULTIPLICATION or DIVISION of numbers as Skript does it, else something else. */
         private final String operator;
+        private final Kept kept;
+        private final Object ofNumbers;
 
-        Calculation(final Object chain, final Part left, final Part right, final boolean leftIsChain, final String operator) {
+        /**
+         * @param kept      what it stays with, null if it looks for its operation each time, see {@link weft.skript.line.Line#keepsOperation}
+         * @param ofNumbers the operation that it has to have then
+         */
+        Calculation(final Object chain, final Part left, final Part right, final boolean leftIsChain, final String operator, final Kept kept, final Object ofNumbers) {
             this.chain = chain;
             this.left = left;
             this.right = right;
             this.leftIsChain = leftIsChain;
             this.operator = operator;
+            this.kept = kept;
+            this.ofNumbers = ofNumbers;
         }
 
         @Override
         Object of(final Sight sight) {
+            if (this.kept != null && (this.ofNumbers == null || this.kept.operation != this.ofNumbers)) {
+                throw Sight.STOP;
+            }
             final Object first = this.left.of(sight);
             if (first == null && this.leftIsChain) {
                 return null;
@@ -437,7 +459,8 @@ abstract class Part {
             }
             final Object one = sight.exact(first);
             final Object other = sight.exact(second);
-            if (one == sight.subject || other == sight.subject) {
+            // without a value it would look for another operation, and keep that
+            if (one == sight.subject || other == sight.subject || this.kept != null && !(one instanceof Number && other instanceof Number)) {
                 throw Sight.STOP;
             }
             final Object result = sight.hands.calculate(this.chain, one, other);

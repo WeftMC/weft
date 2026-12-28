@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
+import weft.skript.line.Line;
+import weft.skript.line.Releases;
 
 /** Looks into the tree that Skript has made of a script. The server cannot name its classes, and most of it is private. */
 final class Tree {
@@ -17,7 +19,8 @@ final class Tree {
     private Tree() {
     }
 
-    static Object get(final Object target, final String field) {
+    static Object get(final Object target, final String name) {
+        final String field = here(target.getClass(), name);
         for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
             for (final Field candidate : type.getDeclaredFields()) {
                 if (candidate.getName().equals(field) && !Modifier.isStatic(candidate.getModifiers())) {
@@ -30,7 +33,36 @@ final class Tree {
                 }
             }
         }
-        throw new IllegalStateException("no field " + field + " in " + target.getClass());
+        final Object value = instead(target.getClass(), name);
+        if (value == null) {
+            throw new IllegalStateException("no field " + field + " in " + target.getClass());
+        }
+        return value;
+    }
+
+    /** The name that a member has in the Skript that is loaded, see {@link Line#others}. */
+    private static String here(final Class<?> of, final String name) {
+        final Map<String, String> others = Releases.now().others();
+        if (!others.isEmpty()) {
+            for (Class<?> type = of; type != null; type = type.getSuperclass()) {
+                final String other = others.get(type.getSimpleName() + '.' + name);
+                if (other != null) {
+                    return other;
+                }
+            }
+        }
+        return name;
+    }
+
+    /** What stands for a member that is not there in the Skript that is loaded, see {@link Line#lacks}. Null if it is missed by mistake. */
+    private static Object instead(final Class<?> of, final String name) {
+        for (Class<?> type = of; type != null; type = type.getSuperclass()) {
+            final Object value = Releases.now().lacks().get(type.getSimpleName() + '.' + name);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
     }
 
     static boolean is(final Object target, final String field) {
@@ -50,9 +82,14 @@ final class Tree {
         return null;
     }
 
-    static Object call(final Object target, final String method, final Object... arguments) {
+    static Object call(final Object target, final String name, final Object... arguments) {
+        final String method = here(target.getClass(), name);
         final Method found = method(target.getClass(), method, arguments);
         if (found == null) {
+            final Object value = arguments.length == 0 ? instead(target.getClass(), name) : null;
+            if (value != null) {
+                return value;
+            }
             throw new IllegalStateException("no method " + method + " in " + target.getClass());
         }
         try {

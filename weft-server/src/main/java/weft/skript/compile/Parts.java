@@ -106,7 +106,7 @@ final class Parts {
                 line.kind = Lines.Kind.IF;
             }
             case IF -> {
-                line.part = this.condition(Tree.get(item, "conditional"));
+                line.part = this.condition(Conditions.of(item));
                 line.kind = Lines.Kind.IF;
             }
             case LOOP -> {
@@ -125,7 +125,7 @@ final class Parts {
                 line.at = this.loops.computeIfAbsent(item, i -> this.loops.size());
             }
             case EXIT -> {
-                line.ends = (List<?>) Tree.get(item, "sectionsToExit");
+                line.ends = Exits.of(item);
                 line.kind = Lines.Kind.EXIT;
             }
             case RETURN -> {
@@ -181,7 +181,7 @@ final class Parts {
 
     /** The full name of a class of Skript, else "". */
     private String simple(final Object of) {
-        return of == null || of.getClass().getClassLoader() != this.skript ? "" : of.getClass().getName();
+        return of == null || of.getClass().getClassLoader() != this.skript ? "" : this.writer.version.sameAs(of.getClass().getName());
     }
 
     private Part.Local local(final Object variable) {
@@ -277,6 +277,10 @@ final class Parts {
                 final Integer at = this.loops.get(loop);
                 return state.equals("NEXT") || at == null ? null : new Part.Looped(at, state.equals("PREVIOUS"), Tree.is(expression, "isKeyedLoop"), Tree.is(expression, "isIndex"));
             }
+            case "ExprCoordinate" -> {
+                final int axis = (Integer) Tree.get(expression, "axis");
+                return new Part.Coordinate(new Part.Place(this.value(Tree.get(expression, "expr"))), axis == 0 ? Moving.X : axis == 1 ? Moving.Y : Moving.Z);
+            }
             case "PropExprWXYZ" -> {
                 final int probe = switch (Tree.get(expression, "axis").toString().toUpperCase(java.util.Locale.ENGLISH)) {
                     case "X" -> Moving.X;
@@ -290,7 +294,7 @@ final class Parts {
                 return new Part.Coordinate(this.value(Tree.get(expression, "expr")), Tree.is(expression, "usesYaw") ? Moving.YAW : Moving.PITCH);
             }
             case "ExprUUID" -> {
-                return new Part.Id(this.value(Tree.get(expression, "expr")));
+                return new Part.Id(this.value(Tree.get(expression, "expr")), this.writer.version.idIsText());
             }
             case "ExprWorld" -> {
                 return this.writer.isOne(Tree.get(expression, "expr")) ? new Part.WorldOf(this.value(Tree.get(expression, "expr"))) : null;
@@ -302,10 +306,11 @@ final class Parts {
                 return this.block(Tree.get(expression, "expr"));
             }
             case "ExprDefaultValue" -> {
-                return this.writer.isOne(expression) ? new Part.Default(this.value(Tree.get(expression, "values")), this.value(Tree.get(expression, "defaultValues"))) : null;
+                return this.writer.isOne(expression) ? new Part.Default(this.value(Tree.get(expression, "values")), this.value(Tree.get(expression, "defaultValues")), this.typesOfChosen(expression)) : null;
             }
             case "ExprTernary" -> {
-                return this.writer.isOne(expression) ? new Part.Choice(this.condition(Tree.get(expression, "condition")), this.value(Tree.get(expression, "ifTrue")), this.value(Tree.get(expression, "ifFalse"))) : null;
+                return this.writer.isOne(expression) ? new Part.Choice(this.condition(Tree.get(expression, "condition")), this.value(Tree.get(expression, "ifTrue")), this.value(Tree.get(expression, "ifFalse")),
+                    this.typesOfChosen(expression)) : null;
             }
             case "ExprArithmetic" -> {
                 return this.calculation(Tree.get(expression, "arithmeticGettable"));
@@ -335,7 +340,7 @@ final class Parts {
         final Object way = Tree.get(source, "val$dirs");
         final Part place = new Part.Place(this.value(Tree.get(source, "val$locs")));
         final String type = this.simple(way);
-        if (type.equals("ch.njol.skript.literals.LitAt")) {
+        if (type.equals("ch.njol.skript.literals.LitAt") || type.equals("ch.njol.skript.expressions.LitAt")) {
             return new Part.BlockNear(place, 0.0, 0.0, 0.0);
         }
         if (type.equals("ch.njol.skript.expressions.ExprDirection") && Tree.get(way, "direction") instanceof final Vector direction && Tree.get(way, "next") == null) {
@@ -358,64 +363,69 @@ final class Parts {
         final Object left = Tree.get(part, "left");
         final Object operator = Tree.get(part, "operator");
         String name = "";
+        final Object ofNumbers = this.ofNumbers(operator);
         for (final String one : List.of("ADDITION", "SUBTRACTION", "MULTIPLICATION", "DIVISION")) {
-            if (Writer.operator(this.skript, one) == operator && this.isPlain(operator, part)) {
+            if (Writer.operator(this.skript, one) == operator && isPlain(ofNumbers, part)) {
                 name = one;
             }
         }
-        return new Part.Calculation(part, this.calculation(left), this.calculation(Tree.get(part, "right")), left.getClass() == part.getClass(), name);
+        return new Part.Calculation(part, this.calculation(left), this.calculation(Tree.get(part, "right")), left.getClass() == part.getClass(), name,
+            Kept.of(part), ofNumbers);
+    }
+
+    /** What calculates two numbers, null for nothing. */
+    private Object ofNumbers(final Object operator) {
+        try {
+            final Class<?> arithmetics = Class.forName("org.skriptlang.skript.lang.arithmetic.Arithmetics", true, this.skript);
+            final Object info = arithmetics.getMethod("getOperationInfo", operator.getClass(), Class.class, Class.class).invoke(null, operator, Double.class, Double.class);
+            return info == null ? null : Tree.call(info, "operation");
+        } catch (final ReflectiveOperationException e) {
+            return null;
+        }
     }
 
     /** Whether two numbers are calculated by what Skript itself has for them. */
-    private boolean isPlain(final Object operator, final Object chain) {
-        try {
-            final Class<?> arithmetics = Class.forName("org.skriptlang.skript.lang.arithmetic.Arithmetics", true, this.skript);
-            final java.lang.reflect.Method find = arithmetics.getMethod("getOperationInfo", operator.getClass(), Class.class, Class.class);
-            final Object info = find.invoke(null, operator, Double.class, Double.class);
-            final Object own = Tree.get(chain, "operationInfo");
-            final Object operation = info == null ? null : Tree.call(info, "operation");
-            return operation != null && operation.getClass().getName().startsWith("ch.njol.skript.classes.data.DefaultOperations$")
-                && (own == null || Tree.call(own, "operation") == operation);
-        } catch (final ReflectiveOperationException e) {
-            return false;
-        }
+    private static boolean isPlain(final Object ofNumbers, final Object chain) {
+        final Object own = Writer.operation(chain);
+        return ofNumbers != null && ofNumbers.getClass().getName().startsWith("ch.njol.skript.classes.data.DefaultOperations$") && (own == null || Tree.call(own, "operation") == ofNumbers);
+    }
+
+    /** What the value that one of these chose has to be, null if it stays as it is. */
+    private Class<?>[] typesOfChosen(final Object expression) {
+        return this.writer.version.ofChosen() == null ? null : (Class<?>[]) Tree.get(expression, "types");
     }
 
     private Part call(final Object reference, final Class<?>[] types) {
-        if (!this.simple(reference).equals("org.skriptlang.skript.common.function.FunctionReference")) {
+        if (!this.simple(reference).equals(this.writer.version.reference().replace('/', '.'))) {
             return null;
         }
-        final Object function = Tree.get(reference, "cachedFunction");
-        final Map<?, ?> arguments = (Map<?, ?>) Tree.get(reference, "cachedArguments");
-        if (function == null || arguments == null || function.getClass().getClassLoader() != this.skript) {
+        final Object function = Calls.known(reference);
+        if (function == null || function.getClass().getClassLoader() != this.skript) {
             return null;
         }
         final Object[] wanted = Writer.parameters(function);
+        final Object[] arguments = Calls.given(reference, wanted);
+        if (arguments == null) {
+            return null;
+        }
         final Part[] given = new Part[wanted.length];
         final List<String> names = new ArrayList<>();
-        int found = 0;
         for (int i = 0; i < wanted.length; ++i) {
             if (!Writer.plain(wanted[i])) {
                 return null;
             }
             final String name = (String) Tree.call(wanted[i], "name");
             names.add(this.writer.insensitive ? name.toLowerCase(java.util.Locale.ENGLISH) : name);
-            final Object argument = arguments.get(name);
-            if (argument != null) {
-                ++found;
-                final Object expression = Tree.get(argument, "expression");
-                if (!this.writer.isOne(expression)) {
+            if (arguments[i] != null) {
+                if (!this.writer.isOne(arguments[i])) {
                     return null;
                 }
-                given[i] = this.value(expression);
+                given[i] = this.value(arguments[i]);
             }
-        }
-        if (found != arguments.size()) {
-            return null;
         }
         final String type = this.simple(function);
         final String name = (String) Tree.call(function, "getName");
-        if (type.equals("org.skriptlang.skript.common.function.DefaultFunctionImpl") && name.equals("floor") && given.length == 1 && found == 1) {
+        if (Writer.isFloor(type, name) && given.length == 1 && given[0] != null) {
             return new Part.Floor(given[0]);
         }
         if (type.startsWith("ch.njol.skript.classes.data.DefaultFunctions$") && Tree.extendsClass(function.getClass(), "ch.njol.skript.lang.function.SimpleJavaFunction") && PLAIN.contains(name)
@@ -484,6 +494,7 @@ final class Parts {
 
     private long slotsOfCondition(final Object condition) {
         return switch (this.simple(condition)) {
+            case "ch.njol.skript.conditions.CondContains" -> ItemTest.isConstant(this.writer, Tree.get(condition, "items")) ? this.slotsOf(Tree.get(condition, "containers")) : 0L;
             case "org.skriptlang.skript.common.properties.conditions.PropCondContains" -> ItemTest.isConstant(this.writer, Tree.get(condition, "needles")) ? this.slotsOf(Tree.get(condition, "haystack")) : 0L;
             case "ch.njol.skript.conditions.CondIsSet" -> this.slotsOf(Tree.get(condition, "expr"));
             case "ch.njol.skript.conditions.CondCompare" -> Tree.get(condition, "third") == null && ItemTest.isPlainItem(this.writer, Tree.get(condition, "second")) ? this.slotsOf(Tree.get(condition, "first")) : 0L;
@@ -493,7 +504,7 @@ final class Parts {
 
     private long slotsOf(final Object expression) {
         return switch (this.simple(expression)) {
-            case "org.skriptlang.skript.common.properties.expressions.PropExprName" -> this.slotsOf(Tree.get(expression, "expr"));
+            case "org.skriptlang.skript.common.properties.expressions.PropExprName", "ch.njol.skript.expressions.ExprName" -> this.slotsOf(Tree.get(expression, "expr"));
             case "ch.njol.skript.expressions.ExprLore" -> Tree.get(expression, "lineNumber") == null || ItemTest.isConstant(this.writer, Tree.get(expression, "lineNumber")) ? this.slotsOf(Tree.get(expression, "item")) : 0L;
             case "ch.njol.skript.lang.util.ConvertedExpression" -> this.slotsOf(Tree.get(expression, "source"));
             case "ch.njol.skript.expressions.ExprLoopValue" -> this.itemLoops.contains(Tree.get(expression, "loop")) && Tree.get(expression, "selectedState").toString().equals("CURRENT")
@@ -504,6 +515,9 @@ final class Parts {
     }
 
     private Part knownCondition(final Object condition) {
+        if (condition instanceof final Conditions several) {
+            return this.all(several.all(), !several.any());
+        }
         final String type = this.simple(condition);
         switch (type.substring(type.lastIndexOf('.') + 1)) {
             case "CompoundConditional" -> {
@@ -515,11 +529,7 @@ final class Parts {
                 if (!operator.equals("AND") && !operator.equals("OR")) {
                     return null;
                 }
-                final Part[] parts = new Part[all.length];
-                for (int i = 0; i < parts.length; ++i) {
-                    parts[i] = this.condition(all[i]);
-                }
-                return new Part.All(parts, operator.equals("AND"));
+                return this.all(all, operator.equals("AND"));
             }
             case "CondIsSet" -> {
                 final Object expression = Tree.get(condition, "expr");
@@ -549,6 +559,14 @@ final class Parts {
                 return null;
             }
         }
+    }
+
+    private Part all(final Object[] all, final boolean and) {
+        final Part[] parts = new Part[all.length];
+        for (int i = 0; i < parts.length; ++i) {
+            parts[i] = this.condition(all[i]);
+        }
+        return new Part.All(parts, and);
     }
 
     private Part flag(final Object condition, final int flag) {
