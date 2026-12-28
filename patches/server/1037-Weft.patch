@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Echo <147285862+jayden0903@users.noreply.github.com>
-Date: Mon, 28 Dec 2026 18:14:03 +0900
+Date: Mon, 28 Dec 2026 21:47:33 +0900
 Subject: [PATCH] Weft
 
 The changes of Weft to the server for Minecraft 1.20.1, all in one patch.
@@ -13434,7 +13434,7 @@ index 3d2fa2466fe40e0b9d7749498684587a11dfa80a..7024900e5719810456a8fa6cd78940ca
 +    // Weft end - shared shapes
  }
 diff --git a/src/main/java/io/papermc/paper/world/ChunkEntitySlices.java b/src/main/java/io/papermc/paper/world/ChunkEntitySlices.java
-index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308ea63dae0c 100644
+index 7e8dc9e8f381abfdcce2746edc93122d623622d1..0f2ed53cfd8d63ad0a7fedc765e1070a9041a914 100644
 --- a/src/main/java/io/papermc/paper/world/ChunkEntitySlices.java
 +++ b/src/main/java/io/papermc/paper/world/ChunkEntitySlices.java
 @@ -3,8 +3,6 @@ package io.papermc.paper.world;
@@ -13615,7 +13615,15 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
          this.preventStatusUpdates = prev;
      }
  
-@@ -204,7 +301,9 @@ public final class ChunkEntitySlices {
+@@ -192,6 +289,7 @@ public final class ChunkEntitySlices {
+         for (int i = 0, size = this.entities.size(); i < size; ++i) {
+             final Entity entity = entities[i];
+ 
++            weft.area.Gate.changesLists(entity); // Weft - areas - before its status is written, and also if it stays as visible as it was: entityStatusChange asks only if that changes
+             final Visibility oldVisibility = EntityLookup.getEntityStatus(entity);
+             entity.chunkStatus = status;
+             final Visibility newVisibility = EntityLookup.getEntityStatus(entity);
+@@ -204,7 +302,9 @@ public final class ChunkEntitySlices {
          if (!this.entities.add(entity)) {
              return false;
          }
@@ -13625,7 +13633,7 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
          final int sectionIndex = chunkSection - this.minSection;
  
          this.allEntities.addEntity(entity, sectionIndex);
-@@ -213,23 +312,34 @@ public final class ChunkEntitySlices {
+@@ -213,23 +313,34 @@ public final class ChunkEntitySlices {
              this.hardCollidingEntities.addEntity(entity, sectionIndex);
          }
  
@@ -13667,7 +13675,7 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
          final int sectionIndex = chunkSection - this.minSection;
  
          this.allEntities.removeEntity(entity, sectionIndex);
-@@ -238,14 +348,14 @@ public final class ChunkEntitySlices {
+@@ -238,14 +349,14 @@ public final class ChunkEntitySlices {
              this.hardCollidingEntities.removeEntity(entity, sectionIndex);
          }
  
@@ -13688,7 +13696,7 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
  
          return true;
      }
-@@ -254,6 +364,27 @@ public final class ChunkEntitySlices {
+@@ -254,6 +365,31 @@ public final class ChunkEntitySlices {
          this.hardCollidingEntities.getEntities(except, box, into, predicate);
      }
  
@@ -13698,8 +13706,12 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
 +        final BasicEntityList<Entity>[] all = this.allEntities.entitiesBySection;
 +        for (int section = 0; section < all.length; ++section) {
 +            final BasicEntityList<Entity> list = all[section];
-+            for (int i = 0, len = list == null ? 0 : list.size(); i < len; ++i) {
-+                if (list.storage[i] instanceof final net.minecraft.world.entity.player.Player player) {
++            if (list == null) {
++                continue;
++            }
++            final Entity[] storage = list.storage; // another thread can put a new one there meanwhile, the size comes before it
++            for (int i = 0, len = Math.min(storage.length, list.size()); i < len; ++i) {
++                if (storage[i] instanceof final net.minecraft.world.entity.player.Player player) {
 +                    into.add(player);
 +                    sections.add(section + this.minSection);
 +                }
@@ -13716,7 +13728,7 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
      public void getEntities(final Entity except, final AABB box, final List<Entity> into, final Predicate<? super Entity> predicate) {
          this.allEntities.getEntitiesWithEnderDragonParts(except, box, into, predicate);
      }
-@@ -295,12 +426,43 @@ public final class ChunkEntitySlices {
+@@ -295,12 +431,47 @@ public final class ChunkEntitySlices {
          EntityCollectionBySection collection = this.entitiesByClass.get(clazz);
          if (collection != null) {
              collection.getEntitiesWithEnderDragonParts(except, clazz, box, (List)into, (Predicate)predicate);
@@ -13742,8 +13754,12 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
 +        final BasicEntityList<Entity>[] sections = (collection != null ? collection : this.allEntities).entitiesBySection;
 +        for (int section = Mth.clamp(minSectionY, this.minSection, this.maxSection); section <= Mth.clamp(maxSectionY, this.minSection, this.maxSection); ++section) {
 +            final BasicEntityList<Entity> list = sections[section - this.minSection];
-+            for (int i = 0, len = list == null ? 0 : list.size(); i < len; ++i) {
-+                if (clazz.isInstance(list.storage[i])) {
++            if (list == null) {
++                continue;
++            }
++            final Entity[] storage = list.storage; // another thread can put a new one there meanwhile, the size comes before it
++            for (int i = 0, len = Math.min(storage.length, list.size()); i < len; ++i) {
++                if (clazz.isInstance(storage[i])) {
 +                    return true;
 +                }
 +            }
@@ -13761,7 +13777,7 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
      protected static final class BasicEntityList<E extends Entity> {
  
          protected static final Entity[] EMPTY = new Entity[0];
-@@ -341,6 +503,16 @@ public final class ChunkEntitySlices {
+@@ -341,6 +512,16 @@ public final class ChunkEntitySlices {
              } else {
                  this.storage[idx] = entity;
              }
@@ -13778,7 +13794,7 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
          }
  
          public int indexOf(final E entity) {
-@@ -377,6 +549,7 @@ public final class ChunkEntitySlices {
+@@ -377,6 +558,7 @@ public final class ChunkEntitySlices {
          }
      }
  
@@ -13786,6 +13802,17 @@ index 7e8dc9e8f381abfdcce2746edc93122d623622d1..d52b051253f8f576fd1a9ab5ec1c308e
      protected static final class EntityCollectionBySection {
  
          protected final ChunkEntitySlices manager;
+@@ -401,7 +583,9 @@ public final class ChunkEntitySlices {
+             }
+ 
+             if (list == null) {
+-                this.entitiesBySection[sectionIndex] = list = new BasicEntityList<>();
++                list = new BasicEntityList<>();
++                java.lang.invoke.VarHandle.releaseFence(); // Weft - lane - EntityLookup.weft$searchShared finds it without a lock, and must not see it before its array
++                this.entitiesBySection[sectionIndex] = list;
+                 this.nonEmptyBitset[sectionIndex >>> 6] |= (1L << (sectionIndex & (Long.SIZE - 1)));
+             }
+ 
 diff --git a/src/main/java/net/minecraft/advancements/AdvancementProgress.java b/src/main/java/net/minecraft/advancements/AdvancementProgress.java
 index 85edeeb7c0cb1637a430cd341f3ce47401ae2e18..0ff459c41554868b0b70b2b742b62961c026e5f0 100644
 --- a/src/main/java/net/minecraft/advancements/AdvancementProgress.java
@@ -16550,6 +16577,19 @@ index f8435f75b4773197323e79f0269a107d26986695..c0cc9aef9255a2cb986b45d0f9270659
          buf.writeMap(this.tags, (bufx, registryKey) -> {
              bufx.writeResourceLocation(registryKey.location());
          }, (bufx, serializedGroup) -> {
+diff --git a/src/main/java/net/minecraft/network/protocol/game/ServerboundInteractPacket.java b/src/main/java/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
+index 221e64a66ff12a8de5c75992fc26a54a03b317e7..64dc40093c0bed59f92b6eb4e2312f7d703498b1 100644
+--- a/src/main/java/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
++++ b/src/main/java/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
+@@ -72,6 +72,8 @@ public class ServerboundInteractPacket implements Packet<ServerGamePacketListene
+         return world.getEntityOrPart(this.entityId);
+     }
+ 
++    public boolean weft$isAttack() { return this.action == ATTACK_ACTION; } // Weft - lane
++
+     public boolean isUsingSecondaryAction() {
+         return this.usingSecondaryAction;
+     }
 diff --git a/src/main/java/net/minecraft/network/syncher/SynchedEntityData.java b/src/main/java/net/minecraft/network/syncher/SynchedEntityData.java
 index 5dfb35117c285e0b202dc9c088ad5848beb8d054..7a7704cd7621e22606663ac3da618a0c0d6d3b70 100644
 --- a/src/main/java/net/minecraft/network/syncher/SynchedEntityData.java
@@ -19581,7 +19621,7 @@ index 196280f54e397c69d32bd4d1f6ae666efdd93773..62e37e5f5923fd5cb16317b8563a5daa
          }
  
 diff --git a/src/main/java/net/minecraft/server/level/ServerLevel.java b/src/main/java/net/minecraft/server/level/ServerLevel.java
-index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abcf912edec 100644
+index 18aac3da3c88f33b1a71a5920a8daa27e9723913..5f5aa2277ad653b5069c3cce3dd3d4dc86298466 100644
 --- a/src/main/java/net/minecraft/server/level/ServerLevel.java
 +++ b/src/main/java/net/minecraft/server/level/ServerLevel.java
 @@ -188,10 +188,116 @@ public class ServerLevel extends Level implements WorldGenLevel {
@@ -20212,7 +20252,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      @Override
      public boolean shouldTickBlocksAt(long chunkPos) {
          // Paper start - replace player chunk loader system
-@@ -932,22 +1289,56 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -932,23 +1289,67 @@ public class ServerLevel extends Level implements WorldGenLevel {
              entityplayer.stopSleepInBed(false, false);
          });
      }
@@ -20276,9 +20316,20 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
 +    public void weft$lightning(final int j, final int k) {
 +            final BlockPos.MutableBlockPos blockposition = this.weft$chunkTickPosition();
              blockposition.set(this.findLightningTargetAround(this.getBlockRandomPos(j, 0, k, 15))); // Paper
++            // Weft start - lane - a lightning rod within 128 blocks can stand on the land of another area
++            if (weft.lane.Lane.isForeign(this, blockposition.getX(), blockposition.getZ())) {
++                weft.lane.Lane.call(() -> { weft.lane.Lane.reach(this, blockposition); this.weft$strike(blockposition); });
++                return;
++            }
++            this.weft$strike(blockposition);
++    }
++
++    private void weft$strike(final BlockPos.MutableBlockPos blockposition) {
++            // Weft end - lane
              if (this.isRainingAt(blockposition)) {
                  DifficultyInstance difficultydamagescaler = this.getCurrentDifficultyAt(blockposition);
-@@ -972,15 +1363,16 @@ public class ServerLevel extends Level implements WorldGenLevel {
+                 boolean flag1 = this.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING) && this.random.nextDouble() < (double) difficultydamagescaler.getEffectiveDifficulty() * this.paperConfig().entities.spawning.skeletonHorseThunderSpawnChance.or(0.01D) && !this.getBlockState(blockposition.below()).is(Blocks.LIGHTNING_ROD); // Paper
+@@ -972,15 +1373,16 @@ public class ServerLevel extends Level implements WorldGenLevel {
                      this.strikeLightning(entitylightning, org.bukkit.event.weather.LightningStrikeEvent.Cause.WEATHER); // CraftBukkit
                  }
              }
@@ -20302,7 +20353,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
              int normalY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, blockposition.getX() & 15, blockposition.getZ() & 15) + 1;
              int downY = normalY - 1;
              blockposition.setY(normalY);
-@@ -1023,36 +1415,69 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1023,36 +1425,69 @@ public class ServerLevel extends Level implements WorldGenLevel {
                      iblockdata2.getBlock().handlePrecipitation(iblockdata2, this, blockposition, biomebase_precipitation); // Paper
                  }
              }
@@ -20377,7 +20428,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
                      iblockdata.randomTick(this, blockposition2, this.randomTickRandom);
                      // We drop the fluid tick since LAVA is ALREADY TICKED by the above method (See LiquidBlock).
-@@ -1108,6 +1533,10 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1108,6 +1543,10 @@ public class ServerLevel extends Level implements WorldGenLevel {
      }
  
      public boolean isHandlingTick() {
@@ -20388,7 +20439,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
          return this.handlingTick;
      }
  
-@@ -1127,7 +1556,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1127,7 +1566,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
                      ichatmutablecomponent = Component.translatable("sleep.players_sleeping", this.sleepStatus.amountSleeping(), this.sleepStatus.sleepersNeeded(i));
                  }
  
@@ -20397,7 +20448,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
                  while (iterator.hasNext()) {
                      ServerPlayer entityplayer = (ServerPlayer) iterator.next();
-@@ -1140,10 +1569,17 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1140,10 +1579,17 @@ public class ServerLevel extends Level implements WorldGenLevel {
      }
  
      public void updateSleepingPlayerList() {
@@ -20417,7 +20468,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
  
      @Override
-@@ -1283,13 +1719,26 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1283,13 +1729,26 @@ public class ServerLevel extends Level implements WorldGenLevel {
          this.emptyTime = 0;
      }
  
@@ -20445,7 +20496,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
      }
  
-@@ -1299,7 +1748,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1299,7 +1758,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
          if (iblockdata.is(block)) {
              iblockdata.tick(this, pos, this.random);
          }
@@ -20454,7 +20505,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
      }
  
-@@ -1319,7 +1768,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1319,7 +1778,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
          // Paper start - log detailed entity tick information
          io.papermc.paper.util.TickThread.ensureTickThread("Cannot tick an entity off-main");
          try {
@@ -20463,7 +20514,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                  currentlyTickingEntity.lazySet(entity);
              }
              // Paper end - log detailed entity tick information
-@@ -1349,7 +1798,10 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1349,7 +1808,10 @@ public class ServerLevel extends Level implements WorldGenLevel {
          gameprofilerfiller.incrementCounter("tickNonPassenger");
          if (isActive) { // Paper - EAR 2
              TimingHistory.activatedEntityTicks++;
@@ -20474,7 +20525,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
          entity.postTick(); // CraftBukkit
          } else { entity.inactiveTick(); } // Paper - EAR 2
          this.getProfiler().pop();
-@@ -1364,7 +1816,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1364,7 +1826,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
          // } finally { timer.stopTiming(); } // Paper - timings - move up
          // Paper start - log detailed entity tick information
          } finally {
@@ -20483,7 +20534,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                  currentlyTickingEntity.lazySet(null);
              }
          }
-@@ -1372,8 +1824,12 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1372,8 +1834,12 @@ public class ServerLevel extends Level implements WorldGenLevel {
      }
  
      private void tickPassenger(Entity vehicle, Entity passenger) {
@@ -20497,7 +20548,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                  // Paper - EAR 2
                  final boolean isActive = org.spigotmc.ActivationRange.checkIfActive(passenger);
                  co.aikar.timings.Timing timer = isActive ? passenger.getType().passengerTickTimer.startTiming() : passenger.getType().passengerInactiveTickTimer.startTiming(); // Paper
-@@ -1429,7 +1885,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1429,7 +1895,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
          try (co.aikar.timings.Timing ignored = this.timings.worldSave.startTiming()) {
              if (doFull) {
@@ -20506,7 +20557,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
              }
  
              this.timings.worldSaveChunks.startTiming(); // Paper
-@@ -1443,7 +1899,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1443,7 +1909,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
                  this.serverLevelData.setWorldBorder(worldserver1.getWorldBorder().createSettings());
                  this.serverLevelData.setCustomBossEvents(this.server.getCustomBossEvents().save());
@@ -20515,7 +20566,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
              }
              // CraftBukkit end
          }
-@@ -1488,11 +1944,23 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1488,11 +1954,23 @@ public class ServerLevel extends Level implements WorldGenLevel {
          // CraftBukkit end
      }
  
@@ -20539,7 +20590,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
          this.getChunkSource().getDataStorage().save();
      }
  
-@@ -1530,7 +1998,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1530,7 +2008,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      public List<ServerPlayer> getPlayers(Predicate<? super ServerPlayer> predicate, int limit) {
          List<ServerPlayer> list = Lists.newArrayList();
@@ -20548,7 +20599,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
          while (iterator.hasNext()) {
              ServerPlayer entityplayer = (ServerPlayer) iterator.next();
-@@ -1586,6 +2054,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1586,6 +2064,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
      public void addDuringTeleport(Entity entity, CreatureSpawnEvent.SpawnReason reason) {
          this.addEntity(entity, reason);
          // CraftBukkit end
@@ -20556,7 +20607,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
  
      public void addDuringCommandTeleport(ServerPlayer player) {
-@@ -1602,6 +2071,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1602,6 +2081,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      public void addRespawnedPlayer(ServerPlayer player) {
          this.addPlayer(player);
@@ -20564,7 +20615,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
  
      private void addPlayer(ServerPlayer player) {
-@@ -1619,6 +2089,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1619,6 +2099,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
      // CraftBukkit start
      private boolean addEntity(Entity entity, CreatureSpawnEvent.SpawnReason spawnReason) {
          org.spigotmc.AsyncCatcher.catchOp("entity add"); // Spigot
@@ -20572,7 +20623,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
          // Paper start
          if (entity.valid) {
              MinecraftServer.LOGGER.error("Attempted Double World add on " + entity, new Throwable());
-@@ -1647,6 +2118,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1647,6 +2128,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
          } else {
              if (entity instanceof net.minecraft.world.entity.item.ItemEntity itemEntity && itemEntity.getItem().isEmpty()) return false; // Paper - Prevent empty items from being added
              // Paper start - capture all item additions to the world
@@ -20580,7 +20631,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
              if (captureDrops != null && entity instanceof net.minecraft.world.entity.item.ItemEntity) {
                  captureDrops.add((net.minecraft.world.entity.item.ItemEntity) entity);
                  return true;
-@@ -1729,6 +2201,19 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1729,6 +2211,19 @@ public class ServerLevel extends Level implements WorldGenLevel {
          if (entity instanceof Player) entityhuman = (Player) entity;
          // CraftBukkit end
  
@@ -20600,7 +20651,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
          while (iterator.hasNext()) {
              ServerPlayer entityplayer = (ServerPlayer) iterator.next();
  
-@@ -1790,6 +2275,18 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1790,6 +2285,18 @@ public class ServerLevel extends Level implements WorldGenLevel {
          this.gameEventDispatcher.post(event, emitterPos, emitter);
      }
  
@@ -20619,7 +20670,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      @Override
      public void sendBlockUpdated(BlockPos pos, BlockState oldState, BlockState newState, int flags) {
          if (this.isUpdatingNavigations) {
-@@ -1799,13 +2296,25 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1799,13 +2306,25 @@ public class ServerLevel extends Level implements WorldGenLevel {
          }
  
          this.getChunkSource().blockChanged(pos);
@@ -20646,7 +20697,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
              while (iterator.hasNext()) {
                  // CraftBukkit start - fix SPIGOT-6362
-@@ -1828,7 +2337,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1828,7 +2347,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
              }
  
              try {
@@ -20655,7 +20706,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                  iterator = list.iterator();
  
                  while (iterator.hasNext()) {
-@@ -1846,23 +2355,23 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1846,23 +2365,23 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      @Override
      public void updateNeighborsAt(BlockPos pos, Block sourceBlock) {
@@ -20684,7 +20735,16 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
  
      @Override
-@@ -1908,25 +2417,34 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1893,7 +2412,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+             explosion.clearToBlow();
+         }
+ 
+-        Iterator iterator = this.players.iterator();
++        Iterator iterator = this.players().iterator(); // Weft - state
+ 
+         while (iterator.hasNext()) {
+             ServerPlayer entityplayer = (ServerPlayer) iterator.next();
+@@ -1908,25 +2427,34 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      @Override
      public void blockEvent(BlockPos pos, Block block, int type, int data) {
@@ -20725,7 +20785,14 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
  
      private boolean doBlockEvent(BlockEventData event) {
-@@ -1972,11 +2490,13 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1966,17 +2494,19 @@ public class ServerLevel extends Level implements WorldGenLevel {
+ 
+     public <T extends ParticleOptions> int sendParticles(ServerPlayer sender, T t0, double d0, double d1, double d2, int i, double d3, double d4, double d5, double d6, boolean force) {
+         // Paper start - Particle API Expansion
+-        return sendParticles(players, sender, t0, d0, d1, d2, i, d3, d4, d5, d6, force);
++        return sendParticles(this.players(), sender, t0, d0, d1, d2, i, d3, d4, d5, d6, force); // Weft - state
+     }
+     public <T extends ParticleOptions> int sendParticles(List<ServerPlayer> receivers, ServerPlayer sender, T t0, double d0, double d1, double d2, int i, double d3, double d4, double d5, double d6, boolean force) {
          // Paper end
          ClientboundLevelParticlesPacket packetplayoutworldparticles = new ClientboundLevelParticlesPacket(t0, force, d0, d1, d2, (float) d3, (float) d4, (float) d5, (float) d6, i);
          // CraftBukkit end
@@ -20741,7 +20808,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
              if (this.sendParticles(entityplayer, force, d0, d1, d2, packetplayoutworldparticles)) { // CraftBukkit
                  ++j;
-@@ -1996,7 +2516,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -1996,7 +2526,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
          if (player.level() != this) {
              return false;
          } else {
@@ -20750,7 +20817,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
  
              if (blockposition.closerToCenterThan(new Vec3(x, y, z), force ? 512.0D : 32.0D)) {
                  player.connection.send(packet);
-@@ -2010,7 +2530,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2010,7 +2540,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
      @Nullable
      @Override
      public Entity getEntity(int id) {
@@ -20759,7 +20826,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
  
      /** @deprecated */
-@@ -2024,7 +2544,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2024,7 +2554,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      @Nullable
      public Entity getEntity(UUID uuid) {
@@ -20768,7 +20835,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
  
      @Nullable
-@@ -2203,6 +2723,12 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2203,6 +2733,12 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
      @Override
      public List<ServerPlayer> players() {
@@ -20781,7 +20848,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
          return this.players;
      }
  
-@@ -2458,7 +2984,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2458,7 +2994,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
      public void blockUpdated(BlockPos pos, Block block) {
          if (!this.isDebug()) {
              // CraftBukkit start
@@ -20790,7 +20857,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                  return;
              }
              // CraftBukkit end
-@@ -2646,7 +3172,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2646,7 +3182,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
      // Paper start - optimize redstone (Alternate Current)
      @Override
      public alternate.current.wire.WireHandler getWireHandler() {
@@ -20799,7 +20866,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
      }
      // Paper end
  
-@@ -2662,10 +3188,23 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2662,10 +3198,23 @@ public class ServerLevel extends Level implements WorldGenLevel {
  
          public void onTickingStart(Entity entity) {
              if (entity instanceof net.minecraft.world.entity.Marker && !paperConfig().entities.markers.tick) return; // Paper - Configurable marker ticking
@@ -20823,7 +20890,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
              ServerLevel.this.entityTickList.remove(entity);
              // Paper start - Reset pearls when they stop being ticked
              if (paperConfig().fixes.disableUnloadedChunkEnderpearlExploit && entity instanceof net.minecraft.world.entity.projectile.ThrownEnderpearl pearl) {
-@@ -2678,10 +3217,15 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2678,10 +3227,15 @@ public class ServerLevel extends Level implements WorldGenLevel {
          public void onTrackingStart(Entity entity) {
              org.spigotmc.AsyncCatcher.catchOp("entity register"); // Spigot
              // ServerLevel.this.getChunkSource().addEntity(entity); // Paper - moved down below valid=true
@@ -20842,7 +20909,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                  ServerLevel.this.updateSleepingPlayerList();
              }
  
-@@ -2694,23 +3238,18 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2694,23 +3248,18 @@ public class ServerLevel extends Level implements WorldGenLevel {
                      Util.logAndPauseIfInIde("onTrackingStart called during navigation iteration", new IllegalStateException("onTrackingStart called during navigation iteration"));
                  }
  
@@ -20870,7 +20937,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
              ServerLevel.this.getChunkSource().addEntity(entity);
              // Paper start - Set origin location when the entity is being added to the world
              if (entity.getOriginVector() == null) {
-@@ -2736,15 +3275,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2736,15 +3285,7 @@ public class ServerLevel extends Level implements WorldGenLevel {
                          if ( o instanceof MapItemSavedData )
                          {
                              MapItemSavedData map = (MapItemSavedData) o;
@@ -20887,7 +20954,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                          }
                      }
                  } );
-@@ -2763,10 +3294,15 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2763,10 +3304,15 @@ public class ServerLevel extends Level implements WorldGenLevel {
              }
              // Spigot End
              ServerLevel.this.getChunkSource().removeEntity(entity);
@@ -20903,7 +20970,7 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
                  ServerLevel.this.updateSleepingPlayerList();
              }
  
-@@ -2779,19 +3315,13 @@ public class ServerLevel extends Level implements WorldGenLevel {
+@@ -2779,26 +3325,20 @@ public class ServerLevel extends Level implements WorldGenLevel {
                      Util.logAndPauseIfInIde("onTrackingStart called during navigation iteration", new IllegalStateException("onTrackingStart called during navigation iteration"));
                  }
  
@@ -20926,8 +20993,16 @@ index 18aac3da3c88f33b1a71a5920a8daa27e9723913..19ef3343eb0af65cbbe3408962b59abc
              }
  
              entity.updateDynamicGameEventListener(DynamicGameEventListener::remove);
+             // CraftBukkit start
+             entity.valid = false;
+             if (!(entity instanceof ServerPlayer)) {
+-                for (ServerPlayer player : ServerLevel.this.players) {
++                for (ServerPlayer player : ServerLevel.this.players()) { // Weft - state
+                     player.getBukkitEntity().onEntityRemove(entity);
+                 }
+             }
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
-index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964b5b5e7aa 100644
+index b382da838acc04a1c5d89064b4fa43bcdd38ae71..f910c8e27d4d4f50a8ae899312c0f5145f1429b3 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
 @@ -191,8 +191,22 @@ public class ServerPlayer extends Player {
@@ -21111,7 +21186,15 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964
          if (this.isSleeping()) return this; // CraftBukkit - SPIGOT-3154
          // this.isChangingDimension = true; // CraftBukkit - Moved down and into PlayerList#changeDimension
          ServerLevel worldserver1 = this.serverLevel();
-@@ -1364,6 +1432,25 @@ public class ServerPlayer extends Player {
+@@ -1227,6 +1295,7 @@ public class ServerPlayer extends Player {
+             }
+             exit = tpEvent.getTo();
+             worldserver = ((CraftWorld) exit.getWorld()).getHandle();
++            weft.lane.Api.at(worldserver, exit); // Weft - lane - where a listener sends him
+             // CraftBukkit end
+ 
+             worldserver1.getProfiler().pop();
+@@ -1364,6 +1433,25 @@ public class ServerPlayer extends Player {
  
      }
  
@@ -21137,7 +21220,7 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964
      @Override
      public boolean broadcastToPlayer(ServerPlayer spectator) {
          return spectator.isSpectator() ? this.getCamera() == this : (this.isSpectator() ? false : super.broadcastToPlayer(spectator));
-@@ -1671,6 +1758,7 @@ public class ServerPlayer extends Player {
+@@ -1671,6 +1759,7 @@ public class ServerPlayer extends Player {
  
      @Override
      public void doCloseContainer() {
@@ -21145,7 +21228,7 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964
          this.containerMenu.removed(this);
          this.inventoryMenu.transferState(this.containerMenu);
          this.containerMenu = this.inventoryMenu;
-@@ -1704,7 +1792,11 @@ public class ServerPlayer extends Player {
+@@ -1704,7 +1793,11 @@ public class ServerPlayer extends Player {
  
      @Override
      public void awardStat(Stat<?> stat, int amount) {
@@ -21157,7 +21240,7 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964
          this.level().getCraftServer().getScoreboardManager().getScoreboardScores(stat, this.getScoreboardName(), (scoreboardscore) -> { // CraftBukkit - Get our scores instead
              scoreboardscore.add(amount);
          });
-@@ -1712,6 +1804,8 @@ public class ServerPlayer extends Player {
+@@ -1712,6 +1805,8 @@ public class ServerPlayer extends Player {
  
      @Override
      public void resetStat(Stat<?> stat) {
@@ -21166,7 +21249,7 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964
          this.stats.setValue(this, stat, 0);
          this.level().getCraftServer().getScoreboardManager().getScoreboardScores(stat, this.getScoreboardName(), Score::reset); // CraftBukkit - Get our scores instead
      }
-@@ -1979,8 +2073,20 @@ public class ServerPlayer extends Player {
+@@ -1979,8 +2074,20 @@ public class ServerPlayer extends Player {
      }
  
      public void sendSystemMessage(Component message, boolean overlay) {
@@ -21188,7 +21271,7 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964
                  if (this.acceptsSystemMessages(false)) {
                      boolean flag1 = true;
                      String s = message.getString(256);
-@@ -1992,6 +2098,7 @@ public class ServerPlayer extends Player {
+@@ -1992,6 +2099,7 @@ public class ServerPlayer extends Player {
                  }
              }));
          }
@@ -21197,7 +21280,7 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..d3f96d3d7f486b94ff7baea068ab8964
  
      public void sendChatMessage(OutgoingChatMessage message, boolean filterMaskEnabled, ChatType.Bound params) {
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
-index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..a42cc828ec25553080ef9f7fa49850c6e5ced3b4 100644
+index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..2448323abbd9013cb3cc7e52f1b0943df966eddb 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
 @@ -103,6 +103,7 @@ public class ServerPlayerGameMode {
@@ -21208,7 +21291,15 @@ index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..a42cc828ec25553080ef9f7fa49850c6
          gameMode.updatePlayerAbilities(this.player.getAbilities());
      }
  
-@@ -417,7 +418,7 @@ public class ServerPlayerGameMode {
+@@ -344,6 +345,7 @@ public class ServerPlayerGameMode {
+     }
+ 
+     public boolean destroyBlock(BlockPos pos) {
++        if (weft.lane.Steps.isHands()) return weft.lane.Lane.ask(() -> this.destroyBlock(pos)); // Weft - lane - one that was dug for too short a time breaks in the turn of the player, not by a packet
+         BlockState iblockdata = this.level.getBlockState(pos);
+         // CraftBukkit start - fire BlockBreakEvent
+         org.bukkit.block.Block bblock = CraftBlock.at(level, pos);
+@@ -417,7 +419,7 @@ public class ServerPlayerGameMode {
              } else {
                  // CraftBukkit start
                  org.bukkit.block.BlockState state = bblock.getState();
@@ -21217,7 +21308,7 @@ index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..a42cc828ec25553080ef9f7fa49850c6
                  // CraftBukkit end
                  block.playerWillDestroy(this.level, pos, iblockdata, this.player);
                  boolean flag = this.level.removeBlock(pos, false);
-@@ -445,8 +446,8 @@ public class ServerPlayerGameMode {
+@@ -445,8 +447,8 @@ public class ServerPlayerGameMode {
                      // return true; // CraftBukkit
                  }
                  // CraftBukkit start
@@ -22079,7 +22170,7 @@ index b48650c38751a925b83fb4c19ac02f87cb1bef6e..94586f4234aba0f43b13d75ffb3e4552
          DateFormat dateformat = GameProfileCache.createDateFormat();
  
 diff --git a/src/main/java/net/minecraft/server/players/PlayerList.java b/src/main/java/net/minecraft/server/players/PlayerList.java
-index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a734c100c4 100644
+index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..061eda54c35a4db703749eaf770500cf5bb36c4d 100644
 --- a/src/main/java/net/minecraft/server/players/PlayerList.java
 +++ b/src/main/java/net/minecraft/server/players/PlayerList.java
 @@ -141,7 +141,7 @@ public abstract class PlayerList {
@@ -22166,7 +22257,15 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
          MutableComponent ichatmutablecomponent;
  
          // Moved from processLogin
-@@ -977,6 +1012,7 @@ public abstract class PlayerList {
+@@ -916,6 +951,7 @@ public abstract class PlayerList {
+             location.setWorld(worldserver.getWorld());
+         }
+         ServerLevel worldserver1 = ((CraftWorld) location.getWorld()).getHandle();
++        weft.lane.Api.at(worldserver1, location); // Weft - lane - Gate.comesTo asks for the level that he comes from, and only if his chunk has other coordinates there
+         entityplayer1.forceSetPositionRotation(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
+         // CraftBukkit end
+ 
+@@ -977,6 +1013,7 @@ public abstract class PlayerList {
          // Save player file again if they were disconnected
          if (entityplayer.connection.isDisconnected()) {
              this.save(entityplayer);
@@ -22174,7 +22273,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
          }
  
          // Paper start
-@@ -996,12 +1032,32 @@ public abstract class PlayerList {
+@@ -996,12 +1033,32 @@ public abstract class PlayerList {
          this.sendPlayerPermissionLevel(player, i);
      }
  
@@ -22207,7 +22306,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
                  target.connection.send(new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY), this.players.stream().filter(new Predicate<ServerPlayer>() {
                      @Override
                      public boolean test(ServerPlayer input) {
-@@ -1030,7 +1086,7 @@ public abstract class PlayerList {
+@@ -1030,7 +1087,7 @@ public abstract class PlayerList {
      public void broadcastAll(Packet packet, net.minecraft.world.entity.player.Player entityhuman) {
          for (int i = 0; i < this.players.size(); ++i) {
              ServerPlayer entityplayer =  this.players.get(i);
@@ -22216,10 +22315,13 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
                  continue;
              }
              ((ServerPlayer) this.players.get(i)).connection.send(packet);
-@@ -1188,11 +1244,26 @@ public abstract class PlayerList {
+@@ -1188,11 +1245,24 @@ public abstract class PlayerList {
      }
  
      public void broadcast(@Nullable net.minecraft.world.entity.player.Player player, double x, double y, double z, double distance, ResourceKey<Level> worldKey, Packet<?> packet) {
+-        for (int i = 0; i < this.players.size(); ++i) {
+-            ServerPlayer entityplayer = (ServerPlayer) this.players.get(i);
+-
 +        // Weft start - receivers by place
 +        final ServerLevel weftLevel = weft.entity.PlayerIndex.RECEIVERS.on() && this.players instanceof weft.entity.OnlinePlayers ? this.server.getLevel(worldKey) : null;
 +        final ServerPlayer[] receivers = weftLevel == null ? null : weftLevel.weft$receivers((weft.entity.OnlinePlayers)this.players, x, y, z, distance);
@@ -22235,16 +22337,14 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
 +        }
 +        // Weft end - receivers by place
 +        if (weftTape != null && weftTape.broadcast(this.players, player, x, y, z, distance, worldKey, packet)) return; // Weft - tape
-         for (int i = 0; i < this.players.size(); ++i) {
-             ServerPlayer entityplayer = (ServerPlayer) this.players.get(i);
- 
++        for (ServerPlayer entityplayer : this.players) { // Weft - state - not by index: the server thread takes somebody out meanwhile
              // CraftBukkit start - Test if player receiving packet can see the source of the packet
 -            if (player != null && !entityplayer.getBukkitEntity().canSee(player.getBukkitEntity())) {
 +            if (player != null && !(player instanceof ServerPlayer weftPlayer ? entityplayer.weft$canSee(weftPlayer) : entityplayer.getBukkitEntity().canSee(player.getBukkitEntity()))) { // Weft - ask only who hides somebody
                 continue;
              }
              // CraftBukkit end
-@@ -1213,21 +1284,34 @@ public abstract class PlayerList {
+@@ -1213,21 +1283,34 @@ public abstract class PlayerList {
      public void saveAll() {
          // Paper start - incremental player saving
          this.saveAll(-1);
@@ -22280,7 +22380,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
          MinecraftTimings.savePlayers.stopTiming(); // Paper
          return null; }); // Paper - ensure main
      }
-@@ -1358,6 +1442,22 @@ public abstract class PlayerList {
+@@ -1358,6 +1441,22 @@ public abstract class PlayerList {
          // Paper end
      }
  
@@ -22303,7 +22403,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
      // CraftBukkit start
      public void broadcastMessage(Component[] iChatBaseComponents) {
          for (Component component : iChatBaseComponents) {
-@@ -1375,12 +1475,26 @@ public abstract class PlayerList {
+@@ -1375,12 +1474,26 @@ public abstract class PlayerList {
      public void broadcastSystemMessage(Component message, Function<ServerPlayer, Component> playerMessageFactory, boolean overlay) {
          this.server.sendSystemMessage(message);
          Iterator iterator = this.players.iterator();
@@ -22330,7 +22430,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
                  entityplayer.sendSystemMessage(ichatbasecomponent1, overlay);
              }
          }
-@@ -1558,11 +1672,13 @@ public abstract class PlayerList {
+@@ -1558,11 +1671,13 @@ public abstract class PlayerList {
      }
      public void reloadTagData() {
          // Paper end
@@ -22345,7 +22445,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..adf1773fab4878437ad57fd2f21808a7
          Iterator iterator1 = this.players.iterator();
  
 diff --git a/src/main/java/net/minecraft/stats/ServerStatsCounter.java b/src/main/java/net/minecraft/stats/ServerStatsCounter.java
-index 9bb8d4d7be6a937980aa653db82be084d066a563..7a97b8a5d4bb93351be0a0b8f5c657a9e81fe323 100644
+index 9bb8d4d7be6a937980aa653db82be084d066a563..13849a04a2ff64f0007e412ac02c4ec2cf4a37aa 100644
 --- a/src/main/java/net/minecraft/stats/ServerStatsCounter.java
 +++ b/src/main/java/net/minecraft/stats/ServerStatsCounter.java
 @@ -44,10 +44,52 @@ public class ServerStatsCounter extends StatsCounter {
@@ -22409,7 +22509,7 @@ index 9bb8d4d7be6a937980aa653db82be084d066a563..7a97b8a5d4bb93351be0a0b8f5c657a9
          try {
              FileUtils.writeStringToFile(this.file, this.toJson());
          } catch (IOException ioexception) {
-@@ -77,15 +120,34 @@ public class ServerStatsCounter extends StatsCounter {
+@@ -77,15 +120,36 @@ public class ServerStatsCounter extends StatsCounter {
  
      }
  
@@ -22417,7 +22517,9 @@ index 9bb8d4d7be6a937980aa653db82be084d066a563..7a97b8a5d4bb93351be0a0b8f5c657a9
 +    /** The first half of {@link #save}: what is to be written. Null if there is nothing. */
 +    @javax.annotation.Nullable
 +    public weft.save.PlayerFiles.Write weft$take() {
-+        return org.spigotmc.SpigotConfig.disableStatSaving ? null : weft.save.PlayerFiles.checked(weft.save.PlayerStatistics.of(this.file, this.stats), "statistics", out -> out.write(this.toJson().getBytes(java.nio.charset.Charset.defaultCharset())));
++        if (org.spigotmc.SpigotConfig.disableStatSaving) return null;
++        this.weft$settle(); // Weft - count without a search - the clocks are in the map only then
++        return weft.save.PlayerFiles.checked(weft.save.PlayerStatistics.of(this.file, this.stats), "statistics", out -> out.write(this.toJson().getBytes(java.nio.charset.Charset.defaultCharset())));
 +    }
 +    // Weft end - files of players on a thread of their own
 +
@@ -22444,7 +22546,7 @@ index 9bb8d4d7be6a937980aa653db82be084d066a563..7a97b8a5d4bb93351be0a0b8f5c657a9
          Set<Stat<?>> set = Sets.newHashSet(this.dirty);
  
          this.dirty.clear();
-@@ -200,6 +262,7 @@ public class ServerStatsCounter extends StatsCounter {
+@@ -200,6 +264,7 @@ public class ServerStatsCounter extends StatsCounter {
      }
  
      protected String toJson() {
@@ -23034,7 +23136,7 @@ index a178f00744ad2e27c0f35d69803574e5a16ec294..496408b06127b61ec9f4a1a6b8cd14a2
                                      }
  
 diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
-index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779672c0961 100644
+index e8485fb900b25e911a858678a833852731cb2ace..94db14dd1ce6c16e1ee35864f3516a37f650a9d0 100644
 --- a/src/main/java/net/minecraft/world/entity/Entity.java
 +++ b/src/main/java/net/minecraft/world/entity/Entity.java
 @@ -157,6 +157,27 @@ import org.bukkit.plugin.PluginManager;
@@ -23527,7 +23629,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
 +    /** The same for an item on the ground, see weft.entity.ItemRest. */
 +    public final boolean weft$lies() {
 +        return this.onGround && this.removalReason == null && this.vehicle == null && this.passengers.isEmpty() && this.fallDistance == 0.0F && this.stuckSpeedMultiplier == Vec3.ZERO && !this.noPhysics
-+            && this.boardingCooldown == 0 && !this.isInPowderSnow && !this.wasInPowderSnow && !this.hasVisualFire && !this.firstTick;
++            && this.boardingCooldown == 0 && !this.isInPowderSnow && !this.wasInPowderSnow && !this.wasEyeInWater && !this.hasVisualFire && !this.firstTick;
 +    }
 +
 +    // Weft start - bat turn - see weft.entity.BatTurn
@@ -24240,7 +24342,15 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
          // CraftBukkit end
          // Paper start - fix bad state entities causing dupes
          if (!this.isAlive() || !this.valid) {
-@@ -3577,6 +4085,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -3556,6 +4064,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+                     velocity = org.bukkit.craftbukkit.util.CraftVector.toNMS(event.getAfter());
+                 }
+                 // Paper end
++                weft.lane.Api.at(worldserver, position.x, position.z); // Weft - lane - where a listener sends it
+                 if (worldserver == this.level) {
+                     // SPIGOT-6782: Just move the entity if a plugin changed the world to the one the entity is already in
+                     this.moveTo(shapedetectorshape.pos.x, shapedetectorshape.pos.y, shapedetectorshape.pos.z, shapedetectorshape.yRot, shapedetectorshape.xRot);
+@@ -3577,6 +4086,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
                      entity.restoreFrom(this);
                      entity.moveTo(position.x, position.y, position.z, yaw, pitch); // Paper - use EntityPortalExitEvent values
                      entity.setDeltaMovement(velocity); // Paper - use EntityPortalExitEvent values
@@ -24248,7 +24358,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
                      worldserver.addDuringTeleport(entity);
                      if (worldserver.getTypeKey() == LevelStem.END) { // CraftBukkit
                          ServerLevel.makeObsidianPlatform(worldserver, this); // CraftBukkit
-@@ -3907,6 +4416,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -3907,6 +4417,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
  
          this.dimensions = entitysize;
          this.eyeHeight = this.getEyeHeight(entitypose, entitysize);
@@ -24256,7 +24366,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
      }
  
      public void refreshDimensions() {
-@@ -3916,6 +4426,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -3916,6 +4427,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
  
          this.dimensions = entitysize1;
          this.eyeHeight = this.getEyeHeight(entitypose, entitysize1);
@@ -24264,7 +24374,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
          this.reapplyPosition();
          boolean flag = (double) entitysize1.width <= 4.0D && (double) entitysize1.height <= 4.0D;
  
-@@ -3985,8 +4496,19 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -3985,8 +4497,19 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
          len = boundingBox.maxZ - boundingBox.minZ;
          if (len < 0) maxZ = minZ;
          if (len > 64) maxZ = minZ + 64.0;
@@ -24284,7 +24394,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
      }
  
      protected float getEyeHeight(net.minecraft.world.entity.Pose pose, EntityDimensions dimensions) {
-@@ -4293,6 +4815,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4293,6 +4816,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
              int l = Mth.ceil(axisalignedbb.maxY);
              int i1 = Mth.floor(axisalignedbb.minZ);
              int j1 = Mth.ceil(axisalignedbb.maxZ);
@@ -24292,7 +24402,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
              double d1 = 0.0D;
              boolean flag = this.isPushedByFluid();
              boolean flag1 = false;
-@@ -4304,7 +4827,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4304,7 +4828,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
                  for (int i2 = k; i2 < l; ++i2) {
                      for (int j2 = i1; j2 < j1; ++j2) {
                          blockposition_mutableblockposition.set(l1, i2, j2);
@@ -24301,7 +24411,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
  
                          if (fluid.is(tag)) {
                              double d2 = (double) ((float) i2 + fluid.getHeight(this.level(), blockposition_mutableblockposition));
-@@ -4411,8 +4934,12 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4411,8 +4935,12 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
      }
  
      public BlockState getFeetBlockState() {
@@ -24316,7 +24426,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
          }
  
          return this.feetBlockState;
-@@ -4427,6 +4954,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4427,6 +4955,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
      }
  
      public void setDeltaMovement(Vec3 velocity) {
@@ -24324,7 +24434,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
          synchronized (this.posLock) { // Paper
          this.deltaMovement = velocity;
          } // Paper
-@@ -4536,10 +5064,16 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4536,10 +5065,16 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
              }
          }
          // Paper end - fix MC-4
@@ -24341,7 +24451,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
              int i = Mth.floor(x);
              int j = Mth.floor(y);
              int k = Mth.floor(z);
-@@ -4549,6 +5083,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4549,6 +5084,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
                  this.feetBlockState = null;
                  if (SectionPos.blockToSectionCoord(i) != this.chunkPosition.x || SectionPos.blockToSectionCoord(k) != this.chunkPosition.z) {
                      this.chunkPosition = new ChunkPos(this.blockPosition);
@@ -24349,7 +24459,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
                  }
              }
  
-@@ -4651,6 +5186,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4651,6 +5187,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
  
      @Override
      public final void setRemoved(Entity.RemovalReason reason) {
@@ -24357,7 +24467,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
          // Paper start - rewrite chunk system
          io.papermc.paper.util.TickThread.ensureTickThread(this, "Cannot remove entity off-main");
          if (!((ServerLevel)this.level).getEntityLookup().canRemoveEntity(this)) {
-@@ -4687,6 +5223,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4687,6 +5224,7 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
       */
      public final void retireScheduler() {
          // we need to force create the bukkit entity so that the scheduler can be retired...
@@ -24365,7 +24475,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
          this.getBukkitEntity().taskScheduler.retire();
      }
      // Paper end - Folia schedulers
-@@ -4715,9 +5252,21 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4715,9 +5253,21 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
      }
  
      public void setLevel(Level world) {
@@ -24387,7 +24497,7 @@ index e8485fb900b25e911a858678a833852731cb2ace..3ae44a321c631cf7ba5974402d8b5779
      public DamageSources damageSources() {
          return this.level().damageSources();
      }
-@@ -4776,9 +5325,30 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
+@@ -4776,9 +5326,30 @@ public abstract class Entity implements Nameable, EntityAccess, CommandSource {
  
      // Paper start
      public static int nextEntityId() {
@@ -24461,7 +24571,7 @@ index a01a8ba27534d2b0d544423bc2c48fd29d0a6d64..897ffaaf3a73ef81912099ec1600d8aa
  
                  this.hitEntities.addAll(list);
 diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-index 78c98f38bc263664ea4cd344670243a7d372885c..d1a82abafacbc923e718d189112ac0357f76045c 100644
+index 78c98f38bc263664ea4cd344670243a7d372885c..3e8b6925a5ee51221f6fdb690262c6b3324159fa 100644
 --- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
 +++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
 @@ -183,9 +183,11 @@ public abstract class LivingEntity extends Entity implements Attackable {
@@ -24678,7 +24788,7 @@ index 78c98f38bc263664ea4cd344670243a7d372885c..d1a82abafacbc923e718d189112ac035
          ++this.deathTime;
          if (this.deathTime >= 20 && !this.level().isClientSide() && !this.isRemoved()) {
              this.level().broadcastEntityEvent(this, (byte) 60);
-+            if (this instanceof ServerPlayer && weft.lane.Lane.isCall()) weft.lane.Lane.call(() -> this.remove(Entity.RemovalReason.KILLED)); else // Weft - areas - 1.20.1: the tables of players of the level are the server thread's
++            if (this instanceof ServerPlayer && weft.lane.Lane.isCall()) weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.remove(Entity.RemovalReason.KILLED); }); else // Weft - areas - 1.20.1: the tables of players of the level are the server thread's
              this.remove(Entity.RemovalReason.KILLED);
          }
  
@@ -24832,8 +24942,8 @@ index 78c98f38bc263664ea4cd344670243a7d372885c..d1a82abafacbc923e718d189112ac035
      @Override
      public boolean hurt(DamageSource source, float amount) {
 +        weft.area.Gate.changes(this, weft.area.Cause.DAMAGE); // Weft - areas
-+        // Weft start - lane - from the question whether it can be hurt to its death nobody else comes between: a listener for somebody else could kill it while this one waits for the event
-+        if (weft.lane.Steps.isStep(EntityDamageEvent.getHandlerList()) && !this.weft$isSpared(source, amount)) {
++        // Weft start - lane - from the question whether it can be hurt to its death nobody else comes between: a listener for somebody else could kill it while this one waits for an event
++        if (weft.lane.Steps.isHit() && !this.weft$isSpared(source, amount)) {
 +            return weft.lane.Steps.hit(source, () -> !(this instanceof final net.minecraft.world.entity.player.Player player && player.getAbilities().invulnerable && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) && this.weft$hurtNow(source, amount));
 +        }
 +        return this.weft$hurtNow(source, amount);
@@ -25407,7 +25517,7 @@ index 78c98f38bc263664ea4cd344670243a7d372885c..d1a82abafacbc923e718d189112ac035
      }
  
      protected void completeUsingItem() {
-+        if (this instanceof ServerPlayer && weft.lane.Steps.isStep(PlayerItemConsumeEvent.getHandlerList())) { weft.lane.Lane.call(this::weft$completeUsingItem); return; } // Weft - lane - not completeUsingItem: the player's own calls it
++        if (this instanceof ServerPlayer && weft.lane.Steps.isHands()) { weft.lane.Lane.call(this::weft$completeUsingItem); return; } // Weft - lane - not completeUsingItem: the player's own calls it
 +        this.weft$completeUsingItem(); // Weft - lane
 +    }
 +
@@ -30363,7 +30473,7 @@ index 1e07febcf7a3dfb281728cc5e3e4f15dd776d7e0..d6bcbb7c7fa1cdfe7b699a5e0678d307
              return false;
          } else if (!source.is(DamageTypeTags.WITHER_IMMUNE_TO) && !(source.getEntity() instanceof WitherBoss)) {
 diff --git a/src/main/java/net/minecraft/world/entity/decoration/ArmorStand.java b/src/main/java/net/minecraft/world/entity/decoration/ArmorStand.java
-index 5c6e060a54ffb13c37ff5711992e964bdd59643d..86c0f10eb00b61e89279a97391828e3408c92cf6 100644
+index 5c6e060a54ffb13c37ff5711992e964bdd59643d..381998005aefdb6c4d253c361dfc009b56248530 100644
 --- a/src/main/java/net/minecraft/world/entity/decoration/ArmorStand.java
 +++ b/src/main/java/net/minecraft/world/entity/decoration/ArmorStand.java
 @@ -359,7 +359,7 @@ public class ArmorStand extends LivingEntity {
@@ -30375,14 +30485,27 @@ index 5c6e060a54ffb13c37ff5711992e964bdd59643d..86c0f10eb00b61e89279a97391828e34
              }
          }
  
-@@ -475,6 +475,7 @@ public class ArmorStand extends LivingEntity {
+@@ -475,6 +475,8 @@ public class ArmorStand extends LivingEntity {
  
      @Override
      public boolean hurt(DamageSource source, float amount) {
 +        weft.area.Gate.writes(this, weft.area.Cause.DAMAGE); // Weft - areas - it empties its hands before it is removed
++        if (weft.lane.Steps.isHit() || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityDeathEvent.getHandlerList())) return weft.lane.Steps.hit(source, () -> !this.isRemoved() && this.hurt(source, amount)); // Weft - lane - if somebody removed it between the emptying and the event, its items would be lost
          if (!this.level().isClientSide && !this.isRemoved()) {
              if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                  // CraftBukkit start
+diff --git a/src/main/java/net/minecraft/world/entity/decoration/ItemFrame.java b/src/main/java/net/minecraft/world/entity/decoration/ItemFrame.java
+index 759ecd79534a7706f7d4a63eb9dacbefcfe54674..6d4a04071de4a3266e62631e4d9e519a23045609 100644
+--- a/src/main/java/net/minecraft/world/entity/decoration/ItemFrame.java
++++ b/src/main/java/net/minecraft/world/entity/decoration/ItemFrame.java
+@@ -181,6 +181,7 @@ public class ItemFrame extends HangingEntity {
+ 
+     @Override
+     public boolean hurt(DamageSource source, float amount) {
++        if (weft.lane.Steps.isStep(PlayerItemFrameChangeEvent.getHandlerList())) return weft.lane.Steps.hit(source, () -> !this.isRemoved() && this.hurt(source, amount)); // Weft - lane - the item that the event has goes back into the frame and falls out of it: nobody may have taken it meanwhile
+         if (this.fixed) {
+             return !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !source.isCreativePlayer() ? false : super.hurt(source, amount);
+         } else if (this.isInvulnerableTo(source)) {
 diff --git a/src/main/java/net/minecraft/world/entity/item/FallingBlockEntity.java b/src/main/java/net/minecraft/world/entity/item/FallingBlockEntity.java
 index 18eaccb39a4c81338a8cbebe3de03934913ac2a4..3dcd321e8e4bf0ed6a389c63bcf78e390493d277 100644
 --- a/src/main/java/net/minecraft/world/entity/item/FallingBlockEntity.java
@@ -31226,7 +31349,7 @@ index 96d664c28738d6090f7067761c2978dd1aa0fd0e..545543098cc46289d2ef9f3b350bc67a
                  list = nonnulllist;
                  break;
 diff --git a/src/main/java/net/minecraft/world/entity/player/Player.java b/src/main/java/net/minecraft/world/entity/player/Player.java
-index 58152160d609d0e9d105153aeb166a56a7955603..e29649746b78bf7d8ed39e73e5347a426fd2dfec 100644
+index 58152160d609d0e9d105153aeb166a56a7955603..6c8e7b88bca990ac3deb288941719fca0347771a 100644
 --- a/src/main/java/net/minecraft/world/entity/player/Player.java
 +++ b/src/main/java/net/minecraft/world/entity/player/Player.java
 @@ -274,7 +274,7 @@ public abstract class Player extends LivingEntity {
@@ -31451,6 +31574,14 @@ index 58152160d609d0e9d105153aeb166a56a7955603..e29649746b78bf7d8ed39e73e5347a42
      public void awardStat(ResourceLocation stat) {
          this.awardStat(Stats.CUSTOM.get(stat));
      }
+@@ -2056,6 +2162,7 @@ public abstract class Player extends LivingEntity {
+     }
+ 
+     public boolean setEntityOnShoulder(CompoundTag entityNbt) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - in the turn of the parrot, and it asks first whether the shoulder is free
+         if (!this.isPassenger() && this.onGround() && !this.isInWater() && !this.isInPowderSnow) {
+             if (this.getShoulderEntityLeft().isEmpty()) {
+                 this.setShoulderEntityLeft(entityNbt);
 diff --git a/src/main/java/net/minecraft/world/entity/projectile/AbstractArrow.java b/src/main/java/net/minecraft/world/entity/projectile/AbstractArrow.java
 index fa885337085348308604e50049ecc5bb52023884..072598ebbcb220c57fc7f631fb730c653f28c83c 100644
 --- a/src/main/java/net/minecraft/world/entity/projectile/AbstractArrow.java
@@ -35380,10 +35511,10 @@ index c57efcb9a79337ec791e4e8f6671612f0a82b441..46b31f28df790fbcefdf2f60a78367fc
          InventoryHolder owner = tileentitybrewingstand.getOwner();
          List<org.bukkit.inventory.ItemStack> brewResults = new ArrayList<>(3);
 diff --git a/src/main/java/net/minecraft/world/level/block/entity/CampfireBlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
-index 91feee1e284c929b008bc2df7ab548df898b3ef7..fb829cc9d76b072f6509c0c5ac007b149e5fdf11 100644
+index 91feee1e284c929b008bc2df7ab548df898b3ef7..ce09b5c42c650c2da92eb42c5e24555688757e4b 100644
 --- a/src/main/java/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
 +++ b/src/main/java/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
-@@ -52,6 +52,19 @@ public class CampfireBlockEntity extends BlockEntity implements Clearable {
+@@ -52,7 +52,32 @@ public class CampfireBlockEntity extends BlockEntity implements Clearable {
          this.stopCooking = new boolean[4]; // Paper
      }
  
@@ -35400,9 +35531,22 @@ index 91feee1e284c929b008bc2df7ab548df898b3ef7..fb829cc9d76b072f6509c0c5ac007b14
 +    }
 +    // Weft end - skip idle block entities
 +
++    // Weft start - lane
++    private boolean weft$isDone() {
++        for (int i = 0; i < this.items.size(); ++i) {
++            if (!this.items.get(i).isEmpty() && this.cookingProgress[i] + 1 >= this.cookingTime[i]) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - lane
++
      public static void cookTick(Level world, BlockPos pos, BlockState state, CampfireBlockEntity campfire) {
++        if (weft.lane.Steps.isStep(BlockCookEvent.getHandlerList()) && campfire.weft$isDone()) { weft.lane.Lane.call(() -> { if (!campfire.isRemoved()) cookTick(world, pos, state, campfire); }); return; } // Weft - lane - what is cooked falls out after the event: nobody may have taken it meanwhile
          boolean flag = false;
  
+         for (int i = 0; i < campfire.items.size(); ++i) {
 diff --git a/src/main/java/net/minecraft/world/level/block/entity/ConduitBlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
 index 963a596154091b79ca139af6274aa323518ad1ad..95fbc559e09ea6d4f2407781f046160841ad1c77 100644
 --- a/src/main/java/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
@@ -45462,6 +45606,35 @@ index 50713f03c783c63f93710d986d94af544be0615a..7bf55fbae809892583dab48764b6cd18
              org.bukkit.craftbukkit.map.RenderData render = !vanillaMaps ? MapItemSavedData.this.mapView.render((org.bukkit.craftbukkit.entity.CraftPlayer) this.player.getBukkitEntity()) : MapItemSavedData.this.vanillaRender; // CraftBukkit // Paper
  
              if (this.dirtyData) {
+diff --git a/src/main/java/net/minecraft/world/level/storage/CommandStorage.java b/src/main/java/net/minecraft/world/level/storage/CommandStorage.java
+index 1e282739fe904d49c57cf09a554b3db6d78b7e47..a10e41eb0e8365831cccacbdfe821336c608d8bc 100644
+--- a/src/main/java/net/minecraft/world/level/storage/CommandStorage.java
++++ b/src/main/java/net/minecraft/world/level/storage/CommandStorage.java
+@@ -1,6 +1,5 @@
+ package net.minecraft.world.level.storage;
+ 
+-import com.google.common.collect.Maps;
+ import java.util.Map;
+ import java.util.stream.Stream;
+ import net.minecraft.nbt.CompoundTag;
+@@ -9,7 +8,7 @@ import net.minecraft.world.level.saveddata.SavedData;
+ 
+ public class CommandStorage {
+     private static final String ID_PREFIX = "command_storage_";
+-    private final Map<String, CommandStorage.Container> namespaces = Maps.newHashMap();
++    private final Map<String, CommandStorage.Container> namespaces = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state - loot tables of several areas ask it, and the first one who does puts something in
+     private final DimensionDataStorage storage;
+ 
+     public CommandStorage(DimensionDataStorage stateManager) {
+@@ -51,7 +50,7 @@ public class CommandStorage {
+ 
+     static class Container extends SavedData {
+         private static final String TAG_CONTENTS = "contents";
+-        private final Map<String, CompoundTag> storage = Maps.newHashMap();
++        private final Map<String, CompoundTag> storage = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state
+ 
+         CommandStorage.Container load(CompoundTag nbt) {
+             CompoundTag compoundTag = nbt.getCompound("contents");
 diff --git a/src/main/java/net/minecraft/world/level/storage/DimensionDataStorage.java b/src/main/java/net/minecraft/world/level/storage/DimensionDataStorage.java
 index defe31a5d3aa89a3d18b94f2ff005594e38754b3..d9d19881a006b7ab983603e9833eebf7f8c9c570 100644
 --- a/src/main/java/net/minecraft/world/level/storage/DimensionDataStorage.java
@@ -49949,7 +50122,7 @@ index fd9a841ed8a0062ece142d0cd2591786104fdda7..d3e6b2145a36b7ea2fc138d3d8bef5e5
      }
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672bd27afd9 100644
+index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..a1d7ff114ab06693d8931c78fa7bffbc17a6520e 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 @@ -181,7 +181,25 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
@@ -50535,7 +50708,15 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          java.util.Set<net.minecraft.world.entity.RelativeMovement> relativeArguments;
          java.util.Set<io.papermc.paper.entity.TeleportFlag> allFlags;
          if (flags.length == 0) {
-@@ -1813,12 +1848,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -1381,6 +1416,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+         // Grab the To and From World Handles.
+         ServerLevel fromWorld = ((CraftWorld) from.getWorld()).getHandle();
+         ServerLevel toWorld = ((CraftWorld) to.getWorld()).getHandle();
++        weft.lane.Api.at(toWorld, to); // Weft - lane - where a listener sends him
+ 
+         // Close any foreign inventory
+         if (this.getHandle().containerMenu != this.getHandle().inventoryMenu && !allFlags.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_OPEN_INVENTORY)) { // Paper
+@@ -1813,12 +1849,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          Preconditions.checkArgument(progress >= 0.0 && progress <= 1.0, "Experience progress must be between 0.0 and 1.0 (%s)", progress);
          Preconditions.checkArgument(level >= 0, "Experience level must not be negative (%s)", level);
  
@@ -50550,7 +50731,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      @Nullable
-@@ -1873,6 +1908,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -1873,6 +1909,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          invertedPlugins = new HashSet<>();
          invertedPlugins.add(CraftPlayer.getPluginWeakReference(plugin));
          this.invertedVisibilityEntities.put(entity.getUniqueId(), invertedPlugins);
@@ -50558,7 +50739,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
  
          return true;
      }
-@@ -1886,6 +1922,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -1886,6 +1923,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          server.getPluginManager().callEvent(new PlayerHideEntityEvent(this, entity));
      }
      private void unregisterEntity(Entity other) {
@@ -50566,7 +50747,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          // Paper end
          ChunkMap tracker = ((ServerLevel) this.getHandle().level()).getChunkSource().chunkMap;
          ChunkMap.TrackedEntity entry = tracker.entityMap.get(other.getId());
-@@ -1908,6 +1945,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -1908,6 +1946,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
              return;
          }
  
@@ -50574,7 +50755,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          if (this.invertedVisibilityEntities.remove(entity.getUniqueId()) == null) {
              this.untrackAndHideEntity(entity);
          }
-@@ -1959,6 +1997,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -1959,6 +1998,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
              return false; // Some other plugins still want the entity inverted
          }
          this.invertedVisibilityEntities.remove(entity.getUniqueId());
@@ -50582,7 +50763,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
  
          return true;
      }
-@@ -1968,6 +2007,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -1968,6 +2008,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          this.trackAndShowEntity(entity, null);
      }
      private void trackAndShowEntity(org.bukkit.entity.Entity entity, final @Nullable UUID uuidOverride) {
@@ -50590,7 +50771,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          // Paper end
          ChunkMap tracker = ((ServerLevel) this.getHandle().level()).getChunkSource().chunkMap;
          Entity other = ((CraftEntity) entity).getHandle();
-@@ -2032,6 +2072,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2032,6 +2073,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
              return;
          }
  
@@ -50598,7 +50779,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          if (this.invertedVisibilityEntities.remove(entity.getUniqueId()) == null) {
              this.trackAndShowEntity(entity);
          }
-@@ -2068,7 +2109,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2068,7 +2110,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
      // Paper end
  
      public void onEntityRemove(Entity entity) {
@@ -50607,7 +50788,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      @Override
-@@ -2078,7 +2119,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2078,7 +2120,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public boolean canSee(org.bukkit.entity.Entity entity) {
@@ -50616,7 +50797,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      public boolean canSee(UUID uuid) {
-@@ -2143,6 +2184,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2143,6 +2185,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public ServerPlayer getHandle() {
@@ -50624,7 +50805,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          return (ServerPlayer) entity;
      }
  
-@@ -2272,12 +2314,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2272,12 +2315,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
      @Override
      public void sendPluginMessage(Plugin source, String channel, byte[] message) {
          StandardMessenger.validatePluginMessage(server.getMessenger(), source, channel, message);
@@ -50639,7 +50820,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          }
      }
  
-@@ -2313,9 +2355,9 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2313,9 +2356,9 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          if (hash != null) {
              Preconditions.checkArgument(hash.length == 20, "Resource pack hash should be 20 bytes long but was %s", hash.length);
  
@@ -50651,7 +50832,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          }
      }
  
-@@ -2330,7 +2372,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2330,7 +2373,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          } else {
              hash = "";
          }
@@ -50660,7 +50841,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
      // Paper end
  
-@@ -2355,7 +2397,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2355,7 +2398,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
      }
  
      public void sendSupportedChannels() {
@@ -50669,7 +50850,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          Set<String> listening = server.getMessenger().getIncomingChannels();
  
          if (!listening.isEmpty()) {
-@@ -2370,7 +2412,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2370,7 +2413,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
                  }
              }
  
@@ -50678,7 +50859,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          }
      }
  
-@@ -2649,23 +2691,23 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2649,23 +2692,23 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
      @Override
      public void sendTitle(String title, String subtitle, int fadeIn, int stay, int fadeOut) {
          ClientboundSetTitlesAnimationPacket times = new ClientboundSetTitlesAnimationPacket(fadeIn, stay, fadeOut);
@@ -50706,7 +50887,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      @Override
-@@ -2729,7 +2771,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2729,7 +2772,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
              Preconditions.checkArgument(particle.getDataType().isInstance(data), "data (%s) should be %s", data.getClass(), particle.getDataType());
          }
          ClientboundLevelParticlesPacket packetplayoutworldparticles = new ClientboundLevelParticlesPacket(CraftParticle.toNMS(particle, data), true, x, y, z, (float) offsetX, (float) offsetY, (float) offsetZ, (float) extra, count); // Paper - Fix x/y/z coordinate precision loss
@@ -50715,7 +50896,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
  
      }
  
-@@ -2746,24 +2788,24 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2746,24 +2789,24 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public int getClientViewDistance() {
@@ -50744,7 +50925,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          return locale != null ? locale : "en_us";
          // Paper end
      }
-@@ -2795,7 +2837,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2795,7 +2838,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          net.minecraft.network.chat.Component promptComponent = resourcePackPrompt != null ?
                              io.papermc.paper.adventure.PaperAdventure.asVanilla(resourcePackPrompt) :
                             null;
@@ -50753,7 +50934,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      @Override
-@@ -2832,7 +2874,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2832,7 +2875,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
          ItemStack hand = getInventory().getItemInMainHand();
          getInventory().setItemInMainHand(book);
@@ -50762,7 +50943,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          getInventory().setItemInMainHand(hand);
      }
  
-@@ -2848,9 +2890,9 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2848,9 +2891,9 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public void showDemoScreen() {
@@ -50774,7 +50955,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      @Override
-@@ -2861,25 +2903,25 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2861,25 +2904,25 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
      // Paper start
      @Override
      public net.kyori.adventure.text.Component displayName() {
@@ -50806,7 +50987,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
  
          return new net.minecraft.network.chat.ChatType.Bound(
              chatTypeRegistry.get(io.papermc.paper.adventure.PaperAdventure.asVanilla(boundChatType.type().key())),
-@@ -2890,18 +2932,18 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2890,18 +2933,18 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public void sendMessage(net.kyori.adventure.text.Component message, net.kyori.adventure.chat.ChatType.Bound boundChatType) {
@@ -50829,7 +51010,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
              return;
          }
          net.kyori.adventure.text.Component message = signedMessage.unsignedContent() == null ? net.kyori.adventure.text.Component.text(signedMessage.message()) : signedMessage.unsignedContent();
-@@ -2918,22 +2960,22 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2918,22 +2961,22 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  //            net.minecraft.network.chat.FilterMask.PASS_THROUGH
  //        );
  //
@@ -50857,7 +51038,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      @Override
-@@ -2956,7 +2998,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2956,7 +2999,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
      }
  
      private void adventure$sendPlayerListHeaderAndFooter() {
@@ -50866,7 +51047,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          if (connection == null) return;
          final ClientboundTabListPacket packet = new ClientboundTabListPacket(null, null);
          packet.adventure$header = (this.playerListHeader == null) ? net.kyori.adventure.text.Component.empty() : this.playerListHeader;
-@@ -2966,7 +3008,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2966,7 +3009,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public void showTitle(final net.kyori.adventure.title.Title title) {
@@ -50875,7 +51056,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          final net.kyori.adventure.title.Title.Times times = title.times();
          if (times != null) {
              connection.send(new ClientboundSetTitlesAnimationPacket(ticks(times.fadeIn()), ticks(times.stay()), ticks(times.fadeOut())));
-@@ -2986,14 +3028,14 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -2986,14 +3029,14 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          if (part == net.kyori.adventure.title.TitlePart.TITLE) {
              final ClientboundSetTitleTextPacket tp = new ClientboundSetTitleTextPacket((net.minecraft.network.chat.Component) null);
              tp.adventure$text = (net.kyori.adventure.text.Component) value;
@@ -50893,7 +51074,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          } else {
              throw new IllegalArgumentException("Unknown TitlePart");
          }
-@@ -3008,7 +3050,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -3008,7 +3051,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public void clearTitle() {
@@ -50902,7 +51083,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
  
      // resetTitle implemented above
-@@ -3045,31 +3087,31 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -3045,31 +3088,31 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public void playSound(final net.kyori.adventure.sound.Sound sound) {
@@ -50939,7 +51120,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
              io.papermc.paper.adventure.PaperAdventure.asVanillaNullable(stop.sound()),
              io.papermc.paper.adventure.PaperAdventure.asVanillaNullable(stop.source())
          ));
-@@ -3077,13 +3119,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -3077,13 +3120,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
  
      @Override
      public void openBook(final net.kyori.adventure.inventory.Book book) {
@@ -50956,7 +51137,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
          connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(0, stateId, slot, item));
          connection.send(new net.minecraft.network.protocol.game.ClientboundOpenBookPacket(net.minecraft.world.InteractionHand.MAIN_HAND));
          connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(0, stateId, slot, inventory.getSelected()));
-@@ -3216,7 +3258,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -3216,7 +3259,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
      // Paper start - brand support
      @Override
      public String getClientBrandName() {
@@ -50965,7 +51146,7 @@ index 3d5876cbadb5c8c02de751c3e15fc7f251ea7d35..72762bad7bd151c9ef13321ddf5d7672
      }
      // Paper end
  
-@@ -3267,4 +3309,11 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
+@@ -3267,4 +3310,11 @@ public class CraftPlayer extends CraftHumanEntity implements Player {
          return this.spigot;
      }
      // Spigot end
@@ -59528,10 +59709,10 @@ index 0000000000000000000000000000000000000000..81fa1ca97a1db0ae1faafd531501edc0
 +}
 diff --git a/src/main/java/weft/area/AreaMap.java b/src/main/java/weft/area/AreaMap.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..7775f4a766a1a5e5cf4ef8fb93123d2e50f76366
+index 0000000000000000000000000000000000000000..5aed91d608151082d036a683f23519006c439522
 --- /dev/null
 +++ b/src/main/java/weft/area/AreaMap.java
-@@ -0,0 +1,1228 @@
+@@ -0,0 +1,1233 @@
 +package weft.area;
 +
 +import ca.spottedleaf.concurrentutil.map.SWMRLong2ObjectHashTable;
@@ -59909,6 +60090,11 @@ index 0000000000000000000000000000000000000000..7775f4a766a1a5e5cf4ef8fb93123d2e
 +        }
 +        if (area == null) {
 +            area = own != null && own != this.nowhere && own.ownsLists() && this.isNear(own, chunkX, chunkZ) ? own : this.nowhere;
++        }
++        if (Weft.VERIFY && area != this.nowhere && !here.ofAreaThread && Areas.isAsking() && AreaRun.isBeside()) {
++            final Area to = area; // its lists get somebody below, and its thread must not be using them
++            weft.Verify.check("areas.comes", here.area != null && here.area.current() == to || to.isWanted() && to.isAtRest(),
++                () -> entity + " comes to chunk " + chunkX + " " + chunkZ + " of " + this.level.dimension().location() + ", whose area is running");
 +        }
 +        entity.weft$area = area;
 +        if (entity instanceof ServerPlayer && !here.ofAreaThread) {
@@ -64770,10 +64956,10 @@ index 0000000000000000000000000000000000000000..7777014f36c5d7cc94731d79d14f27a2
 +}
 diff --git a/src/main/java/weft/area/Here.java b/src/main/java/weft/area/Here.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..331194f25d36270f5c4caf501b862ce9e9c7e81f
+index 0000000000000000000000000000000000000000..af6756d4deb3585ffa3976f05c428feb9ea4efd6
 --- /dev/null
 +++ b/src/main/java/weft/area/Here.java
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,219 @@
 +package weft.area;
 +
 +import io.papermc.paper.util.TickThread;
@@ -64861,6 +65047,9 @@ index 0000000000000000000000000000000000000000..331194f25d36270f5c4caf501b862ce9
 +
 +    /** Listeners have run for the turn that this area thread is at, see {@link weft.lane.Lane#endAction}. Written by the main thread while this one stands at the call, and by this one. */
 +    public volatile boolean speaks;
++
++    /** This area thread runs a packet for the hands of a player, because nobody seems to listen to anything about them. See {@link weft.lane.Steps#isHands}. */
++    public boolean hands;
 +
 +    /** See {@link weft.ai.BrainPlan#started}. */
 +    public boolean startsBehaviours;
@@ -65446,10 +65635,10 @@ index 0000000000000000000000000000000000000000..f6f57f594a0d9094271e83211dad6dbf
 +}
 diff --git a/src/main/java/weft/area/PacketRound.java b/src/main/java/weft/area/PacketRound.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..74b750ab844bcfc50b433ae0e092b1e3f21134c2
+index 0000000000000000000000000000000000000000..a5284c09c1a6231306ac1a1377993a1c842610ec
 --- /dev/null
 +++ b/src/main/java/weft/area/PacketRound.java
-@@ -0,0 +1,549 @@
+@@ -0,0 +1,570 @@
 +package weft.area;
 +
 +import com.mojang.logging.LogUtils;
@@ -65486,6 +65675,7 @@ index 0000000000000000000000000000000000000000..74b750ab844bcfc50b433ae0e092b1e3
 +import weft.lane.Lane;
 +import weft.lane.PluginBlocks;
 +import weft.lane.PluginTurns;
++import weft.lane.Steps;
 +import weft.net.Tape;
 +import weft.state.Shared;
 +import weft.state.TurnState;
@@ -65528,13 +65718,16 @@ index 0000000000000000000000000000000000000000..74b750ab844bcfc50b433ae0e092b1e3
 +
 +        final ServerGamePacketListenerImpl listener;
 +        final boolean local;
++        /** Whether he does something with what he has in his hands, or with a block. Not for a hit: that is a step of its own, {@link weft.lane.Steps#hit}. */
++        private final boolean hands;
 +        /** Null when it has been handled. By the server thread, or while areas run by whoever has the area of the player. */
 +        @Nullable
 +        private Runnable handler;
 +
-+        Queued(final ServerGamePacketListenerImpl listener, final boolean local, final Runnable handler) {
++        Queued(final ServerGamePacketListenerImpl listener, final boolean local, final boolean hands, final Runnable handler) {
 +            this.listener = listener;
 +            this.local = local;
++            this.hands = hands;
 +            this.handler = handler;
 +        }
 +
@@ -65544,7 +65737,19 @@ index 0000000000000000000000000000000000000000..74b750ab844bcfc50b433ae0e092b1e3
 +            if (handler != null) {
 +                this.handler = null;
 +                this.listener.weft$packets.remove(this); // the first one
-+                handler.run();
++                if (!this.hands || !Here.onAreaThread()) {
++                    handler.run();
++                } else if (Steps.isHands()) {
++                    Lane.call(handler); // as a whole: no listener for somebody else comes between the event and what is written after it
++                } else {
++                    final Here here = Here.now();
++                    here.hands = true;
++                    try {
++                        handler.run();
++                    } finally {
++                        here.hands = false;
++                    }
++                }
 +            }
 +        }
 +    }
@@ -65652,7 +65857,7 @@ index 0000000000000000000000000000000000000000..74b750ab844bcfc50b433ae0e092b1e3
 +        if (!Areas.ENABLED || !(listener instanceof final ServerGamePacketListenerImpl game)) {
 +            return handler;
 +        }
-+        final Queued queued = new Queued(game, isLocal(packet) && !PluginTurns.isOfPlugin(game.connection, game), handler);
++        final Queued queued = new Queued(game, isLocal(packet) && !PluginTurns.isOfPlugin(game.connection, game), isOfHands(packet), handler);
 +        game.weft$packets.add(queued);
 +        return queued;
 +    }
@@ -65662,7 +65867,7 @@ index 0000000000000000000000000000000000000000..74b750ab844bcfc50b433ae0e092b1e3
 +        if (!Areas.ENABLED || MinecraftServer.getServer().isSameThread()) {
 +            return handler; // it is run at once
 +        }
-+        final Queued queued = new Queued(listener, false, handler);
++        final Queued queued = new Queued(listener, false, false, handler);
 +        listener.weft$packets.add(queued);
 +        return queued;
 +    }
@@ -65673,6 +65878,11 @@ index 0000000000000000000000000000000000000000..74b750ab844bcfc50b433ae0e092b1e3
 +            || packet instanceof ServerboundSwingPacket || packet instanceof ServerboundSetCarriedItemPacket
 +            || DEEDS.on() && !PluginBlocks.any && (packet instanceof ServerboundPlayerActionPacket || packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
 +            || packet instanceof ServerboundInteractPacket || packet instanceof ServerboundPlayerCommandPacket);
++    }
++
++    private static boolean isOfHands(final Packet<?> packet) {
++        return packet instanceof ServerboundPlayerActionPacket || packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
++            || packet instanceof final ServerboundInteractPacket with && !with.weft$isAttack();
 +    }
 +
 +    /** Main thread, when the areas are done: whether so many packets will probably wait at the end of the tick that all threads are needed again. */
@@ -79820,10 +80030,10 @@ index 0000000000000000000000000000000000000000..ae368657ab9eba6573cf7ac43e44d1e5
 +}
 diff --git a/src/main/java/weft/entity/CartRest.java b/src/main/java/weft/entity/CartRest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..4a33639cfbf4a4aa8a77bd160a9ae18479a9013b
+index 0000000000000000000000000000000000000000..799141cc6ea53f41c64e24e45af59007c3555e4c
 --- /dev/null
 +++ b/src/main/java/weft/entity/CartRest.java
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,111 @@
 +package weft.entity;
 +
 +import net.minecraft.core.BlockPos;
@@ -79907,7 +80117,8 @@ index 0000000000000000000000000000000000000000..4a33639cfbf4a4aa8a77bd160a9ae184
 +            || (int) observed != Surroundings.changes(cart)
 +            // the turn must not have done anything with the blocks around either
 +            || (Surroundings.facts(cart) & (Surroundings.PASSIVE | Surroundings.FLUIDS)) != (Surroundings.PASSIVE | Surroundings.FLUIDS)
-+            || cart.onGround && !Rest.isPlainBelow(cart) || !isPlainRail(cart.level().getBlockState(blockOrRailBelow(cart)))) {
++            || cart.onGround && (!Rest.isPlainBelow(cart) || !Crowd.hasNoObstacleBelow(cart, PULL)) // it may stand on a boat, and nobody would tell the cart when that is gone
++            || !isPlainRail(cart.level().getBlockState(blockOrRailBelow(cart)))) {
 +            return;
 +        }
 +        cart.weft$restX = Crowd.cell(box.minX - REACH);
@@ -82490,14 +82701,15 @@ index 0000000000000000000000000000000000000000..96220054babda58f7dc1fdd3483bd5ea
 +}
 diff --git a/src/main/java/weft/entity/PlayerIndex.java b/src/main/java/weft/entity/PlayerIndex.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..de88c008f0f09b66ebd8c9f418c2f9f69efc98a4
+index 0000000000000000000000000000000000000000..9afe94582f0fcf157e27440bc6eabbe4e1efe5cc
 --- /dev/null
 +++ b/src/main/java/weft/entity/PlayerIndex.java
-@@ -0,0 +1,1034 @@
+@@ -0,0 +1,1048 @@
 +package weft.entity;
 +
 +import io.papermc.paper.util.MCUtil;
 +import io.papermc.paper.util.TickThread;
++import java.lang.invoke.VarHandle;
 +import java.util.ArrayList;
 +import java.util.Arrays;
 +import java.util.Comparator;
@@ -83512,6 +83724,19 @@ index 0000000000000000000000000000000000000000..de88c008f0f09b66ebd8c9f418c2f9f6
 +            return (ours == null ? limit : this.distance(slot, x, y, z)) <= (there < 0 ? limit : this.distance(there, x, y, z));
 +        }
 +
++        /** The turn of a vehicle can move its player on another thread right now: his position first and his slot a moment later. So a difference has to last. */
++        private boolean isWhereItSays(final ServerPlayer player, final int slot) {
++            for (int looks = Shared.isShared() ? 10_000 : 1; looks > 0; --looks) {
++                final Vec3 position = player.position();
++                if (position.x == this.x[slot] && position.y == this.y[slot] && position.z == this.z[slot]) {
++                    return true;
++                }
++                Thread.onSpinWait();
++                VarHandle.fullFence();
++            }
++            return false;
++        }
++
 +        public void verifyPositions() {
 +            int wrong = -1;
 +            for (int i = 0; i < this.players.length; ++i) {
@@ -83519,7 +83744,7 @@ index 0000000000000000000000000000000000000000..de88c008f0f09b66ebd8c9f418c2f9f6
 +                if (this.source != null && !isIn(player, TurnState.now().area)) {
 +                    continue;
 +                }
-+                if (player.getX() != this.x[i] || player.getY() != this.y[i] || player.getZ() != this.z[i]) {
++                if (!this.isWhereItSays(player, i)) {
 +                    wrong = i;
 +                }
 +            }
@@ -87356,10 +87581,10 @@ index 0000000000000000000000000000000000000000..1a09e343cf6273b2261466f92421dc91
 +}
 diff --git a/src/main/java/weft/lane/Lane.java b/src/main/java/weft/lane/Lane.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..af12e51fb9ecc6517da6855ed6299de34767570f
+index 0000000000000000000000000000000000000000..055b99816d94ec3646f8fc440197ec5c4c9d90ca
 --- /dev/null
 +++ b/src/main/java/weft/lane/Lane.java
-@@ -0,0 +1,1349 @@
+@@ -0,0 +1,1352 @@
 +package weft.lane;
 +
 +import com.mojang.logging.LogUtils;
@@ -87555,6 +87780,9 @@ index 0000000000000000000000000000000000000000..af12e51fb9ecc6517da6855ed6299de3
 +            throw WeftAbort.INSTANCE;
 +        }
 +        if (event.getHandlers().getRegisteredListeners().length != 0) {
++            if (here.hands) {
++                Steps.heard(event);
++            }
 +            final Entity subject = here.ofAreaThread ? Steps.subject(event) : null;
 +            call(here, () -> {
 +                if (subject != null && subject.isRemoved()) {
@@ -91020,10 +91248,10 @@ index 0000000000000000000000000000000000000000..832ab8607ad5f0ce77d7d128a3b50fe8
 +}
 diff --git a/src/main/java/weft/lane/Steps.java b/src/main/java/weft/lane/Steps.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..8f05719abeef4f1ff1575677db762792036ea2f2
+index 0000000000000000000000000000000000000000..ee3d357d906cecedaf862d57fc938283de09a98a
 --- /dev/null
 +++ b/src/main/java/weft/lane/Steps.java
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,208 @@
 +package weft.lane;
 +
 +import java.util.function.BooleanSupplier;
@@ -91047,7 +91275,7 @@ index 0000000000000000000000000000000000000000..8f05719abeef4f1ff1575677db762792
 +/**
 + * Steps that have items in their hands while listeners run: a hopper takes one out, calls the event, and writes afterwards what is left. In Paper only the listeners of this event can come
 + * between. With areas a listener for somebody else could, while the thread waits for its turn at the main thread, and empty a chest whose items are then written back. So the main thread does such a
-+ * step as a whole, from before the event until after it. It costs the area the same one call. The same is true of a hit: see {@link #hit}.
++ * step as a whole, from before the event until after it. It costs the area the same one call. The same is true of a hit, see {@link #hit}, and of what a player does with his hands, see {@link #isHands}.
 + */
 +public final class Steps {
 +
@@ -91061,6 +91289,125 @@ index 0000000000000000000000000000000000000000..8f05719abeef4f1ff1575677db762792
 +
 +    public static boolean isStep(final HandlerList first, final HandlerList second) {
 +        return Lane.isCall() && (first.getRegisteredListeners().length != 0 || second.getRegisteredListeners().length != 0);
++    }
++
++    /**
++     * What is called between the first question of a hit and the writing of the health. A listener for somebody else that kills the same one in between would have him die twice. Lists, because each event has its
++     * own and an area thread asks for all of them at every hit.
++     */
++    private static final HandlerList[] OF_A_HIT = {
++        org.bukkit.event.entity.EntityDamageEvent.getHandlerList(), // the ones by an entity or a block are in the same list
++        com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent.getHandlerList(), io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent.getHandlerList(),
++        org.bukkit.event.entity.EntityResurrectEvent.getHandlerList(), org.bukkit.event.entity.EntityExhaustionEvent.getHandlerList(), org.bukkit.event.player.PlayerItemDamageEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerItemBreakEvent.getHandlerList(), io.papermc.paper.event.entity.EntityDamageItemEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerStatisticIncrementEvent.getHandlerList(), org.bukkit.event.world.GenericGameEvent.getHandlerList(),
++        com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent.getHandlerList(), io.papermc.paper.event.player.PlayerItemCooldownEvent.getHandlerList(), // of a shield that is disabled
++        org.bukkit.event.player.PlayerBedLeaveEvent.getHandlerList() // who sleeps wakes up first
++    };
++
++    /** Whether the main thread has to do a hit, because somebody listens to one of its events. In front of the lambda. */
++    public static boolean isHit() {
++        if (Lane.isCall()) {
++            for (final HandlerList listeners : OF_A_HIT) {
++                if (listeners.getRegisteredListeners().length != 0) {
++                    return true;
++                }
++            }
++        }
++        return false;
++    }
++
++    /**
++     * What can be called while a player uses, places, gives, throws or drops what he has in his hands, or breaks a block. What nearly every server listens to is in front, so there the first look is the
++     * last one. One that is missing here is added when it is {@link #heard} for the first time. The array itself is never written.
++     */
++    private static volatile HandlerList[] ofHands = {
++        org.bukkit.event.player.PlayerInteractEvent.getHandlerList(), org.bukkit.event.block.BlockPlaceEvent.getHandlerList(), org.bukkit.event.block.BlockBreakEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerDropItemEvent.getHandlerList(), org.bukkit.event.player.PlayerInteractEntityEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerSwapHandItemsEvent.getHandlerList(), org.bukkit.event.player.PlayerArmorStandManipulateEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerBucketEmptyEvent.getHandlerList(), org.bukkit.event.player.PlayerBucketFillEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerBucketEntityEvent.getHandlerList(), org.bukkit.event.entity.ProjectileLaunchEvent.getHandlerList(), org.bukkit.event.entity.EntityShootBowEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerFishEvent.getHandlerList(), org.bukkit.event.player.PlayerItemConsumeEvent.getHandlerList(), org.bukkit.event.player.PlayerItemDamageEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerItemBreakEvent.getHandlerList(), com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent.getHandlerList(),
++        com.destroystokyo.paper.event.player.PlayerReadyArrowEvent.getHandlerList(), com.destroystokyo.paper.event.player.PlayerElytraBoostEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerRiptideEvent.getHandlerList(), io.papermc.paper.event.entity.EntityLoadCrossbowEvent.getHandlerList(),
++        io.papermc.paper.event.entity.EntityDamageItemEvent.getHandlerList(), io.papermc.paper.event.player.PlayerItemCooldownEvent.getHandlerList(),
++        io.papermc.paper.event.player.PlayerStopUsingItemEvent.getHandlerList(), io.papermc.paper.event.player.PlayerItemFrameChangeEvent.getHandlerList(),
++        io.papermc.paper.event.player.PlayerNameEntityEvent.getHandlerList(), io.papermc.paper.event.player.PlayerFlowerPotManipulateEvent.getHandlerList(),
++        io.papermc.paper.event.player.PlayerOpenSignEvent.getHandlerList(), org.bukkit.event.player.PlayerSignOpenEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerHarvestBlockEvent.getHandlerList(), org.bukkit.event.player.PlayerShearEntityEvent.getHandlerList(),
++        io.papermc.paper.event.block.PlayerShearBlockEvent.getHandlerList(), org.bukkit.event.player.PlayerUnleashEntityEvent.getHandlerList(),
++        org.bukkit.event.entity.PlayerLeashEntityEvent.getHandlerList(), org.bukkit.event.player.PlayerInteractAtEntityEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerBedEnterEvent.getHandlerList(), io.papermc.paper.event.player.PlayerBedFailEnterEvent.getHandlerList(),
++        com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.getHandlerList(), org.bukkit.event.player.PlayerStatisticIncrementEvent.getHandlerList(),
++        com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent.getHandlerList(), org.bukkit.event.player.PlayerAdvancementDoneEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerRecipeDiscoverEvent.getHandlerList(), org.bukkit.event.player.PlayerTeleportEvent.getHandlerList(), org.bukkit.event.player.PlayerVelocityEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerExpChangeEvent.getHandlerList(), org.bukkit.event.player.PlayerItemMendEvent.getHandlerList(), org.bukkit.event.player.PlayerGameModeChangeEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerToggleFlightEvent.getHandlerList(), org.bukkit.event.player.PlayerAnimationEvent.getHandlerList(),
++        org.bukkit.event.player.PlayerSpawnChangeEvent.getHandlerList(), com.destroystokyo.paper.event.player.PlayerArmorChangeEvent.getHandlerList(),
++        org.bukkit.event.inventory.InventoryOpenEvent.getHandlerList(), org.bukkit.event.inventory.InventoryCloseEvent.getHandlerList(),
++        com.destroystokyo.paper.event.block.AnvilDamagedEvent.getHandlerList(), com.destroystokyo.paper.event.block.BlockDestroyEvent.getHandlerList(),
++        com.destroystokyo.paper.event.block.TNTPrimeEvent.getHandlerList(), org.bukkit.event.block.TNTPrimeEvent.getHandlerList(), io.papermc.paper.event.block.BellRingEvent.getHandlerList(),
++        org.bukkit.event.block.BellRingEvent.getHandlerList(), io.papermc.paper.event.block.BlockBreakBlockEvent.getHandlerList(), io.papermc.paper.event.block.BlockLockCheckEvent.getHandlerList(),
++        io.papermc.paper.event.block.CompostItemEvent.getHandlerList(), org.bukkit.event.entity.EntityCombustEvent.getHandlerList(), org.bukkit.event.block.BlockCanBuildEvent.getHandlerList(),
++        org.bukkit.event.block.BlockDamageEvent.getHandlerList(), org.bukkit.event.block.BlockDamageAbortEvent.getHandlerList(), org.bukkit.event.block.BlockDropItemEvent.getHandlerList(),
++        org.bukkit.event.block.BlockExpEvent.getHandlerList(), org.bukkit.event.block.BlockExplodeEvent.getHandlerList(), org.bukkit.event.block.BlockFadeEvent.getHandlerList(),
++        org.bukkit.event.block.BlockFertilizeEvent.getHandlerList(), org.bukkit.event.block.BlockFormEvent.getHandlerList(), org.bukkit.event.block.BlockFromToEvent.getHandlerList(),
++        org.bukkit.event.block.BlockGrowEvent.getHandlerList(), org.bukkit.event.block.BlockIgniteEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList(),
++        org.bukkit.event.block.BlockRedstoneEvent.getHandlerList(), org.bukkit.event.block.BlockReceiveGameEvent.getHandlerList(), org.bukkit.event.block.BlockSpreadEvent.getHandlerList(),
++        org.bukkit.event.block.CauldronLevelChangeEvent.getHandlerList(), org.bukkit.event.block.NotePlayEvent.getHandlerList(), org.bukkit.event.block.SignChangeEvent.getHandlerList(),
++        org.bukkit.event.block.SpongeAbsorbEvent.getHandlerList(), org.bukkit.event.block.CampfireStartEvent.getHandlerList(), org.bukkit.event.entity.CreatureSpawnEvent.getHandlerList(),
++        org.bukkit.event.entity.EntitySpawnEvent.getHandlerList(), org.bukkit.event.entity.ItemSpawnEvent.getHandlerList(), org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(),
++        org.bukkit.event.entity.EntityDropItemEvent.getHandlerList(), org.bukkit.event.entity.EntityEnterLoveModeEvent.getHandlerList(), org.spigotmc.event.entity.EntityMountEvent.getHandlerList(),
++        org.spigotmc.event.entity.EntityDismountEvent.getHandlerList(), org.bukkit.event.entity.EntityPlaceEvent.getHandlerList(), org.bukkit.event.entity.EntityPotionEffectEvent.getHandlerList(),
++        org.bukkit.event.entity.EntityTameEvent.getHandlerList(), org.bukkit.event.entity.EntityBreedEvent.getHandlerList(), org.bukkit.event.entity.EntityTransformEvent.getHandlerList(),
++        org.bukkit.event.entity.EntityExplodeEvent.getHandlerList(), org.bukkit.event.entity.EntityDeathEvent.getHandlerList(), org.bukkit.event.entity.EntityTargetEvent.getHandlerList(),
++        org.bukkit.event.entity.EntityToggleGlideEvent.getHandlerList(), org.bukkit.event.entity.SheepDyeWoolEvent.getHandlerList(), org.bukkit.event.entity.VillagerAcquireTradeEvent.getHandlerList(),
++        org.bukkit.event.entity.FoodLevelChangeEvent.getHandlerList(), org.bukkit.event.entity.EntityRegainHealthEvent.getHandlerList(), org.bukkit.event.hanging.HangingBreakEvent.getHandlerList(),
++        org.bukkit.event.hanging.HangingPlaceEvent.getHandlerList(), org.bukkit.event.vehicle.VehicleCreateEvent.getHandlerList(), org.bukkit.event.vehicle.VehicleEnterEvent.getHandlerList(),
++        org.bukkit.event.vehicle.VehicleExitEvent.getHandlerList(), org.bukkit.event.world.StructureGrowEvent.getHandlerList(), org.bukkit.event.world.GenericGameEvent.getHandlerList(),
++        org.bukkit.event.world.LootGenerateEvent.getHandlerList(), com.destroystokyo.paper.event.entity.EntityAddToWorldEvent.getHandlerList(),
++        com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent.getHandlerList(), io.papermc.paper.event.player.PlayerInventorySlotChangeEvent.getHandlerList(),
++        io.papermc.paper.event.player.PlayerTrackEntityEvent.getHandlerList(), io.papermc.paper.event.player.PlayerUntrackEntityEvent.getHandlerList(),
++        com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent.getHandlerList(), org.bukkit.event.entity.EntityExhaustionEvent.getHandlerList(),
++        com.destroystokyo.paper.event.entity.EntityPathfindEvent.getHandlerList(), com.destroystokyo.paper.event.player.PlayerUseUnknownEntityEvent.getHandlerList(),
++        com.destroystokyo.paper.event.entity.CreeperIgniteEvent.getHandlerList(), io.papermc.paper.event.block.BeaconActivatedEvent.getHandlerList(),
++        io.papermc.paper.event.block.BeaconDeactivatedEvent.getHandlerList(), org.bukkit.event.entity.EnderDragonChangePhaseEvent.getHandlerList(),
++        org.bukkit.event.server.MapInitializeEvent.getHandlerList(), org.bukkit.event.world.ChunkLoadEvent.getHandlerList(), org.bukkit.event.world.ChunkPopulateEvent.getHandlerList(),
++        org.bukkit.event.world.EntitiesLoadEvent.getHandlerList(), com.destroystokyo.paper.event.entity.EntityTransformedEvent.getHandlerList(),
++        io.papermc.paper.event.entity.EntityDyeEvent.getHandlerList(), io.papermc.paper.event.world.StructuresLocateEvent.getHandlerList()
++    };
++
++    /**
++     * Whether the main thread has to do as a whole what a player does with his hands ({@link weft.area.PacketRound}). Between the event and the writing of what is left he would otherwise be there for the
++     * listeners of all other areas: one that clears his inventory, as the end of a game does, would see the items come back, twice if it has given them to somebody.
++     */
++    public static boolean isHands() {
++        if (Lane.isCall()) {
++            for (final HandlerList listeners : ofHands) {
++                if (listeners.getRegisteredListeners().length != 0) {
++                    return true;
++                }
++            }
++        }
++        return false;
++    }
++
++    /** An area thread calls listeners in the middle of what a player does with his hands, although {@link #isHands} has found none. From now on it will. */
++    static synchronized void heard(final Event event) {
++        final HandlerList listeners = event.getHandlers();
++        final HandlerList[] before = ofHands;
++        for (final HandlerList known : before) {
++            if (known == listeners) {
++                return; // registered in this moment, or another thread was here first
++            }
++        }
++        final HandlerList[] after = java.util.Arrays.copyOf(before, before.length + 1);
++        after[before.length] = listeners;
++        ofHands = after;
++        if (weft.Weft.VERIFY) {
++            weft.Verify.check("steps.hands", false, () -> event.getEventName() + " was not in the list of what is called for the hands of a player");
++        }
 +    }
 +
 +    /**
@@ -91089,11 +91436,11 @@ index 0000000000000000000000000000000000000000..8f05719abeef4f1ff1575677db762792
 +
 +    /**
 +     * Whom an event is about that is put down now, if it is a thing or a mob in the world: if a listener for somebody else removes it before its turn comes, nothing happens to it any more. A chest cart
-+     * would break twice otherwise. Not for players: what they have done counts also if they leave.
++     * would break twice otherwise. Not for players: what they have done counts also if they leave. And not if it is about somebody who gets off: cancelled that means that he stays.
 +     */
 +    @Nullable
 +    static Entity subject(final Event event) {
-+        if (!(event instanceof Cancellable)) {
++        if (!(event instanceof Cancellable) || event instanceof org.bukkit.event.vehicle.VehicleExitEvent || event instanceof org.spigotmc.event.entity.EntityDismountEvent) {
 +            return null;
 +        }
 +        final org.bukkit.entity.Entity about = event instanceof final EntityEvent of ? of.getEntity() : event instanceof final VehicleEvent of ? of.getVehicle() : event instanceof final HangingEvent of ? of.getEntity() : null;
@@ -99414,10 +99761,10 @@ index 0000000000000000000000000000000000000000..249c9f8012238d7db1264f87c23ea87d
 +}
 diff --git a/src/main/java/weft/net/Tape.java b/src/main/java/weft/net/Tape.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..29086091b5c1fd2f896531e81ade731d23dd3d49
+index 0000000000000000000000000000000000000000..592babf65c9f54d886ef3ee56667693544101a11
 --- /dev/null
 +++ b/src/main/java/weft/net/Tape.java
-@@ -0,0 +1,936 @@
+@@ -0,0 +1,935 @@
 +package weft.net;
 +
 +import io.netty.buffer.ByteBuf;
@@ -99830,8 +100177,7 @@ index 0000000000000000000000000000000000000000..29086091b5c1fd2f896531e81ade731d
 +        final PlayerNumbers numbers = level.getChunkSource().chunkMap.weft$numbers;
 +        final ServerPlayerConnection[] connections = numbers.connections();
 +        final long[] bits = new long[connections.length >> 6];
-+        for (int i = 0, size = players.size(); i < size; ++i) {
-+            final ServerPlayer player = players.get(i);
++        for (final ServerPlayer player : players) { // not by index: the server thread takes somebody out meanwhile who dies, leaves or changes the world
 +            if (player == except || player.level().dimension() != dimension) {
 +                continue;
 +            }
@@ -106412,10 +106758,10 @@ index 0000000000000000000000000000000000000000..cee46d602aa8a2fb85a39c9988a6588e
 +}
 diff --git a/src/main/java/weft/player/Baggage.java b/src/main/java/weft/player/Baggage.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..01e7c2aa4fbd9cf00b12bbc0f2b5e7d1a0cc5f16
+index 0000000000000000000000000000000000000000..2dfa2c04bafae2ef36f7cccbed151d694c7f21d0
 --- /dev/null
 +++ b/src/main/java/weft/player/Baggage.java
-@@ -0,0 +1,614 @@
+@@ -0,0 +1,625 @@
 +package weft.player;
 +
 +import java.util.Arrays;
@@ -106520,7 +106866,8 @@ index 0000000000000000000000000000000000000000..01e7c2aa4fbd9cf00b12bbc0f2b5e7d1
 +    private byte usual;
 +    private int equipmentAt;
 +    private int equipmentLook;
-+    private boolean equipmentOpen;
++    /** How many compare the equipment right now: a listener for one piece can call something that compares it too. */
++    private int equipmentDepth;
 +    private boolean equipmentTwice;
 +    private int equipmentSelected;
 +    private int handAt;
@@ -106795,6 +107142,11 @@ index 0000000000000000000000000000000000000000..01e7c2aa4fbd9cf00b12bbc0f2b5e7d1
 +
 +    /** Once per tick. */
 +    public void age(final Inventory inventory) {
++        if (this.equipmentDepth != 0) { // somebody has compared the equipment and did not get to the end
++            this.equipmentDepth = 0;
++            this.equipmentTwice = false;
++            this.lookAtEquipmentAgain();
++        }
 +        this.lookAtArrays(inventory);
 +        if (Weft.VERIFY) {
 +            for (int place = WORN_FROM; place < PLACES; ++place) {
@@ -106941,11 +107293,11 @@ index 0000000000000000000000000000000000000000..01e7c2aa4fbd9cf00b12bbc0f2b5e7d1
 +
 +    /** With {@link #SLOTS}: somebody is about to compare the equipment, slot by slot. */
 +    public void equipmentBegin() {
-+        if (this.equipmentOpen) { // a listener asks for it once more, or the last time ended with an exception
++        if (this.equipmentDepth != 0) { // a listener asks for it once more, or the last time ended with an exception
 +            this.lookAtEquipmentAgain();
 +            this.equipmentTwice = true;
 +        }
-+        this.equipmentOpen = true;
++        ++this.equipmentDepth;
 +        this.equipmentLook = this.changes;
 +    }
 +
@@ -106981,12 +107333,17 @@ index 0000000000000000000000000000000000000000..01e7c2aa4fbd9cf00b12bbc0f2b5e7d1
 +
 +    /** All of it was compared, and copies were made of what was different. */
 +    public void equipmentDone() {
-+        if (this.equipmentTwice || !this.equipmentOpen) { // the outer one keeps copies of what he found before the inner one looked
++        if (this.equipmentDepth > 0) {
++            --this.equipmentDepth;
++        }
++        if (this.equipmentTwice) { // the outer one keeps copies of what he found before the inner one looked
 +            this.lookAtEquipmentAgain();
 +        } else {
 +            this.equipmentAt = this.equipmentLook;
 +        }
-+        this.equipmentOpen = this.equipmentTwice = false;
++        if (this.equipmentDepth == 0) {
++            this.equipmentTwice = false;
++        }
 +    }
 +
 +    private void lookAtEquipmentAgain() {
@@ -109159,10 +109516,10 @@ index 0000000000000000000000000000000000000000..85d79c8249a06b48ab03ac140eb7e306
 +}
 diff --git a/src/main/java/weft/save/SaveFlow.java b/src/main/java/weft/save/SaveFlow.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..c3cee63aa77354a25931a54fab568829ad88cfbd
+index 0000000000000000000000000000000000000000..b28c37e7491a2a2e73e2b360210882a8cebaf080
 --- /dev/null
 +++ b/src/main/java/weft/save/SaveFlow.java
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,246 @@
 +package weft.save;
 +
 +import ca.spottedleaf.concurrentutil.completable.Completable;
@@ -109319,23 +109676,31 @@ index 0000000000000000000000000000000000000000..c3cee63aa77354a25931a54fab568829
 +                if (failed != null) {
 +                    failed.run();
 +                }
-+                this.completable.completeWithThrowable(thr);
++                // the write is over before the unload is: whoever wants the chunk back would get the failure instead of what the file has
++                this.pass(true, () -> this.completable.completeWithThrowable(thr));
 +                if (this.then != null) {
 +                    this.then.accept(null);
 +                }
 +                return;
 +            }
 +
-+            final Load load = this.load;
-+            if (ONE_GO.on() && !TickThread.isTickThread()) {
-+                load.packer = Thread.currentThread();
-+            }
-+            try {
++            this.pass(ONE_GO.on() && !TickThread.isTickThread(), () -> {
 +                // whoever waits for the chunk gets it before it is packed
 +                this.completable.complete(data);
 +                if (this.then != null) {
 +                    this.then.accept(data);
 +                }
++            });
++        }
++
++        /** @param packs whether this thread goes on with the write itself */
++        private void pass(final boolean packs, final Runnable completes) {
++            final Load load = this.load;
++            if (packs) {
++                load.packer = Thread.currentThread();
++            }
++            try {
++                completes.run();
 +            } finally {
 +                load.packer = null;
 +                final PrioritisedExecutor.PrioritisedTask pack = load.pack;
@@ -154805,10 +155170,10 @@ index 0000000000000000000000000000000000000000..b42a656406016921ff851686980aa8c9
 +}
 diff --git a/src/main/java/weft/worldgen/NewChunkLight.java b/src/main/java/weft/worldgen/NewChunkLight.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..e6f68790c51126b9cf6050bb6a4d000c5aa260af
+index 0000000000000000000000000000000000000000..c3731a252e73e8fc3bb7181a6c7c91d8ed671f99
 --- /dev/null
 +++ b/src/main/java/weft/worldgen/NewChunkLight.java
-@@ -0,0 +1,673 @@
+@@ -0,0 +1,682 @@
 +package weft.worldgen;
 +
 +import ca.spottedleaf.starlight.common.light.BlockStarLightEngine;
@@ -155309,9 +155674,11 @@ index 0000000000000000000000000000000000000000..e6f68790c51126b9cf6050bb6a4d000c
 +
 +    /** Lights the chunk in both ways and compares every array of the 3x3 chunks. What this class has found stays. */
 +    public static void verify(final LightChunkGetter access, final ChunkAccess chunk, final Boolean[] empty, final SkyStarLightEngine sky, final BlockStarLightEngine block) {
-+        final Recorder own = new Recorder(access);
-+        final Recorder paper = new Recorder(access);
-+        final Arrays3x3 before = new Arrays3x3(access, chunk);
++        // a neighbour can be loaded while this runs: both ways and all three pictures see the same chunks
++        final java.util.Map<Long, LightChunk> seen = new java.util.HashMap<>();
++        final Recorder own = new Recorder(access, seen);
++        final Recorder paper = new Recorder(access, seen);
++        final Arrays3x3 before = new Arrays3x3(own, chunk);
 +        final NewChunkLight rows = prepare(chunk);
 +        light(own, chunk, empty.clone(), sky, block, rows);
 +        if (rows != null) { // how many chunks go which way
@@ -155320,10 +155687,10 @@ index 0000000000000000000000000000000000000000..e6f68790c51126b9cf6050bb6a4d000c
 +            }
 +            Verify.check("gen.lightrows blocks by " + (rows.didBlocks ? "rows" : "Starlight"), true, null);
 +        }
-+        final Arrays3x3 result = new Arrays3x3(access, chunk);
++        final Arrays3x3 result = new Arrays3x3(own, chunk);
 +        before.putBack();
 +        light(paper, chunk, empty.clone(), sky, block, null);
-+        final Arrays3x3 expected = new Arrays3x3(access, chunk);
++        final Arrays3x3 expected = new Arrays3x3(own, chunk);
 +        expected.compare(result, before, own.told, paper.told);
 +        result.putBack();
 +        for (final Runnable told : own.calls) {
@@ -155364,13 +155731,20 @@ index 0000000000000000000000000000000000000000..e6f68790c51126b9cf6050bb6a4d000c
 +        final java.util.Set<String> told = new java.util.TreeSet<>();
 +        final List<Runnable> calls = new ArrayList<>();
 +
-+        Recorder(final LightChunkGetter access) {
++        private final java.util.Map<Long, LightChunk> seen;
++
++        Recorder(final LightChunkGetter access, final java.util.Map<Long, LightChunk> seen) {
 +            this.access = access;
++            this.seen = seen;
 +        }
 +
 +        @Override
 +        public LightChunk getChunkForLighting(final int chunkX, final int chunkZ) {
-+            return this.access.getChunkForLighting(chunkX, chunkZ);
++            final long key = net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ);
++            if (!this.seen.containsKey(key)) {
++                this.seen.put(key, this.access.getChunkForLighting(chunkX, chunkZ));
++            }
++            return this.seen.get(key);
 +        }
 +
 +        @Override
@@ -171009,7 +171383,7 @@ index 0000000000000000000000000000000000000000..f5f15a9370aaa3afa30079765a9406c2
 +}
 diff --git a/src/test/java/weft/area/BrokenTest.java b/src/test/java/weft/area/BrokenTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..c60fe4ec7779380387f97edb7c2bd8b0d9e9c503
+index 0000000000000000000000000000000000000000..ddadd174121dab6692967c9dcabe5c67569ba564
 --- /dev/null
 +++ b/src/test/java/weft/area/BrokenTest.java
 @@ -0,0 +1,221 @@
@@ -171178,7 +171552,7 @@ index 0000000000000000000000000000000000000000..c60fe4ec7779380387f97edb7c2bd8b0
 +            final List<TickTask> tasks = new ArrayList<>();
 +            for (int i = 0; i < 5; ++i) {
 +                final int packet = i;
-+                tasks.add(new TickTask(0, new PacketRound.Queued(listener, true, () -> {
++                tasks.add(new TickTask(0, new PacketRound.Queued(listener, true, false, () -> {
 +                    ran.add(packet);
 +                    if (packet == 1) {
 +                        throw new StackOverflowError("on purpose");
@@ -171362,6 +171736,138 @@ index 0000000000000000000000000000000000000000..2c5bfd18dc468563008f221c93394384
 +        assertFalse(FullMachine.isFull(true, 0.1));
 +    }
 +}
+diff --git a/src/test/java/weft/area/GateTest.java b/src/test/java/weft/area/GateTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e8dfe34861092954a2ba3fa087c50b7a43e5970
+--- /dev/null
++++ b/src/test/java/weft/area/GateTest.java
+@@ -0,0 +1,126 @@
++package weft.area;
++
++import io.papermc.paper.chunk.system.entity.EntityLookup;
++import io.papermc.paper.util.TickThread;
++import io.papermc.paper.world.ChunkEntitySlices;
++import java.lang.reflect.Method;
++import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.concurrent.atomic.AtomicReference;
++import net.minecraft.SharedConstants;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.server.Bootstrap;
++import net.minecraft.server.level.FullChunkStatus;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.LivingEntity;
++import net.minecraft.world.entity.item.ItemEntity;
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.Test;
++import org.mockito.Mockito;
++import weft.entity.Unsafely;
++import weft.lane.Lane;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.junit.jupiter.api.Assumptions.assumeTrue;
++
++/** Places that look at an entity of another area before they write it: its area has to be at rest before the look. */
++class GateTest {
++
++    @BeforeAll
++    static void start() {
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++    }
++
++    @Test
++    void aParrotAsksBeforeItLooksAtTheShoulder() throws Exception {
++        final ServerPlayer player = Unsafely.allocate(ServerPlayer.class);
++        assertTrue(this.isAskedBefore(player, () -> Boolean.TRUE.equals(player.setEntityOnShoulder(new CompoundTag())))); // he does not stand on the ground, so nothing is written
++    }
++
++    @Test
++    void theStatusOfAnEntityIsWrittenAfterTheGate() throws Exception {
++        final ItemEntity item = Unsafely.allocate(ItemEntity.class);
++        final ChunkEntitySlices slices = new ChunkEntitySlices(null, 0, 0, FullChunkStatus.FULL, 0, 1);
++        slices.weft$entities().add(item);
++        final EntityLookup lookup = Mockito.mock(EntityLookup.class);
++        assertTrue(this.isAskedBefore(item, () -> slices.updateStatus(FullChunkStatus.BLOCK_TICKING, lookup)));
++        assertEquals(FullChunkStatus.BLOCK_TICKING, item.chunkStatus);
++    }
++
++    /** What the server thread has done in front of the call can have taken the player out of the level already: he pressed "respawn", or left. */
++    @Test
++    void whoHasGoneMeanwhileIsNotRemovedOnceMore() throws Exception {
++        final ServerPlayer player = Unsafely.allocate(ServerPlayer.class);
++        final ServerLevel level = Mockito.mock(ServerLevel.class);
++        Unsafely.set(Entity.class, "level", player, level);
++        player.deathTime = 19;
++        Mockito.doAnswer(call -> { // after the area thread has looked, before the server thread comes to the call
++            Unsafely.set(Entity.class, "removalReason", player, Entity.RemovalReason.DISCARDED);
++            return null;
++        }).when(level).broadcastEntityEvent(Mockito.any(), Mockito.anyByte());
++        final Method turn = LivingEntity.class.getDeclaredMethod("tickDeath");
++        turn.setAccessible(true);
++        this.isAskedBefore(player, () -> {
++            try {
++                turn.invoke(player); // he has no inventory here, so there is an exception if he is removed again
++            } catch (final ReflectiveOperationException failure) {
++                throw new AssertionError(failure.getCause());
++            }
++        });
++        Mockito.verify(level).broadcastEntityEvent(player, (byte)60);
++        assertEquals(Entity.RemovalReason.DISCARDED, player.getRemovalReason());
++    }
++
++    /** Whether an area thread that does this has the area of the entity afterwards. */
++    private boolean isAskedBefore(final Entity entity, final Runnable task) throws InterruptedException {
++        assumeTrue(Areas.ENABLED, "needs -Dweft.areas=true");
++        final Area own = new Area(null, 0, false);
++        final Area other = new Area(null, 1, false);
++        entity.weft$area = other;
++        final AtomicReference<Throwable> thrown = new AtomicReference<>();
++        final AtomicBoolean asked = new AtomicBoolean();
++        final AtomicBoolean done = new AtomicBoolean();
++        final Thread main = new TickThread(() -> {
++            Crew.start(1);
++            Areas.begin(true);
++            try {
++                Crew.publish(new Work() {
++                    @Override
++                    protected void work() {
++                        if (Crew.slot() != 1) {
++                            return; // a spare thread
++                        }
++                        final Here here = Here.now();
++                        here.enter(own);
++                        try {
++                            assertTrue(!Lane.hasBorrowed(here, other));
++                            task.run();
++                            asked.set(Lane.hasBorrowed(here, other));
++                        } catch (final Throwable failure) {
++                            thrown.set(failure);
++                        } finally {
++                            here.leave();
++                            done.set(true);
++                            Lane.wakeMain();
++                        }
++                    }
++                }, 1);
++                Lane.serveUntil(done::get);
++            } finally {
++                Crew.withdraw();
++                Areas.end();
++                Crew.stop();
++            }
++        }, "test main");
++        main.setUncaughtExceptionHandler((thread, failure) -> thrown.set(failure));
++        main.start();
++        main.join(60_000L);
++        assertTrue(!main.isAlive(), "it hangs");
++        assertNull(thrown.get(), () -> thrown.get().toString());
++        return asked.get();
++    }
++}
 diff --git a/src/test/java/weft/area/HandOverTest.java b/src/test/java/weft/area/HandOverTest.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..43505024da81b07e43c23a4cb7a88bf10469e0cf
@@ -171502,6 +172008,170 @@ index 0000000000000000000000000000000000000000..43505024da81b07e43c23a4cb7a88bf1
 +    void withoutCallsNobodyHandsOver() throws InterruptedException {
 +        final Turns turns = run(0L);
 +        everybodyOnce(turns);
++    }
++}
+diff --git a/src/test/java/weft/area/HandsTest.java b/src/test/java/weft/area/HandsTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..77433e74bfb62eb873d8d4ea7baa41ac96874b36
+--- /dev/null
++++ b/src/test/java/weft/area/HandsTest.java
+@@ -0,0 +1,158 @@
++package weft.area;
++
++import com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent;
++import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent;
++import io.papermc.paper.event.player.PlayerItemCooldownEvent;
++import io.papermc.paper.util.TickThread;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.concurrent.ConcurrentLinkedQueue;
++import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.concurrent.atomic.AtomicReference;
++import net.minecraft.SharedConstants;
++import net.minecraft.server.Bootstrap;
++import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import org.bukkit.Bukkit;
++import org.bukkit.event.Event;
++import org.bukkit.event.EventPriority;
++import org.bukkit.event.HandlerList;
++import org.bukkit.event.Listener;
++import org.bukkit.event.entity.EntityDamageEvent;
++import org.bukkit.event.entity.EntityResurrectEvent;
++import org.bukkit.event.player.PlayerBedLeaveEvent;
++import org.bukkit.event.player.PlayerMoveEvent;
++import org.bukkit.event.player.PlayerStatisticIncrementEvent;
++import org.bukkit.event.player.PlayerSwapHandItemsEvent;
++import org.bukkit.plugin.RegisteredListener;
++import org.junit.jupiter.api.Test;
++import org.mockito.Mockito;
++import weft.entity.Unsafely;
++import weft.lane.Lane;
++import weft.lane.Steps;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.junit.jupiter.api.Assumptions.assumeTrue;
++
++/** What a player does with his hands is done by the server thread as a whole as soon as somebody listens to a part of it: no listener for somebody else may come between the event and what is written after it. */
++class HandsTest {
++
++    private static final RegisteredListener LISTENER = new RegisteredListener(new Listener() { }, (listener, event) -> { }, EventPriority.NORMAL, null, false);
++
++    @Test
++    void theServerThreadDoesItIfSomebodyListens() throws Exception {
++        assumeTrue(Areas.ENABLED, "needs -Dweft.areas=true");
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++        final ServerGamePacketListenerImpl listener = Mockito.mock(ServerGamePacketListenerImpl.class);
++        Unsafely.set(ServerGamePacketListenerImpl.class, "weft$packets", listener, new ConcurrentLinkedQueue<>());
++        final AtomicReference<Throwable> failure = new AtomicReference<>();
++        final Thread main = new TickThread(() -> {
++            assertEquals(List.of("hands area", "move area"), run(listener, null));
++            assertEquals(List.of("hands area", "move area"), run(listener, PlayerMoveEvent.getHandlerList()), "that has nothing to do with the hands");
++            assertEquals(List.of("hands server", "move area"), run(listener, PlayerSwapHandItemsEvent.getHandlerList()));
++            assertEquals(List.of("hands area", "hands server"), called(listener), "an event that is not in the list is in it from the first time on");
++            for (final HandlerList part : List.of(EntityDamageEvent.getHandlerList(), PlayerStatisticIncrementEvent.getHandlerList(), PlayerAttackEntityCooldownResetEvent.getHandlerList(),
++                PlayerItemCooldownEvent.getHandlerList(), PlayerBedLeaveEvent.getHandlerList(), EntityKnockbackByEntityEvent.getHandlerList(), EntityResurrectEvent.getHandlerList())) {
++                assertEquals(List.of(true), isHit(listener, part), "a hit is one step whoever listens to one of its events");
++            }
++            assertEquals(List.of(false), isHit(listener, PlayerMoveEvent.getHandlerList()));
++            assertEquals(List.of(false), isHit(listener, null));
++        }, "test main");
++        main.setUncaughtExceptionHandler((thread, thrown) -> failure.set(thrown));
++        main.start();
++        main.join(60_000L);
++        assertTrue(!main.isAlive(), "it hangs");
++        if (failure.get() != null) {
++            throw new AssertionError(failure.get());
++        }
++    }
++
++    /** Called in the middle of a packet for the hands, and in no list. */
++    private static final class Unknown extends Event {
++
++        private static final HandlerList HANDLERS = new HandlerList();
++
++        @Override
++        public HandlerList getHandlers() {
++            return HANDLERS;
++        }
++    }
++
++    private static List<String> called(final ServerGamePacketListenerImpl listener) {
++        final Thread server = Thread.currentThread();
++        final List<String> ran = new ArrayList<>();
++        final Runnable packet = () -> {
++            ran.add("hands " + (Thread.currentThread() == server ? "server" : "area"));
++            try {
++                Lane.call(Here.now(), new Unknown());
++            } catch (final NullPointerException none) {
++                assertNull(Bukkit.getServer(), "only because there is no server here that could call it");
++            }
++        };
++        run(listener, Unknown.HANDLERS, List.of(new PacketRound.Queued(listener, true, true, packet), new PacketRound.Queued(listener, true, true, packet)));
++        return ran;
++    }
++
++    private static List<Boolean> isHit(final ServerGamePacketListenerImpl listener, final HandlerList heard) {
++        final List<Boolean> answers = new ArrayList<>();
++        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, () -> answers.add(Steps.isHit()))));
++        return answers;
++    }
++
++    private static List<String> run(final ServerGamePacketListenerImpl listener, final HandlerList heard) {
++        final Thread server = Thread.currentThread();
++        final List<String> ran = new ArrayList<>(); // one after the other: the area waits meanwhile
++        final List<PacketRound.Queued> packets = new ArrayList<>();
++        for (final boolean hands : new boolean[] {true, false}) {
++            packets.add(new PacketRound.Queued(listener, true, hands, () -> ran.add((hands ? "hands " : "move ") + (Thread.currentThread() == server ? "server" : "area"))));
++        }
++        run(listener, heard, packets);
++        return ran;
++    }
++
++    private static void run(final ServerGamePacketListenerImpl listener, final HandlerList heard, final List<PacketRound.Queued> packets) {
++        final Area area = new Area(null, 0, false);
++        final AtomicReference<Throwable> thrown = new AtomicReference<>();
++        final AtomicBoolean done = new AtomicBoolean();
++        if (heard != null) {
++            heard.register(LISTENER);
++        }
++        Crew.start(1);
++        Areas.begin(true);
++        try {
++            Crew.publish(new Work() {
++                @Override
++                protected void work() {
++                    if (Crew.slot() != 1) {
++                        return; // a spare thread
++                    }
++                    final Here here = Here.now();
++                    here.enter(area);
++                    try {
++                        for (final PacketRound.Queued packet : packets) {
++                            packet.run();
++                            assertTrue(!here.hands);
++                        }
++                    } catch (final Throwable failure) {
++                        thrown.set(failure);
++                    } finally {
++                        here.leave();
++                        done.set(true);
++                        Lane.wakeMain();
++                    }
++                }
++            }, 1);
++            Lane.serveUntil(done::get);
++        } finally {
++            Crew.withdraw();
++            Areas.end();
++            Crew.stop();
++            if (heard != null) {
++                heard.unregister(LISTENER);
++            }
++        }
++        assertNull(thrown.get(), () -> thrown.get().toString());
 +    }
 +}
 diff --git a/src/test/java/weft/area/LaneTest.java b/src/test/java/weft/area/LaneTest.java
@@ -177333,6 +178003,41 @@ index 0000000000000000000000000000000000000000..96a9a50785b8e4da5e505ba250c8f28f
 +        return text.toString();
 +    }
 +}
+diff --git a/src/test/java/weft/entity/ItemLiesTest.java b/src/test/java/weft/entity/ItemLiesTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c207aad17d084bb04e47129efa68a89852b90690
+--- /dev/null
++++ b/src/test/java/weft/entity/ItemLiesTest.java
+@@ -0,0 +1,29 @@
++package weft.entity;
++
++import com.google.common.collect.ImmutableList;
++import net.minecraft.SharedConstants;
++import net.minecraft.server.Bootstrap;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.item.ItemEntity;
++import net.minecraft.world.phys.Vec3;
++import org.junit.jupiter.api.Test;
++
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++class ItemLiesTest {
++
++    /** The eye of an item is noticed out of the water one turn later. If the item rested before, it would keep {@code wasEyeInWater} for as long as it lies there. */
++    @Test
++    void anItemWhoseEyeWasInTheWaterHasOneTurnMore() throws ReflectiveOperationException {
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++        final ItemEntity item = Unsafely.allocate(ItemEntity.class);
++        item.onGround = true;
++        Unsafely.set(Entity.class, "passengers", item, ImmutableList.of());
++        Unsafely.set(Entity.class, "stuckSpeedMultiplier", item, Vec3.ZERO);
++        assertTrue(item.weft$lies());
++        Unsafely.set(Entity.class, "wasEyeInWater", item, true);
++        assertFalse(item.weft$lies());
++    }
++}
 diff --git a/src/test/java/weft/entity/ItemMetaTagTest.java b/src/test/java/weft/entity/ItemMetaTagTest.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..22e866a49f7135efbf53a4be651f7b3da2dda7b2
@@ -179284,6 +179989,46 @@ index 0000000000000000000000000000000000000000..0b9a603945e8161aea6a771a9125bbbd
 +        assertEquals(List.of("exception", "error", "good"), sent);
 +    }
 +}
+diff --git a/src/test/java/weft/lane/StepsTest.java b/src/test/java/weft/lane/StepsTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4d5dc8fc4a63de85f34910ed4ac3732a9085b3f9
+--- /dev/null
++++ b/src/test/java/weft/lane/StepsTest.java
+@@ -0,0 +1,34 @@
++package weft.lane;
++
++import net.minecraft.SharedConstants;
++import net.minecraft.server.Bootstrap;
++import net.minecraft.world.entity.vehicle.Boat;
++import org.bukkit.craftbukkit.entity.CraftBoat;
++import org.bukkit.craftbukkit.entity.CraftLivingEntity;
++import org.bukkit.event.vehicle.VehicleDestroyEvent;
++import org.bukkit.event.vehicle.VehicleExitEvent;
++import org.junit.jupiter.api.Test;
++import org.mockito.Mockito;
++import org.spigotmc.event.entity.EntityDismountEvent;
++import weft.entity.Unsafely;
++
++import static org.junit.jupiter.api.Assertions.assertNull;
++import static org.junit.jupiter.api.Assertions.assertSame;
++
++class StepsTest {
++
++    /** An event whose thing has gone while it waited is over before it is called, and counts as cancelled. If somebody gets off that would mean that he stays on what has gone. */
++    @Test
++    void whoGetsOffIsAskedEvenIfTheVehicleHasGone() throws ReflectiveOperationException {
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++        final Boat boat = Unsafely.allocate(Boat.class);
++        boat.valid = true;
++        final CraftBoat vehicle = Mockito.mock(CraftBoat.class);
++        Mockito.when(vehicle.getHandle()).thenReturn(boat);
++        final CraftLivingEntity rider = Mockito.mock(CraftLivingEntity.class);
++        assertSame(boat, Steps.subject(new VehicleDestroyEvent(vehicle, null)));
++        assertNull(Steps.subject(new VehicleExitEvent(vehicle, rider)));
++        assertNull(Steps.subject(new EntityDismountEvent(vehicle, vehicle)));
++    }
++}
 diff --git a/src/test/java/weft/net/BitsWalkTest.java b/src/test/java/weft/net/BitsWalkTest.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..c902f440a5d57bccaf6f49bd9d0b55344f284c05
@@ -179492,6 +180237,86 @@ index 0000000000000000000000000000000000000000..c902f440a5d57bccaf6f49bd9d0b5534
 +        assertEquals(7, tracker.seenBy.size());
 +        tracker.loops(players, true);
 +        assertEquals(Set.of(), tracker.seenBy);
++    }
++}
+diff --git a/src/test/java/weft/net/BroadcastTest.java b/src/test/java/weft/net/BroadcastTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..f36170b90471d5ea96ae4768783f6d74644efd25
+--- /dev/null
++++ b/src/test/java/weft/net/BroadcastTest.java
+@@ -0,0 +1,74 @@
++package weft.net;
++
++import java.util.List;
++import java.util.concurrent.CopyOnWriteArrayList;
++import net.minecraft.SharedConstants;
++import net.minecraft.core.particles.ParticleTypes;
++import net.minecraft.network.protocol.Packet;
++import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
++import net.minecraft.server.Bootstrap;
++import net.minecraft.server.dedicated.DedicatedPlayerList;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import net.minecraft.server.players.PlayerList;
++import net.minecraft.world.level.Level;
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.Test;
++import org.mockito.Mockito;
++import weft.entity.Unsafely;
++
++/** The thread of an area sends a sound to everybody near a place, and the server thread takes somebody out of the list of all players meanwhile: he has died, left, or gone to another world. */
++class BroadcastTest {
++
++    /** Whoever has asked how many there are finds one less. */
++    private static final class OneLeaves extends CopyOnWriteArrayList<ServerPlayer> {
++
++        @Override
++        public int size() {
++            final int size = super.size();
++            if (size > 2) {
++                super.remove(0);
++            }
++            return size;
++        }
++    }
++
++    @BeforeAll
++    static void bootstrap() {
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++    }
++
++    @Test
++    void somebodyLeavesTheListMeanwhile() throws Exception {
++        final ServerLevel level = Mockito.mock(ServerLevel.class);
++        Mockito.when(level.dimension()).thenReturn(Level.OVERWORLD);
++        final List<ServerPlayer> players = new OneLeaves();
++        for (int i = 0; i < 3; ++i) {
++            final ServerPlayer player = Mockito.mock(ServerPlayer.class);
++            Mockito.when(player.level()).thenReturn(level);
++            player.connection = Mockito.mock(ServerGamePacketListenerImpl.class);
++            players.add(player);
++        }
++        final List<ServerPlayer> before = List.of(players.toArray(ServerPlayer[]::new));
++        final PlayerList list = Unsafely.allocate(DedicatedPlayerList.class);
++        Unsafely.set(PlayerList.class, "players", list, players);
++        final Packet<?> packet = new ClientboundRemoveEntitiesPacket(1);
++        list.broadcast(null, 0.0, 0.0, 0.0, 16.0, Level.OVERWORLD, packet);
++        for (final ServerPlayer player : before) {
++            Mockito.verify(player.connection).send(packet);
++        }
++    }
++
++    /** Particles go to {@code players()}, the list that nobody changes while areas run, and not to the one that the server thread takes players out of. */
++    @Test
++    void particlesGoToTheListForAreas() {
++        final ServerLevel level = Mockito.mock(ServerLevel.class);
++        final List<ServerPlayer> now = List.of(Mockito.mock(ServerPlayer.class));
++        Mockito.when(level.players()).thenReturn(now);
++        Mockito.when(level.sendParticles(null, ParticleTypes.CRIT, 1.0, 2.0, 3.0, 4, 0.0, 0.0, 0.0, 0.0, false)).thenCallRealMethod();
++        level.sendParticles(null, ParticleTypes.CRIT, 1.0, 2.0, 3.0, 4, 0.0, 0.0, 0.0, 0.0, false);
++        Mockito.verify(level).sendParticles(now, null, ParticleTypes.CRIT, 1.0, 2.0, 3.0, 4, 0.0, 0.0, 0.0, 0.0, false);
 +    }
 +}
 diff --git a/src/test/java/weft/net/ChunkShareTest.java b/src/test/java/weft/net/ChunkShareTest.java
@@ -182563,10 +183388,10 @@ index 0000000000000000000000000000000000000000..b8119d9b2b40118b81178206e056552f
 +}
 diff --git a/src/test/java/weft/player/BaggageTest.java b/src/test/java/weft/player/BaggageTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..f9fe3bef548b88b09b986df522ebdfbf3266f014
+index 0000000000000000000000000000000000000000..f4ef42c6052c0bead1167451c56e73fbbaec08b2
 --- /dev/null
 +++ b/src/test/java/weft/player/BaggageTest.java
-@@ -0,0 +1,587 @@
+@@ -0,0 +1,625 @@
 +package weft.player;
 +
 +import java.util.ArrayList;
@@ -183101,6 +183926,44 @@ index 0000000000000000000000000000000000000000..f9fe3bef548b88b09b986df522ebdfbf
 +        assertFalse(baggage.equipmentRests(inventory));
 +        baggage.equipmentBegin();
 +        assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.OFFHAND));
++    }
++
++    /** Two listeners in one comparison, for two pieces, and each calls something that asks for the equipment. The second one too has to look at the piece that is being compared. */
++    @Test
++    void theSecondLookWithinOneComparisonSeesAllAgain() {
++        assumeTrue(Baggage.SLOTS.on());
++        final World world = new World(false);
++        final Inventory inventory = world.inventory;
++        final Baggage baggage = inventory.weft$baggage;
++        for (int i = 0; i < 2; ++i) {
++            this.lookAtAll(baggage, inventory);
++        }
++        inventory.offhand.set(0, new ItemStack(Items.APPLE));
++        inventory.armor.set(EquipmentSlot.HEAD.getIndex(), new ItemStack(Items.DIAMOND_HELMET));
++        baggage.equipmentBegin();
++        assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.OFFHAND));
++        this.lookAtAll(baggage, inventory); // the listener for the apple
++        assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.HEAD));
++        baggage.equipmentBegin(); // the listener for the helmet: nobody has kept a copy of it yet
++        assertFalse(baggage.equipmentRests(inventory, EquipmentSlot.HEAD));
++        baggage.equipmentDone();
++        baggage.equipmentDone();
++        assertFalse(baggage.equipmentRests(inventory));
++        this.lookAtAll(baggage, inventory);
++        assertTrue(baggage.equipmentRests(inventory));
++        baggage.equipmentBegin(); // ends with an exception
++        world.inventory.tick();
++        assertFalse(baggage.equipmentRests(inventory));
++        this.lookAtAll(baggage, inventory);
++        assertTrue(baggage.equipmentRests(inventory));
++    }
++
++    private void lookAtAll(final Baggage baggage, final Inventory inventory) {
++        baggage.equipmentBegin();
++        for (final EquipmentSlot slot : EquipmentSlot.values()) {
++            baggage.equipmentRests(inventory, slot);
++        }
++        baggage.equipmentDone();
 +    }
 +
 +    /** While the marks were not used, the copies of the main hand became those of another slot. */
@@ -183880,22 +184743,82 @@ index 0000000000000000000000000000000000000000..a241a0c4c12c719e8492257373b7b361
 +        }
 +    }
 +}
+diff --git a/src/test/java/weft/save/PlayerStatisticsTest.java b/src/test/java/weft/save/PlayerStatisticsTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4fb969f3c161ae4177c22c6851418df6d6fba95
+--- /dev/null
++++ b/src/test/java/weft/save/PlayerStatisticsTest.java
+@@ -0,0 +1,52 @@
++package weft.save;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.junit.jupiter.api.Assumptions.assumeTrue;
++
++import com.google.gson.JsonObject;
++import com.google.gson.JsonParser;
++import java.io.File;
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import net.minecraft.SharedConstants;
++import net.minecraft.server.Bootstrap;
++import net.minecraft.stats.ServerStatsCounter;
++import net.minecraft.stats.Stat;
++import net.minecraft.stats.Stats;
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.io.TempDir;
++
++class PlayerStatisticsTest {
++
++    @BeforeAll
++    static void start() {
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++    }
++
++    /** The clocks count beside the map of the statistics, and what is written at a save has to have them. */
++    @Test
++    void whatTheClocksHaveCountedIsInTheFile(@TempDir final Path folder) throws IOException {
++        assumeTrue(ServerStatsCounter.weft$SWITCH.on());
++        final File file = folder.resolve("player.json").toFile();
++        final ServerStatsCounter counter = new ServerStatsCounter(null, file);
++        final Stat<?> time = Stats.CUSTOM.get(Stats.PLAY_TIME);
++        final Stat<?> jumps = Stats.CUSTOM.get(Stats.JUMP);
++        counter.setValue(null, time, 100);
++        counter.setValue(null, jumps, 7);
++        for (int i = 0; i < 20; ++i) {
++            assertTrue(counter.weft$advance(time, 1));
++        }
++        counter.weft$take().write();
++        final JsonObject custom = JsonParser.parseString(Files.readString(file.toPath())).getAsJsonObject().getAsJsonObject("stats").getAsJsonObject("minecraft:custom");
++        assertEquals(120, custom.get("minecraft:play_time").getAsInt());
++        assertEquals(7, custom.get("minecraft:jump").getAsInt());
++        assertEquals(120, counter.getValue(time));
++        counter.setValue(null, time, 121); // the slow way again, then the clock goes on
++        assertTrue(counter.weft$advance(time, 1));
++        assertEquals(122, counter.getValue(time));
++    }
++}
 diff --git a/src/test/java/weft/save/SaveFlowTest.java b/src/test/java/weft/save/SaveFlowTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..63c821c00f270251c5107f4c9769334e0a85a6b9
+index 0000000000000000000000000000000000000000..8dfdcf0f654043bce0ae7db3bcd1a1fdbadad00c
 --- /dev/null
 +++ b/src/test/java/weft/save/SaveFlowTest.java
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,100 @@
 +package weft.save;
 +
 +import static org.junit.jupiter.api.Assertions.assertEquals;
 +import static org.junit.jupiter.api.Assertions.assertFalse;
 +import static org.junit.jupiter.api.Assertions.assertTrue;
 +
++import ca.spottedleaf.concurrentutil.executor.standard.PrioritisedExecutor;
 +import java.util.ArrayList;
 +import java.util.List;
 +import net.minecraft.nbt.CompoundTag;
 +import org.junit.jupiter.api.Test;
++import org.mockito.Mockito;
 +
 +class SaveFlowTest {
 +
@@ -183962,6 +184885,25 @@ index 0000000000000000000000000000000000000000..63c821c00f270251c5107f4c9769334e
 +        final SaveFlow.Pack pack = new SaveFlow.Pack(null, null, null, load, completable, data -> calls.add("then " + data), () -> calls.add("has to be saved"));
 +        pack.run();
 +        assertEquals(List.of("has to be saved", "given up", "then null"), calls);
++        SaveFlow.Load.gone(load);
++    }
++
++    /** Whoever wants a chunk back finds its write as long as that is in the table of the files. If the unload were over before, he would get the failure and not what the file has. */
++    @Test
++    void theWriteOfWhatCanNotBeMadeIsOverBeforeTheUnload() {
++        final List<String> calls = new ArrayList<>();
++        final PrioritisedExecutor.PrioritisedTask task = Mockito.mock(PrioritisedExecutor.PrioritisedTask.class);
++        Mockito.when(task.execute()).thenAnswer(call -> calls.add("the write is over"));
++        Mockito.when(task.queue()).thenAnswer(call -> calls.add("another thread ends the write some time"));
++        final SaveFlow.Load load = SaveFlow.load(tag(100));
++        final ca.spottedleaf.concurrentutil.completable.Completable<CompoundTag> completable = new ca.spottedleaf.concurrentutil.completable.Completable<>();
++        completable.addAsynchronousWaiter((data, thrown) -> { // as MoonriseRegionFileIO.scheduleWriteCompress
++            if (!load.packsNow(task)) {
++                task.queue();
++            }
++        });
++        new SaveFlow.Pack(null, null, null, load, completable, data -> calls.add("the unload is over"), null).run();
++        assertEquals(List.of("the write is over", "the unload is over"), calls);
 +        SaveFlow.Load.gone(load);
 +    }
 +}
@@ -184655,6 +185597,71 @@ index 0000000000000000000000000000000000000000..3b570e6743dcce7dd2ad886abfe4575d
 +        thread.start();
 +    }
 +}
+diff --git a/src/test/java/weft/state/CommandStorageTest.java b/src/test/java/weft/state/CommandStorageTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..05c17bac244e5af190cc5d5abd4df06b1a518823
+--- /dev/null
++++ b/src/test/java/weft/state/CommandStorageTest.java
+@@ -0,0 +1,59 @@
++package weft.state;
++
++import java.io.File;
++import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.concurrent.atomic.AtomicInteger;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.resources.ResourceLocation;
++import net.minecraft.world.level.storage.CommandStorage;
++import net.minecraft.world.level.storage.DimensionDataStorage;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.io.TempDir;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++/** Loot tables can copy from the storage of /data. Several areas ask it while the server thread runs a command for one of them that puts something in. */
++class CommandStorageTest {
++
++    @TempDir
++    private File folder;
++
++    @Test
++    void whatIsThereIsFoundWhileACommandPutsSomethingElseIn() throws InterruptedException {
++        final ResourceLocation known = new ResourceLocation("weft", "known");
++        final CompoundTag tag = new CompoundTag();
++        tag.putInt("value", 7);
++        final AtomicInteger missed = new AtomicInteger();
++        long looks = 0L;
++        for (int round = 0; round < 60; ++round) {
++            final CommandStorage storage = new CommandStorage(new DimensionDataStorage(this.folder, null));
++            storage.set(known, tag);
++            final AtomicBoolean over = new AtomicBoolean();
++            final long[] looked = new long[2];
++            final Thread[] areas = new Thread[2];
++            for (int i = 0; i < areas.length; ++i) {
++                final int own = i;
++                areas[i] = new Thread(() -> {
++                    while (!over.get()) {
++                        ++looked[own];
++                        if (storage.get(known).getInt("value") != 7) {
++                            missed.incrementAndGet();
++                        }
++                    }
++                });
++                areas[i].start();
++            }
++            for (int i = 0; i < 20_000; ++i) {
++                storage.set(new ResourceLocation("weft", "k" + i), tag);
++            }
++            over.set(true);
++            for (final Thread area : areas) {
++                area.join();
++            }
++            looks += looked[0] + looked[1];
++        }
++        assertTrue(looks > 1000L, "only " + looks);
++        assertEquals(0, missed.get(), "of " + looks);
++    }
++}
 diff --git a/src/test/java/weft/state/DataIdsTest.java b/src/test/java/weft/state/DataIdsTest.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..db86a5eb1b4959467cebe2f1185ac308312556f6
@@ -184871,10 +185878,10 @@ index 0000000000000000000000000000000000000000..d58779711e0b906f12fc313a401fe08a
 +}
 diff --git a/src/test/java/weft/state/HammerTest.java b/src/test/java/weft/state/HammerTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..9607242f5f2dc9d0b9dad59ca4ddbb7f91b10585
+index 0000000000000000000000000000000000000000..6e933a2e5bfb36dc1fe72518aeb2447d3ddcf8b5
 --- /dev/null
 +++ b/src/test/java/weft/state/HammerTest.java
-@@ -0,0 +1,945 @@
+@@ -0,0 +1,991 @@
 +package weft.state;
 +
 +import ca.spottedleaf.moonrise.common.list.ReferenceList;
@@ -185058,6 +186065,52 @@ index 0000000000000000000000000000000000000000..9607242f5f2dc9d0b9dad59ca4ddbb7f
 +
 +    private static AABB all(final int writer) {
 +        return new AABB(0.0, -64.0, 64.0 * writer, 64.0, 320.0, 64.0 * (writer + 1)).deflate(0.1);
++    }
++
++    /** Hoppers and Skript look into the lists of a chunk without the versions of a search: they may miss who comes just now, but a list that grows meanwhile is no failure. */
++    @Test
++    void aLookAtAListThatGrows() throws ReflectiveOperationException {
++        final ServerLevel level = level();
++        final EntityLookup lookup = level.getEntityLookup();
++        final SplittableRandom first = new SplittableRandom(3L);
++        final Hammer hammer = new Hammer("looks");
++        for (int i = 0; i < Hammer.WRITERS; ++i) {
++            final int writer = i;
++            for (int j = 0; j < 16; ++j) { // the chunks stay
++                final Entity entity = entity(level, Boat.class, EntityType.BOAT);
++                place(entity, writer, first, 4);
++                Hammer.onTickThread(() -> assertTrue(add(lookup, entity)));
++            }
++            final List<Entity> passing = new ArrayList<>();
++            hammer.writer(random -> {
++                if (passing.size() < 12) {
++                    final Entity entity;
++                    synchronized (HammerTest.class) {
++                        entity = entity(level, Snowball.class, EntityType.SNOWBALL);
++                    }
++                    place(entity, writer, random, 4);
++                    assertTrue(add(lookup, entity));
++                    passing.add(entity);
++                } else {
++                    while (!passing.isEmpty()) {
++                        remove(passing.remove(passing.size() - 1));
++                    }
++                }
++            });
++        }
++        final java.util.concurrent.atomic.LongAdder looks = new java.util.concurrent.atomic.LongAdder();
++        hammer.readers(random -> {
++            for (int x = 0; x < 4; ++x) {
++                final io.papermc.paper.world.ChunkEntitySlices slices = lookup.getChunk(x, 4 * random.nextInt(Hammer.WRITERS) + random.nextInt(4));
++                if (slices != null) {
++                    slices.weft$mayContain(ItemEntity.class, -4, 19);
++                    slices.weft$players(new ArrayList<>(), new it.unimi.dsi.fastutil.ints.IntArrayList());
++                    looks.increment();
++                }
++            }
++        });
++        hammer.go();
++        assertTrue(looks.sum() > 100L, "only " + looks);
 +    }
 +
 +    /** Entities walk through chunks that come and go with them. A search has to find each of them once, wherever it is just now. */
@@ -190476,10 +191529,10 @@ index 0000000000000000000000000000000000000000..74809a74711f0ae0e5b326fe5eb6a935
 +}
 diff --git a/src/test/java/weft/worldgen/NewChunkLightTest.java b/src/test/java/weft/worldgen/NewChunkLightTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..03a5f9d25248999c1341d2dcbe657feff34b4b50
+index 0000000000000000000000000000000000000000..f26d72f9493c56520588c6b629ad36ccbd95af43
 --- /dev/null
 +++ b/src/test/java/weft/worldgen/NewChunkLightTest.java
-@@ -0,0 +1,429 @@
+@@ -0,0 +1,467 @@
 +package weft.worldgen;
 +
 +import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -190835,6 +191888,44 @@ index 0000000000000000000000000000000000000000..03a5f9d25248999c1341d2dcbe657fef
 +        }
 +        assertEquals(List.of(), wrong, Verify.json());
 +        assertTrue(differences() == 0L && Verify.json().contains("gen.lightrows sky by rows") && Verify.json().contains("gen.lightrows blocks by rows"));
++    }
++
++    /** In a server a neighbour can be loaded while the check runs. Both ways have to see the same chunks, or it compares two different things, or an array that is not there. */
++    @Test
++    void theCheckBearsANeighbourThatComesMeanwhile() {
++        assumeTrue(NewChunkLight.SWITCH.on());
++        final long before = differences();
++        for (int late = 1; late <= 12; ++late) {
++            final Random random = new Random(late);
++            final World world = new World();
++            for (int x = -1; x <= 1; ++x) {
++                for (int z = -1; z <= 1; ++z) {
++                    final ProtoChunk chunk = chunk(random, x, z, false);
++                    world.chunks.put(chunk.getPos().toLong(), chunk);
++                    if (x != 0 || z != 0) {
++                        NewChunkLight.verify(world, chunk, StarLightEngine.getEmptySectionsForChunk(chunk), world.sky, world.block);
++                        chunk.setLightCorrect(true);
++                    }
++                }
++            }
++            final int comes = late;
++            final LightChunkGetter access = new LightChunkGetter() {
++                private int asked;
++
++                @Override
++                public LightChunk getChunkForLighting(final int chunkX, final int chunkZ) {
++                    return chunkX == 1 && chunkZ == 0 && ++this.asked <= comes ? null : world.getChunkForLighting(chunkX, chunkZ);
++                }
++
++                @Override
++                public BlockGetter getLevel() {
++                    return level;
++                }
++            };
++            final ProtoChunk middle = world.chunks.get(ChunkPos.asLong(0, 0));
++            NewChunkLight.verify(access, middle, StarLightEngine.getEmptySectionsForChunk(middle), world.sky, world.block);
++        }
++        assertEquals(before, differences(), Verify::json);
 +    }
 +
 +    /** Three threads, each with its own engines, light chunks of one world wherever nobody else is at work, as the tasks of the server do. */
