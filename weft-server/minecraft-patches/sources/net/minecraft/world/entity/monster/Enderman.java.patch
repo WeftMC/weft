@@ -49,6 +49,21 @@
          @Override
          public boolean canUse() {
              return this.enderman.getCarriedBlock() != null
+@@ -514,6 +_,14 @@
+                 carried = Block.updateFromNeighbourShapes(carried, this.enderman.level(), pos);
+                 if (this.canPlaceBlock(level, pos, carried, targetState, belowState, below)) {
+                     if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(this.enderman, pos, carried)) { // CraftBukkit - Place event
++                    // Weft start - areas - another one of the crowd may have put its block there since this one has looked: that would be gone
++                    if (weft.area.Areas.isAsking()) {
++                        weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                        if (level.getBlockState(pos) != targetState) {
++                            return;
++                        }
++                    }
++                    // Weft end - areas
+                     level.setBlockAndUpdate(pos, carried);
+                     level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(this.enderman, carried));
+                     this.enderman.setCarriedBlock(null);
 @@ -548,7 +_,8 @@
              this.enderman = enderman;
              this.isAngerInducing = (target, level) -> (enderman.isBeingStaredBy((Player)target) || enderman.isAngryAt(target, level))
@@ -59,11 +74,10 @@
          }
  
          @Override
-@@ -632,6 +_,14 @@
-         public EndermanTakeBlockGoal(final Enderman enderman) {
+@@ -633,6 +_,14 @@
              this.enderman = enderman;
          }
-+
+ 
 +        // Weft start - goal draws
 +        @Override
 +        public int weft$ask() {
@@ -71,6 +85,22 @@
 +                && this.enderman.getRandom().nextInt(reducedTickDelay(20)) == 0 ? weft.ai.GoalDraws.ACCEPTED : weft.ai.GoalDraws.REFUSES;
 +        }
 +        // Weft end - goal draws
- 
++
          @Override
          public boolean canUse() {
+             return this.enderman.getCarriedBlock() == null
+@@ -656,6 +_,14 @@
+             boolean reachable = result.getBlockPos().equals(pos);
+             if (blockState.is(BlockTags.ENDERMAN_HOLDABLE) && reachable) {
+                 if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(this.enderman, pos, blockState.getFluidState().createLegacyBlock())) { // Paper - Place event
++                // Weft start - areas - another one of the crowd may have taken it since this one has looked: the block would be there twice
++                if (weft.area.Areas.isAsking()) {
++                    weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                    if (level.getBlockState(pos) != blockState) {
++                        return;
++                    }
++                }
++                // Weft end - areas
+                 level.removeBlock(pos, false);
+                 level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(this.enderman, blockState));
+                 this.enderman.setCarriedBlock(blockState.getBlock().defaultBlockState());

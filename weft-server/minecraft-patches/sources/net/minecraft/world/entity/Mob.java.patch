@@ -236,11 +236,22 @@
          }
          // CraftBukkit end
          this.dropChances = input.read("drop_chances", DropChances.CODEC).orElse(DropChances.DEFAULT);
-@@ -557,6 +_,7 @@
+@@ -557,6 +_,18 @@
                          continue;
                      }
                      // Paper end - Item#canEntityPickup
-+                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList())) weft.lane.Lane.call(() -> { if (!entity.isRemoved()) this.pickUpItem(serverLevel, entity); }); else // Weft - lane
++                    // Weft start - areas - nobody else takes it from here on. Whoever has just begun to pick up things, or a cart with a hopper, can reach for it in a turn beside this one
++                    if (weft.area.Areas.isAsking()) {
++                        weft.area.Gate.takes(entity, weft.area.Cause.OTHER_ENTITY);
++                        if (!this.isAlive() || this.dead) {
++                            break; // it was hit while this turn waited, what it has now would be lost
++                        }
++                        if (entity.isRemoved() || entity.getItem().isEmpty()) {
++                            continue;
++                        }
++                    }
++                    // Weft end - areas
++                    if (weft.lane.Steps.isPickUp()) weft.lane.Lane.call(() -> { if (this.isAlive() && !this.dead && !entity.isRemoved() && !entity.getItem().isEmpty()) this.pickUpItem(serverLevel, entity); }); else // Weft - lane
                      this.pickUpItem(serverLevel, entity);
                  }
              }
@@ -368,6 +379,22 @@
          this.dropChances = this.dropChances.withEquipmentChance(slot, percent);
      }
  
+@@ -1296,6 +_,7 @@
+     }
+ 
+     public void setCanPickUpLoot(final boolean canPickUpLoot) {
++        if (canPickUpLoot != this.canPickUpLoot) weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - the items around it matter from now on
+         this.canPickUpLoot = canPickUpLoot;
+     }
+ 
+@@ -1438,6 +_,7 @@
+             return null;
+         }
+ 
++        if (transformReason != null && weft.lane.Steps.isBreak(EntityTransformEvent.getHandlerList(), EntityRemoveEvent.getHandlerList())) { final Mob[] weft$new = new Mob[1]; weft.lane.Lane.call(() -> weft$new[0] = this.convertTo(entityType, params, spawnReason, afterConversion, transformReason, creatureSpawnReason)); return (T) weft$new[0]; } // Weft - lane - the new one is in the world before the old one has gone: somebody else could take that one too
+         T newMob = (T)entityType.create(this.level(), spawnReason);
+         if (newMob == null) {
+             return null;
 @@ -1496,6 +_,7 @@
      @Override
      public void setLeashData(final Leashable.@Nullable LeashData leashData) {

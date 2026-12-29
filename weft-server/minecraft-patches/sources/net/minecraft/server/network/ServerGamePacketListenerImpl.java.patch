@@ -1,6 +1,14 @@
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -304,6 +_,8 @@
+@@ -300,10 +_,16 @@
+     private int aboveGroundTickCount;
+     private boolean clientVehicleIsFloating;
+     private int aboveGroundVehicleTickCount;
++    // Weft start - full network threads
++    private final weft.net.LateFlying weft$late = new weft.net.LateFlying();
++    private final weft.net.LateFlying weft$lateVehicle = new weft.net.LateFlying();
++    // Weft end - full network threads
+     private int receivedMovePacketCount;
      private int knownMovePacketCount;
      private boolean receivedMovementThisTick;
      private boolean receivedPositionThisTick;
@@ -56,7 +64,7 @@
          if (this.ackBlockChangesUpTo > -1) {
              this.send(new ClientboundBlockChangedAckPacket(this.ackBlockChangesUpTo));
              this.ackBlockChangesUpTo = -1;
-@@ -389,12 +_,19 @@
+@@ -389,16 +_,24 @@
      }
  
      private boolean tickPlayer() {
@@ -74,9 +82,46 @@
 +        if (weft.team.PlayerTurns.isRunning()) return true; // Weft - team - the rest is not for the turns
 +        } // Weft - team
          this.tickCount++;
++        final boolean weftHeard = this.receivedMovePacketCount != this.knownMovePacketCount; // Weft - full network threads
          this.knownMovePacketCount = this.receivedMovePacketCount;
          if (this.clientIsFloating && !this.player.isSleeping() && !this.player.isPassenger() && !this.player.isDeadOrDying()) {
-@@ -441,6 +_,51 @@
+-            if (++this.aboveGroundTickCount > this.getMaximumFlyingTicks(this.player)) {
++            if (!this.weft$late.skips(this.connection, weftHeard) && ++this.aboveGroundTickCount > this.getMaximumFlyingTicks(this.player)) { // Weft - full network threads - his landing may wait there
+                 // LOGGER.warn("{} was kicked for floating too long!", this.player.getPlainTextName()); // Paper - Logging moved to net.minecraft.server.network.ServerCommonPacketListenerImpl.disconnect()
+                 this.disconnect(io.papermc.paper.configuration.GlobalConfiguration.get().messages.kick.flyingPlayer, org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_PLAYER); // Paper - use configurable kick message & kick event cause
+                 return true;
+@@ -406,6 +_,7 @@
+         } else {
+             this.clientIsFloating = false;
+             this.aboveGroundTickCount = 0;
++            this.weft$late.lands(); // Weft - full network threads
+         }
+ 
+         this.lastVehicle = this.player.getRootVehicle();
+@@ -417,7 +_,7 @@
+             this.vehicleLastGoodY = this.lastVehicle.getY();
+             this.vehicleLastGoodZ = this.lastVehicle.getZ();
+             if (this.clientVehicleIsFloating && this.lastVehicle.getControllingPassenger() == this.player) {
+-                if (++this.aboveGroundVehicleTickCount > this.getMaximumFlyingTicks(this.lastVehicle)) {
++                if (!this.weft$lateVehicle.skips(this.connection, weftHeard) && ++this.aboveGroundVehicleTickCount > this.getMaximumFlyingTicks(this.lastVehicle)) { // Weft - full network threads
+                     // LOGGER.warn("{} was kicked for floating a vehicle too long!", this.player.getPlainTextName()); // Paper - Logging moved to net.minecraft.server.network.ServerCommonPacketListenerImpl.disconnect()
+                     this.disconnect(io.papermc.paper.configuration.GlobalConfiguration.get().messages.kick.flyingVehicle, org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_VEHICLE); // Paper - use configurable kick message & kick event cause
+                     return true;
+@@ -425,11 +_,13 @@
+             } else {
+                 this.clientVehicleIsFloating = false;
+                 this.aboveGroundVehicleTickCount = 0;
++                this.weft$lateVehicle.lands(); // Weft - full network threads
+             }
+         } else {
+             this.lastVehicle = null;
+             this.clientVehicleIsFloating = false;
+             this.aboveGroundVehicleTickCount = 0;
++            this.weft$lateVehicle.lands(); // Weft - full network threads
+         }
+ 
+         // Paper start - Prevent causing expired keys from impacting new joins
+@@ -441,6 +_,53 @@
          return false;
      }
  
@@ -107,6 +152,8 @@
 +        this.lastVehicle = null;
 +        this.clientVehicleIsFloating = false;
 +        this.aboveGroundVehicleTickCount = 0;
++        this.weft$late.lands();
++        this.weft$lateVehicle.lands();
 +        this.chatSpamThrottler.tick();
 +        this.commandSpamThrottler.tick();
 +        this.dropSpamThrottler.tick();
@@ -128,6 +175,14 @@
      private int getMaximumFlyingTicks(final Entity entity) {
          double gravity = entity.getGravity();
          if (gravity < 1.0E-5F) {
+@@ -747,6 +_,7 @@
+                     && !vehicle.isFlyingVehicle()
+                     && !vehicle.isNoGravity()
+                     && this.noBlocksAround(vehicle);
++                if (!this.clientVehicleIsFloating && this.weft$lateVehicle.lands()) this.aboveGroundVehicleTickCount = 0; // Weft - full network threads
+                 this.vehicleLastGoodX = vehicle.getX();
+                 this.vehicleLastGoodY = vehicle.getY();
+                 this.vehicleLastGoodZ = vehicle.getZ();
 @@ -1349,7 +_,7 @@
      public void handleEditBook(final ServerboundEditBookPacket packet) {
          // Paper start - Book size limits
@@ -179,6 +234,14 @@
                      boolean isAutoSpinAttack = this.player.isAutoSpinAttack();
                      this.clientIsFloating = oyDist >= -0.03125
                          && !playerStandsOnSomething
+@@ -1765,6 +_,7 @@
+                         && !isFallFlying
+                         && !isAutoSpinAttack
+                         && this.noBlocksAround(this.player);
++                    if (!this.clientIsFloating && this.weft$late.lands()) this.aboveGroundTickCount = 0; // Weft - full network threads - also if he is in the air again before the tick asks
+                     this.player.level().getChunkSource().move(this.player);
+                     Vec3 clientDeltaMovement = new Vec3(this.player.getX() - startX, this.player.getY() - startY, this.player.getZ() - startZ);
+                     this.player.setOnGroundWithMovement(isOnGround, horizontalCollision, clientDeltaMovement);
 @@ -1796,6 +_,50 @@
          }
      }

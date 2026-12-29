@@ -8,3 +8,17 @@
          // Paper end
          CommandSourceStack sender = command.getContext().getSource();
          Profiler.get().push(() -> "/" + commandString);
+@@ -465,6 +_,13 @@
+             return null;
+         }
+     }
++
++    // Weft start - lane
++    /** Whether the calling thread is in a command or a function. */
++    public static boolean weft$isRunning() {
++        return CURRENT_EXECUTION_CONTEXT.get() != null;
++    }
++    // Weft end - lane
+ 
+     public static void executeCommandInContext(final CommandSourceStack context, final Consumer<ExecutionContext<CommandSourceStack>> config) {
+         ExecutionContext<CommandSourceStack> currentContext = CURRENT_EXECUTION_CONTEXT.get();

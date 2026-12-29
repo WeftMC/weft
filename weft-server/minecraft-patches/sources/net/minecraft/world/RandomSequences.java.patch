@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/RandomSequences.java
 +++ b/net/minecraft/world/RandomSequences.java
-@@ -43,8 +_,14 @@
+@@ -43,8 +_,20 @@
      }
  
      public RandomSource get(final Identifier key, final long worldSeed) {
@@ -12,7 +12,13 @@
 +            random = this.sequences.computeIfAbsent(key, rl -> this.createSequence(rl, worldSeed)).random();
 +        }
 +        final RandomSource marking = new RandomSequences.DirtyMarkingRandomSource(random);
-+        return weft.state.Shared.isShared() || weft.area.AreaRun.isBeside() ? weft.turn.Turns.random(new weft.state.LockedRandom(marking, this)) : marking; // all areas draw from the same sequence. Weft - lane - a turn has its own numbers: what a mob drops must not depend on which area was faster, and with one thread it has to be the same as with eight
++        if (!weft.state.Shared.isShared() && !weft.area.AreaRun.isBeside()) {
++            return marking;
++        }
++        final RandomSource locked = new weft.state.LockedRandom(marking, this); // all areas draw from the same sequence
++        // Weft - lane - a turn has its own numbers: what a mob drops must not depend on which area was faster, and with one thread it has to be the same as with eight. But a command runs alone, also in the middle
++        // of a turn, and whoever has just set back a sequence with /random reset expects its numbers
++        return net.minecraft.commands.Commands.weft$isRunning() ? locked : weft.turn.Turns.random(locked);
 +        // Weft end - state
      }
  

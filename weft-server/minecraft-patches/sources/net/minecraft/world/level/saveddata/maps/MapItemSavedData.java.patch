@@ -157,7 +157,7 @@
      }
  
      // Players wearing map invisibility equipment are hidden from every viewer but themselves
-@@ -524,6 +_,11 @@
+@@ -524,7 +_,16 @@
          this.setColorsDirty(x, y, true);
      }
      public void setColorsDirty(final int x, final int y, final boolean markFileDirty) {
@@ -165,10 +165,15 @@
 +        this.weft$colorsDirty(x, y, markFileDirty);
 +    }
 +
++    /** How often the colors of the map itself have changed, not only the picture of a plugin. Written under the lock. */
++    private volatile int weft$colorChanges; // Weft - lane
++
 +    private synchronized void weft$colorsDirty(final int x, final int y, final boolean markFileDirty) { // Weft - state
          if (markFileDirty) this.setDirty();
++        if (markFileDirty) ++this.weft$colorChanges; // Weft - lane
      // Paper end - Fix unnecessary map data saves
  
+         for (MapItemSavedData.HoldingPlayer holdingPlayer : this.carriedBy) {
 @@ -532,7 +_,7 @@
          }
      }
@@ -304,15 +309,25 @@
          private MapItemSavedData.MapPatch createPatch(final byte[] buffer) { // CraftBukkit
              int startX = this.minDirtyX;
              int startY = this.minDirtyY;
-@@ -691,6 +_,7 @@
+@@ -688,21 +_,30 @@
+                 return null;
+             }
+ 
++            // Weft start - lane - a renderer of a plugin draws for everybody on the same picture: what is on it has to be taken before the next one asks, as on Paper. So all of it is the server thread's
++            if (!vanillaMaps && weft.lane.Lane.isCall()) {
++                return weft.lane.Lane.ask(() -> this.nextUpdatePacket(id));
++            }
++            final int weftColors = MapItemSavedData.this.weft$colorChanges;
++            // Weft end - lane
              // Use Vanilla map renderer when possible - much simpler/faster than the CB rendering
              org.bukkit.craftbukkit.map.RenderData render = !vanillaMaps ? MapItemSavedData.this.mapView.render((org.bukkit.craftbukkit.entity.CraftPlayer) this.player.getBukkitEntity()) : MapItemSavedData.this.vanillaRender;
              // Paper end
 +            synchronized (MapItemSavedData.this) { // Weft - state
              if (this.dirtyData && this.isPixelUpdateDue()) { // Paper - Rework map holder tracking - rendering may have marked the pixels dirty
                  this.lastPixelUpdate = this.player.mapUpdateTick; // Paper - Rework map holder tracking
-                 this.dirtyData = false;
-@@ -698,11 +_,13 @@
+-                this.dirtyData = false;
++                this.dirtyData = !vanillaMaps && weftColors != MapItemSavedData.this.weft$colorChanges; // Weft - lane - was false. Somebody in another area has painted on it while a plugin drew: that can be missing here, and comes the next time
+                 patch = this.createPatch(render.buffer); // CraftBukkit
              } else {
                  patch = null;
              }

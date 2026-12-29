@@ -101,7 +101,7 @@
          // Paper start - Configurable container update tick rate
          if (--this.containerUpdateDelay <= 0) {
              this.containerMenu.broadcastChanges();
-@@ -763,6 +_,24 @@
+@@ -763,10 +_,36 @@
              this.closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE); // Paper - Inventory close reason
              this.containerMenu = this.inventoryMenu;
          }
@@ -126,6 +126,18 @@
  
          Entity camera = this.getCamera();
          if (camera != this) {
+             if (camera.isAlive()) {
++                // Weft start - lane - whom he watches can be in another area, which has to know at once that he is there, as after a teleport
++                if (weft.lane.Lane.isForeign(camera)) {
++                    weft.lane.Lane.travel(this, this.level(), camera.getX(), camera.getZ(), () -> {
++                        this.absSnapTo(camera.getX(), camera.getY(), camera.getZ(), camera.getYRot(), camera.getXRot());
++                        return null;
++                    });
++                } else
++                // Weft end - lane
+                 this.absSnapTo(camera.getX(), camera.getY(), camera.getZ(), camera.getYRot(), camera.getXRot());
+                 this.level().getChunkSource().move(this);
+                 if (this.wantsToStopRiding()) {
 @@ -791,7 +_,31 @@
          }
      }

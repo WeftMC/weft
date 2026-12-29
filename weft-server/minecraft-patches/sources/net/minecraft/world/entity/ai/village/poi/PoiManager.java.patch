@@ -92,14 +92,16 @@
          this.getOrLoad(SectionPos.asLong(pos)).ifPresent(poiSection -> poiSection.remove(pos));
      }
  
-@@ -370,6 +_,7 @@
+@@ -370,7 +_,8 @@
              return Optional.empty();
          }
  
+-        record.acquireTicket();
 +        weft.area.Gate.outside(weft.area.Cause.POI); // Weft - areas
-         record.acquireTicket();
++        if (!record.acquireTicket()) return this.take(predicate, filter, center, radius); // Weft - areas - another villager has just taken it: the next one that is free, as in Paper, and from here on nobody else writes here
          return Optional.of(record.getPos());
          // Paper end - optimise POI lookup
+     }
 @@ -401,6 +_,7 @@
      }
  

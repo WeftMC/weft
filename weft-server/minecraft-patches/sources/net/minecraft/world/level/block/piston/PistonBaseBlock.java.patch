@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
-@@ -284,6 +_,16 @@
+@@ -284,8 +_,42 @@
          return !state.hasBlockEntity();
      }
  
@@ -12,12 +12,58 @@
 +        level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(state));
 +        return state;
 +    }
++
++    /** What {@link #triggerEvent} has asked before the area waited for the listeners of the move. A piston that goes back is a moving one already. */
++    private boolean weft$isStill(final Level level, final BlockPos pos, final Direction direction, final boolean extending) {
++        final BlockState state = level.getBlockState(pos);
++        return extending ? state.is(this) && state.getValue(FACING) == direction && !state.getValue(EXTENDED) && this.getNeighborSignal(level, pos, direction) : state.is(Blocks.MOVING_PISTON);
++    }
++
++    /** The end of {@link #triggerEvent} once more, for a sticky piston that goes back: now nothing can be there to pull, and then the head is taken away with updates. {@link #moveBlocks} has taken it without. */
++    private boolean weft$pullAgain(final Level level, final BlockPos pos, final Direction direction, final BlockState front) {
++        final BlockPos head = pos.relative(direction);
++        final BlockPos far = head.relative(direction);
++        final BlockState state = level.getBlockState(far);
++        final boolean isHead = front.is(Blocks.PISTON_HEAD) && level.getBlockState(head).isAir();
++        if (isHead) {
++            level.setBlock(head, front, Block.UPDATE_NONE | Block.UPDATE_KNOWN_SHAPE);
++        }
++        if (!state.isAir() && isPushable(state, level, far, direction.getOpposite(), false, direction) && (state.getPistonPushReaction() == PushReaction.PUSH_PULL || state.is(Blocks.PISTON) || state.is(Blocks.STICKY_PISTON))) {
++            this.moveBlocks(level, pos, direction, false);
++        } else if (isHead) {
++            level.removeBlock(head, false);
++        }
++        return true;
++    }
 +    // Weft end - lane
 +
      private boolean moveBlocks(final Level level, final BlockPos pistonPos, final Direction direction, final boolean extending) {
          BlockPos armPos = pistonPos.relative(direction);
++        final BlockState weft$front = level.getBlockState(armPos); // Weft - lane
          if (!extending && level.getBlockState(armPos).is(Blocks.PISTON_HEAD)) {
-@@ -358,6 +_,12 @@
+             level.setBlock(armPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE | Block.UPDATE_KNOWN_SHAPE);
+         }
+@@ -344,6 +_,12 @@
+             );
+         }
+         if (!event.callEvent()) {
++            // Weft start - lane - refused because somebody else has changed a block while the area waited: as if he had come first, and nobody comes between now
++            final boolean[] weft$moves = {false};
++            if (weft.lane.Steps.isRefused(event)) {
++                weft.lane.Lane.action(() -> weft$moves[0] = this.weft$isStill(level, pistonPos, direction, extending) && (extending ? this.moveBlocks(level, pistonPos, direction, true) : this.weft$pullAgain(level, pistonPos, direction, weft$front)));
++            } // the clients move by themselves what they still see there: they get what is there now, as after a cancelled event
++            // Weft end - lane
+             for (BlockPos brokenPos : broken) {
+                 level.sendBlockUpdated(brokenPos, Blocks.AIR.defaultBlockState(), level.getBlockState(brokenPos), Block.UPDATE_ALL);
+             }
+@@ -352,12 +_,18 @@
+                 movedPos = movedPos.relative(pushDirection);
+                 level.sendBlockUpdated(movedPos, Blocks.AIR.defaultBlockState(), level.getBlockState(movedPos), Block.UPDATE_ALL);
+             }
+-            return false;
++            return weft$moves[0]; // Weft - lane
+         }
+         // CraftBukkit end
  
          for (int i = toDestroy.size() - 1; i >= 0; i--) {
              BlockPos pos = toDestroy.get(i);

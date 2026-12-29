@@ -54,7 +54,7 @@
          }
  
          @Override
-@@ -954,6 +_,13 @@
+@@ -954,6 +_,23 @@
              return this.tryTicks % 100 == 0;
          }
  
@@ -65,9 +65,43 @@
 +        }
 +        // Weft end - block search
 +
++        // Weft start - areas
++        private int weft$looked; // the tick in which it has found berries there. In the tick behind it nobody asks, and it picks once more
++
++        @Override
++        public boolean canContinueToUse() {
++            this.weft$looked = net.minecraft.server.MinecraftServer.currentTick;
++            return super.canContinueToUse();
++        }
++        // Weft end - areas
++
          @Override
          protected boolean isValidTarget(final LevelReader level, final BlockPos pos) {
              BlockState blockState = level.getBlockState(pos);
+@@ -990,7 +_,22 @@
+             CaveVines.use(Fox.this, state, Fox.this.level(), this.blockPos);
+         }
+ 
+-        private void pickSweetBerries(final BlockState state) {
++        private void pickSweetBerries(BlockState state) { // Weft - areas - not final
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { weft.lane.Steps.atBlock(Fox.this.level(), this.blockPos, state.getBlock(), () -> { this.pickSweetBerries(Fox.this.level().getBlockState(this.blockPos)); return true; }); return; } // Weft - lane - nobody else may take them once more between the item and the end
++            // Weft start - areas - another fox may have taken them since this one has looked
++            if (weft.area.Areas.isAsking()) {
++                weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                final BlockState now = Fox.this.level().getBlockState(this.blockPos);
++                if (!now.is(Blocks.SWEET_BERRY_BUSH)) {
++                    return;
++                }
++                state = now;
++            }
++            if (this.weft$looked == net.minecraft.server.MinecraftServer.currentTick && !this.isValidTarget(Fox.this.level(), this.blockPos)) {
++                this.ticksWaited = 0; // nor in the next tick, in which nobody asks
++                return; // it has found berries there in this very turn: one fox after the other, the second one would have stopped before it came this far
++            }
++            // Weft end - areas
+             int age = state.getValue(SweetBerryBushBlock.AGE);
+             state.setValue(SweetBerryBushBlock.AGE, 1);
+             if (!org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(Fox.this, this.blockPos, state.setValue(SweetBerryBushBlock.AGE, 1))) return; // CraftBukkit - call EntityChangeBlockEvent
 @@ -1010,6 +_,13 @@
              Fox.this.level().gameEvent(GameEvent.BLOCK_CHANGE, this.blockPos, GameEvent.Context.of(Fox.this));
          }

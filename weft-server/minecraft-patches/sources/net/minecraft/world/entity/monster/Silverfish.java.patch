@@ -82,3 +82,18 @@
          }
  
          @Override
+@@ -176,6 +_,14 @@
+                         return;
+                     }
+                     // CraftBukkit end
++                    // Weft start - areas - another one of the crowd may have gone into it since this one has looked
++                    if (weft.area.Areas.isAsking()) {
++                        weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                        if (level.getBlockState(pos) != blockState) {
++                            return;
++                        }
++                    }
++                    // Weft end - areas
+                     level.setBlockAndUpdate(pos, InfestedBlock.infestedStateByHost(blockState));
+                     this.mob.spawnAnim();
+                     this.mob.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.ENTER_BLOCK); // CraftBukkit - add Bukkit remove cause

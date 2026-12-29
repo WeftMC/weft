@@ -8,3 +8,24 @@
          if (Leashable.leashableLeashedTo(this).isEmpty()) {
              this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
          }
+@@ -125,6 +_,20 @@
+     }
+ 
+     public static LeashFenceKnotEntity getOrCreateKnot(final Level level, final BlockPos pos) {
++        // Weft start - areas - several that come from the disk with a lead at the same fence, in turns side by side: only the first one makes the knot
++        if (weft.lane.Lane.isCall() || weft.area.Areas.isAsking()) {
++            final Optional<LeashFenceKnotEntity> there = getKnot(level, pos);
++            if (there.isPresent()) {
++                return there.get();
++            }
++            if (weft.lane.Steps.isBreak()) { // somebody listens to what comes into the world
++                final LeashFenceKnotEntity[] made = new LeashFenceKnotEntity[1];
++                weft.lane.Lane.call(() -> made[0] = getKnot(level, pos).orElseGet(() -> createKnot(level, pos)));
++                return made[0];
++            }
++            weft.area.Gate.outside(weft.area.Cause.ENTITY_LISTS);
++        }
++        // Weft end - areas
+         return getKnot(level, pos).orElseGet(() -> createKnot(level, pos));
+     }
+ 

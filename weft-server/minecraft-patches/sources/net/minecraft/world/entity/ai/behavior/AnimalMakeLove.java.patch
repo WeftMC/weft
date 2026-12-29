@@ -1,0 +1,39 @@
+--- a/net/minecraft/world/entity/ai/behavior/AnimalMakeLove.java
++++ b/net/minecraft/world/entity/ai/behavior/AnimalMakeLove.java
+@@ -80,6 +_,23 @@
+         BehaviorUtils.lockGazeAndWalkToEachOther(body, partner, this.speedModifier, this.closeEnoughDistance);
+         if (body.closerThan(partner, BREED_RANGE)) {
+             if (timestamp >= this.spawnChildAtTime) {
++                // Weft start - areas - two that have each other as partner can stand so far apart that their turns run side by side: the first one that is ready gets the child, and the other one has no partner any more
++                if (weft.lane.Steps.isBirth()) { weft.lane.Lane.call(() -> { if (this.weft$isStillWith(body, partner)) this.weft$giveBirth(level, body, partner); }); return; } // while a listener looks at the child, a third one could get one with the same partner
++                if (weft.area.Areas.isAsking()) {
++                    weft.area.Gate.takes(partner, weft.area.Cause.OTHER_ENTITY);
++                    if (!this.weft$isStillWith(body, partner)) {
++                        return;
++                    }
++                }
++                this.weft$giveBirth(level, body, partner);
++            }
++        }
++    }
++
++    private void weft$giveBirth(final ServerLevel level, final Animal body, final Animal partner) {
++        {
++            {
++                // Weft end - areas
+                 body.spawnChildFromBreeding(level, partner);
+                 body.getBrain().eraseMemory(MemoryModuleType.BREED_TARGET);
+                 partner.getBrain().eraseMemory(MemoryModuleType.BREED_TARGET);
+@@ -94,6 +_,12 @@
+         body.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+         this.spawnChildAtTime = 0L;
+     }
++
++    // Weft start - areas - what canStillUse has asked before this tick
++    private boolean weft$isStillWith(final Animal body, final Animal partner) {
++        return body.isAlive() && this.hasBreedTargetOfRightType(body) && this.getBreedTarget(body) == partner && partner.isAlive() && body.canMate(partner);
++    }
++    // Weft end - areas
+ 
+     private Animal getBreedTarget(final Animal body) {
+         return (Animal)body.getBrain().getMemory(MemoryModuleType.BREED_TARGET).get();

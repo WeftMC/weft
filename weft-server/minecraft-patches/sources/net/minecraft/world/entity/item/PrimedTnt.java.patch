@@ -5,7 +5,7 @@
      @Override
      public void tick() {
 -        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick) { return; } // Spigot
-+        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && (weft.area.Budgets.of(this) != null ? !weft.area.Budgets.of(this).take(weft.area.Budgets.TNT) : ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick)) { return; } // Spigot
++        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && (weft.area.Budgets.of(this) != null ? !weft.area.Budgets.of(this).takeTnt(this.tickCount, this.getFuse() <= 1, this.level().spigotConfig.maxTntTicksPerTick) : ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick)) { return; } // Spigot
          this.handlePortal();
          this.applyGravity();
          this.move(MoverType.SELF, this.getDeltaMovement());

@@ -176,7 +176,7 @@
          this.checkInventoryMaps(); // Paper - Rework map holder tracking - inventory and equipment have been ticked, maps that were not ticked have left the inventory
          this.yHeadRot = this.getYRot();
          this.setSpeed((float)this.getAttributeValue(Attributes.MOVEMENT_SPEED));
-@@ -509,7 +_,7 @@
+@@ -509,10 +_,12 @@
                  pickupArea = this.getBoundingBox().inflate(1.0, 0.5, 1.0);
              }
  
@@ -184,12 +184,29 @@
 +            List<Entity> entities = weft.entity.PushScan.touchedBy(this, pickupArea, weftNear); // Weft - one search for pushing and touching
              List<Entity> orbs = Lists.newArrayList();
  
++            this.weft$isSentAway = false; // Weft - lane
              for (Entity entity : entities) {
-@@ -577,6 +_,7 @@
++                if (this.weft$isSentAway) break; // Weft - lane - somebody else has killed him or sent him away while he waited for a listener
+                 if (entity.is(EntityTypes.EXPERIENCE_ORB)) {
+                     orbs.add(entity);
+                 } else if (!entity.isRemoved()) {
+@@ -520,7 +_,7 @@
+                 }
+             }
+ 
+-            if (!orbs.isEmpty()) {
++            if (!orbs.isEmpty() && !this.weft$isSentAway) { // Weft - lane
+                 this.touch(Util.getRandom(orbs, this.random));
+             }
+         }
+@@ -576,7 +_,10 @@
+     public void removeEntitiesOnShoulder() {
      }
  
++    public boolean weft$isSentAway; // Weft - lane - see Steps.touch: written by the server thread while the thread that has the turn of this player waits for it
++
      private void touch(final Entity entity) {
-+        if (!entity.weft$classInfo.serverClass() && weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) entity.playerTouch(this); }); return; } // Weft - lane - a plugin's
++        if (!entity.weft$classInfo.serverClass() && weft.lane.Lane.isCall()) { weft.lane.Steps.touch(this, entity, () -> entity.playerTouch(this)); return; } // Weft - lane - a plugin's
          entity.playerTouch(this);
      }
  

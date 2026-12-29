@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/entity/monster/cubemob/AbstractCubeMob.java
 +++ b/net/minecraft/world/entity/monster/cubemob/AbstractCubeMob.java
+@@ -189,6 +_,7 @@
+     public void remove(final Entity.RemovalReason reason, org.bukkit.event.entity.EntityRemoveEvent.@Nullable Cause eventCause) { // CraftBukkit - add Bukkit remove cause
+         int size = this.getSize();
+         if (!this.level().isClientSide() && size > 1 && this.isDeadOrDying()) {
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.SlimeSplitEvent.getHandlerList(), org.bukkit.event.entity.EntityTransformEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.remove(reason, eventCause); }); return; } // Weft - lane - who is removed by somebody else while the small ones come into the world would fall apart twice
+             float width = this.getDimensions(this.getPose()).width();
+             float xzCubeSpawnOffset = width / 2.0F;
+             int halfSize = size / 2;
 @@ -267,7 +_,7 @@
              && this.isWithinMeleeAttackRange(target)
              && this.hasLineOfSight(target)) {

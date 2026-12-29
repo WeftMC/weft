@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/entity/projectile/Projectile.java
 +++ b/net/minecraft/world/entity/projectile/Projectile.java
+@@ -78,6 +_,7 @@
+     }
+ 
+     protected void setOwner(final @Nullable EntityReference<Entity> owner) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - whoever deflects it, also without moving it
+         this.owner = owner;
+     }
+ 
 @@ -354,6 +_,12 @@
  
      // CraftBukkit start - call projectile hit event

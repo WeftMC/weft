@@ -13,8 +13,8 @@
  
      @Override
      public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
-+        weft.area.Gate.writes(this, weft.area.Cause.DAMAGE); // Weft - areas - it empties its hands before it is removed
-+        if (weft.lane.Steps.isHit() || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityDeathEvent.getHandlerList())) return weft.lane.Steps.hit(source, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - if somebody removed it between the emptying and the event, its items would be lost
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - it empties its hands before it is removed
++        if (weft.lane.Steps.isHit() || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityDeathEvent.getHandlerList())) return weft.lane.Steps.hit(source, this, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - if somebody removed it between the emptying and the event, its items would be lost
          if (this.isRemoved()) {
              return false;
          }

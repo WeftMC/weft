@@ -134,11 +134,21 @@
                      this.needsSync = true;
                  }
              }
-@@ -278,6 +_,7 @@
+@@ -278,6 +_,17 @@
          ItemStack thisItemStack = this.getItem();
          ItemStack otherItemStack = other.getItem();
          if (Objects.equals(this.target, other.target) && areMergable(thisItemStack, otherItemStack)) {
 +            if (weft.lane.Steps.isStep(org.bukkit.event.entity.ItemMergeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.isAlive() && other.isAlive()) this.tryToMerge(other); }); return; } // Weft - lane
++            // Weft start - areas - a cart with a hopper that has taken it puts the stack into its bag as a copy: what this turn has read before it waited is still full
++            if (weft.area.Areas.isAsking()) {
++                weft.area.Gate.takes(other, weft.area.Cause.OTHER_ENTITY);
++                thisItemStack = this.getItem();
++                otherItemStack = other.getItem();
++                if (!this.isAlive() || !other.isAlive() || !areMergable(thisItemStack, otherItemStack)) {
++                    return;
++                }
++            }
++            // Weft end - areas
              if (otherItemStack.getCount() < thisItemStack.getCount()) {
                  merge(this, thisItemStack, other, otherItemStack);
              } else {
@@ -153,11 +163,12 @@
          merge(toItem, toStack, fromStack);
          toItem.pickupDelay = Math.max(toItem.pickupDelay, fromItem.pickupDelay);
          toItem.age = Math.min(toItem.age, fromItem.age);
-@@ -334,6 +_,7 @@
+@@ -334,6 +_,8 @@
  
      @Override
      public final boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
-+        weft.area.Gate.changes(this, weft.area.Cause.DAMAGE); // Weft - areas
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - what is in a box falls out before the item has gone
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(source, this, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - two explosions can reach it in the same tick, and what is in a box falls out once
          if (this.isInvulnerableToBase(source)) {
              return false;
          }
@@ -165,7 +176,7 @@
  
      @Override
      public void playerTouch(final Player player) {
-+        if (this.pickupDelay <= 0 && (weft.lane.Steps.isStep(org.bukkit.event.player.PlayerAttemptPickupItemEvent.getHandlerList(), org.bukkit.event.player.PlayerPickupItemEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList()))) { final weft.lane.PickUp rest = weft.lane.PickUp.ifRestIsQuiet(); weft.lane.Lane.call(() -> { if (!this.isRemoved() && !player.isRemoved()) this.weft$touch(player, rest); }); if (rest != null && rest.item != null) this.weft$pickUp(player, rest.item, rest.type, rest.count, rest.flies); return; } // Weft - lane
++        if (this.pickupDelay <= 0 && (weft.lane.Steps.isStep(org.bukkit.event.player.PlayerAttemptPickupItemEvent.getHandlerList(), org.bukkit.event.player.PlayerPickupItemEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList()))) { final weft.lane.PickUp rest = weft.lane.PickUp.ifRestIsQuiet(); weft.lane.Steps.touch(player, this, () -> this.weft$touch(player, rest)); if (rest != null && rest.item != null) if (rest.isStill(player, this)) this.weft$pickUp(player, rest.item, rest.type, rest.count, rest.flies); else player.weft$isSentAway = true; return; } // Weft - lane
 +        // Weft start - lane
 +        this.weft$touch(player, null);
 +    }
@@ -254,7 +265,7 @@
              // Paper end - PlayerAttemptPickupItemEvent
 -            if (this.pickupDelay == 0 && (this.target == null || this.target.equals(player.getUUID())) && player.getInventory().add(itemStack)) {
 +            // Weft start - lane
-+            if (rest != null) rest.leave(item, item1, count, flyAtPlayer); else this.weft$pickUp(entity, item, item1, count, flyAtPlayer);
++            if (rest != null) rest.leave(item, item1, count, flyAtPlayer, entity, this); else this.weft$pickUp(entity, item, item1, count, flyAtPlayer);
 +        }
 +    }
 +

@@ -12,7 +12,7 @@
          FallingBlockEntity entity = new FallingBlockEntity(
              level,
              pos.getX() + 0.5,
-@@ -195,6 +_,27 @@
+@@ -195,6 +_,28 @@
                          this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
                      }
                  } else {
@@ -20,7 +20,7 @@
 +                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
 +                        final BlockPos place = pos;
 +                        final boolean water = isStuckInWater;
-+                        weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.weft$land(serverLevel, block, place, isConcrete, water); });
++                        weft.lane.Lane.call(() -> { if (!this.isRemoved() || this.forceTickAfterTeleportToDuplicate) this.weft$land(serverLevel, block, place, isConcrete, water); });
 +                    } else {
 +                        this.weft$land(serverLevel, block, pos, isConcrete, isStuckInWater);
 +                    }
@@ -37,6 +37,7 @@
 +            {
 +                {
 +                    // Weft end - lane
++                    if (weft.area.Areas.isAsking()) weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE); // Weft - areas - another block of the crowd can land here in the same tick: the second one falls apart, as in Paper, and does not take its place
                      BlockState currentState = this.level().getBlockState(pos);
                      this.setDeltaMovement(this.getDeltaMovement().multiply(0.7, -0.5, 0.7));
                      if (!currentState.is(Blocks.MOVING_PISTON)) {

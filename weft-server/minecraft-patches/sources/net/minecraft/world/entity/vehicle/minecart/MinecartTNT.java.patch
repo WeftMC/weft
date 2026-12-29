@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/entity/vehicle/minecart/MinecartTNT.java
++++ b/net/minecraft/world/entity/vehicle/minecart/MinecartTNT.java
+@@ -73,6 +_,15 @@
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        // Weft start - areas - it explodes once, also if somebody explodes beside it while a burning arrow hits it
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(source, this, () -> !this.isRemoved() && this.hurtServer(level, source, damage));
++        if (weft.area.Areas.isAsking()) {
++            weft.area.Gate.takes(this, weft.area.Cause.DAMAGE);
++            if (this.isRemoved()) {
++                return true;
++            }
++        }
++        // Weft end - areas
+         if (source.getDirectEntity() instanceof AbstractArrow projectile && projectile.isOnFire()) {
+             DamageSource damageSource = this.damageSources().explosion(this, source.getEntity());
+             this.explode(damageSource, projectile.getDeltaMovement().lengthSqr());

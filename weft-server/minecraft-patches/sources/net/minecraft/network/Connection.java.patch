@@ -4,7 +4,7 @@
      public boolean isPending = true;
      public boolean queueImmunity;
      // Paper end - Optimize network
-+    public final weft.net.LazySend weft$lazySend = new weft.net.LazySend(); // Weft - send without waking up the event loop
++    public final weft.net.LazySend weft$lazySend = new weft.net.LazySend(this::isConnected); // Weft - send without waking up the event loop
 +    public final weft.compat.protocollib.Door weft$door = new weft.compat.protocollib.Door(); // Weft - heavy: no second field of the type Channel here, ProtocolLib looks for it
  
      public Connection(final PacketFlow receiving) {

@@ -88,11 +88,19 @@
          private final T initialValue;
          private boolean dirty;
  
-@@ -210,6 +_,7 @@
- 
-         public void setValue(final T value) {
-             this.value = value;
-+            if (this.weft$holder != null) this.weft$holder.weft$dataChanged(this.accessor.id(), value); // Weft - data mirror
+@@ -209,6 +_,15 @@
          }
  
-         public T getValue() {
+         public void setValue(final T value) {
++            // Weft start - data mirror - one writer after the other: a plugin may write on a thread of the network while the server thread writes too, and the copy must be of the one whose value stays
++            if (this.weft$holder != null) {
++                synchronized (this) {
++                    this.value = value;
++                    this.weft$holder.weft$dataChanged(this.accessor.id(), value);
++                }
++                return;
++            }
++            // Weft end - data mirror
+             this.value = value;
+         }
+ 

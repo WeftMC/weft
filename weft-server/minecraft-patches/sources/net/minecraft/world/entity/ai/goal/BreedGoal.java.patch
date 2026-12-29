@@ -10,3 +10,20 @@
      }
  
      @Override
+@@ -55,6 +_,16 @@
+         this.animal.getNavigation().moveTo(this.partner, this.speedModifier);
+         this.loveTime++;
+         if (this.loveTime >= this.adjustedTickDelay(60) && this.animal.distanceToSqr(this.partner) < 9.0) {
++            // Weft start - areas - two of a crowd can have the same partner, and be ready in the same tick: he has a child with the first of them only
++            final Animal weftPartner = this.partner;
++            if (weft.lane.Steps.isBirth()) { weft.lane.Lane.call(() -> { if (this.partner == weftPartner && this.animal.isAlive() && weftPartner.isAlive() && weftPartner.isInLove()) this.breed(); }); return; }
++            if (weft.area.Areas.isAsking()) {
++                weft.area.Gate.takes(weftPartner, weft.area.Cause.OTHER_ENTITY);
++                if (!weftPartner.isAlive() || !weftPartner.isInLove()) {
++                    return;
++                }
++            }
++            // Weft end - areas
+             this.breed();
+         }
+     }

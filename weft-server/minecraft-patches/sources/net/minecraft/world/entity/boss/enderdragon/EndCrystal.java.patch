@@ -1,5 +1,14 @@
 --- a/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
 +++ b/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
+@@ -104,6 +_,8 @@
+ 
+     @Override
+     public final boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - two arrows can hit it in the same tick, and it explodes once
++        if (weft.lane.Steps.isBroken() || weft.lane.Steps.isStep(org.bukkit.event.entity.ExplosionPrimeEvent.getHandlerList())) return weft.lane.Steps.hit(source, this, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - and with listeners in the middle of it too
+         if (this.isInvulnerableToBase(source)) {
+             return false;
+         }
 @@ -148,6 +_,7 @@
      private void onDestroyedBy(final ServerLevel level, final DamageSource source) {
          EnderDragonFight fight = level.getDragonFight();

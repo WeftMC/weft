@@ -19,3 +19,11 @@
      @Override
      public void setEntityData(final TypedEntityData<EntityType<?>> entityData, final RandomSource random) {
          if (this.level == null) {
+@@ -94,6 +_,7 @@
+ 
+     @Override
+     public void setState(final Level level, final TrialSpawnerState state) {
++        if (weft.lane.Lane.isCall() && this.isRemoved()) return; // Weft - lane - somebody else has taken it while the area waited for the events of its mobs: it would be written back
+         this.setChanged();
+         level.setBlockAndUpdate(this.worldPosition, this.getBlockState().setValue(BlockStateProperties.TRIAL_SPAWNER_STATE, state));
+     }

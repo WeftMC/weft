@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java
+@@ -100,6 +_,7 @@
+ 
+             if (entity.ticker-- < 0) {
+                 entity.ticker = entity.level == null ? 20 : entity.level.getRandom().nextInt(5) + 20;
++                if (weft.lane.Lane.isCall() && entity.isRemoved()) return; // Weft - lane - somebody else has taken it while the area waited for the events of the redstone beside it: it would be written back
+                 BlockState updatedState = updateCreakingState(level, state, pos, entity);
+                 if (updatedState != state) {
+                     level.setBlockAndUpdate(pos, updatedState);

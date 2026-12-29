@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/block/ScaffoldingBlock.java
++++ b/net/minecraft/world/level/block/ScaffoldingBlock.java
+@@ -116,7 +_,7 @@
+             } else {
+                 level.destroyBlock(pos, true);
+             }
+-        } else if (state != newState) {
++        } else if (state != newState && !(weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this))) { // Weft - lane - refused because somebody else has taken it
+             level.setBlockAndUpdate(pos, newState);
+         }
+     }

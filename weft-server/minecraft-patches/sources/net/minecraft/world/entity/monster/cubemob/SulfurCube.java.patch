@@ -16,6 +16,14 @@
          if (this.hasBodyItem()) {
              if (this.canExplode() && !this.isPrimed()) {
                  Entity sourceEntity = source.getDirectEntity();
+@@ -323,6 +_,7 @@
+                             return;
+                         }
+                         afterEvent.run();
++                        if (weft.lane.Lane.isCall() && this.isRemoved()) return; // Weft - lane - somebody else has removed it while the area waited for the event of its lead
+                         // Paper end - Fire events for SulfurCube explosions
+                         level.explode(
+                             this,
 @@ -406,6 +_,7 @@
          ItemStack previous = lastEquipmentItems.get(EquipmentSlot.BODY);
          ItemStack current = this.getItemBySlot(EquipmentSlot.BODY);

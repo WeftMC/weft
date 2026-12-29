@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/SpeleothemBlock.java
++++ b/net/minecraft/world/level/block/SpeleothemBlock.java
+@@ -406,6 +_,7 @@
+         }
+ 
+         this.createSpeleothem(level, stalactitePos, Direction.DOWN, SpeleothemThickness.TIP_MERGE, tipPos); // CraftBukkit
++        if (weft.lane.Lane.isCall() && !level.getBlockState(stalagmitePos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited for the upper one: it would be written back
+         this.createSpeleothem(level, stalagmitePos, Direction.UP, SpeleothemThickness.TIP_MERGE, tipPos); // CraftBukkit
+     }
+ 

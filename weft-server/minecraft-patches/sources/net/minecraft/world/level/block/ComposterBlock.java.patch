@@ -8,3 +8,11 @@
          layersToAdd = event.getLevelsToRaise();
          // Paper end - call compost events
          if (layersToAdd > 0) {
+@@ -350,6 +_,7 @@
+                 // Paper start - call compost events
+                 BlockState newState = ComposterBlock.addLayer(null, this.state, serverLevel, this.pos, compostable, contents);
+                 if (newState == null) {
++                    if (weft.lane.Lane.isCall() && !this.level.getBlockState(this.pos).is(this.state.getBlock())) Block.popResource(serverLevel, this.pos, this.removeItemNoUpdate(0)); // Weft - lane - somebody else has taken the composter while the area waited: what a hopper has put in is not lost with it
+                     return;
+                 }
+                 // Paper end - call compost events

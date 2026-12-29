@@ -163,6 +163,22 @@
          this.entity.persist = persistent;
      }
  
+@@ -590,6 +_,7 @@
+ 
+     @Override
+     public void setFallDistance(float distance) {
++        weft.area.Gate.writes(this.getHandle(), weft.area.Cause.OTHER_ENTITY); // Weft - areas - what a team knows of it
+         this.getHandle().fallDistance = distance;
+     }
+ 
+@@ -622,6 +_,7 @@
+     @Override
+     public void setTicksLived(int value) {
+         Preconditions.checkArgument(value > 0, "Age value (%s) must be greater than 0", value);
++        weft.area.Gate.writes(this.getHandle(), weft.area.Cause.OTHER_ENTITY); // Weft - areas - what a team knows of it
+         this.getHandle().tickCount = value;
+         this.getHandle().totalEntityAge = value;
+     }
 @@ -633,6 +_,7 @@
  
      @Override

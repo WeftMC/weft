@@ -16,6 +16,14 @@
          Preconditions.checkState(!this.getHandle().generation, "Cannot damage entity during world generation");
  
          this.entity.hurtServer((ServerLevel) this.getHandle().level(), damageSource, (float) amount);
+@@ -474,6 +_,7 @@
+ 
+     @Override
+     public void setNoDamageTicks(int ticks) {
++        weft.area.Gate.writes(this.getHandle(), weft.area.Cause.OTHER_ENTITY); // Weft - areas - what a team knows of it
+         this.getHandle().damageCooldownTime = ticks;
+     }
+ 
 @@ -1067,7 +_,7 @@
      public ItemStack damageItemStack(ItemStack stack, final int amount) {
          final net.minecraft.world.item.ItemStack nmsStack;

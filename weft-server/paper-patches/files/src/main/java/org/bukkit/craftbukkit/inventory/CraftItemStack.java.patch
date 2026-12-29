@@ -289,6 +289,14 @@
          Preconditions.checkArgument(tooltipContext != null, "tooltipContext cannot be null");
          net.minecraft.world.item.ItemStack item = this.handle == null ? net.minecraft.world.item.ItemStack.EMPTY : this.handle;
          net.minecraft.world.item.TooltipFlag.Default flag = tooltipContext.isAdvanced() ? net.minecraft.world.item.TooltipFlag.ADVANCED : net.minecraft.world.item.TooltipFlag.NORMAL;
+@@ -572,6 +_,7 @@
+ 
+     public static final String PDC_CUSTOM_DATA_KEY = "PublicBukkitValues";
+     private CompoundTag getPdcTag() {
++        weft.lane.Api.stamped(this.weft$stamp); // Weft - lane
+         if (this.handle == null) {
+             return new CompoundTag();
+         }
 @@ -606,6 +_,7 @@
  
      @Override

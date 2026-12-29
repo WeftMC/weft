@@ -77,7 +77,7 @@
          if (!this.locatorBarEnabled) return; // Paper - optimize ServerWaypointManager with locator bar disabled
          for (ServerPlayer player : this.players) {
              this.createConnection(player, waypoint);
-@@ -113,6 +_,30 @@
+@@ -113,6 +_,31 @@
      public Set<WaypointTransmitter> transmitters() {
          return this.waypoints;
      }
@@ -89,13 +89,14 @@
 +    }
 +
 +    /**
-+     * Verify mode, after his moves have been written: whoever still has an old place of him, or he of somebody. Null if nobody. That a connection is broken says nothing: Paper too replaces it only at the next move
-+     * if the chunk into which somebody went is one that the other one has, and a direction is broken from the start while somebody who was sent far away still has the chunks from before.
++     * Verify mode, after his moves have been written: whoever still has an old place of him, or, if he has the bar and that was written, he of somebody. Null if nobody. That a connection is broken says nothing: Paper too
++     * replaces it only at the next move if the chunk into which somebody went is one that the other one has, and a direction is broken from the start while somebody who was sent far away still has the chunks from before.
++     * And only the way that was written: who looks round without a step writes what he sees himself, and somebody whom a plugin teleports in the tick in which he joins writes nothing, so he has an old place of the first one until one of them moves.
 +     */
-+    public @org.jspecify.annotations.Nullable String weft$stale(WaypointTransmitter who) {
++    public @org.jspecify.annotations.Nullable String weft$stale(WaypointTransmitter who, boolean receives) {
 +        if (this.locatorBarEnabled) {
 +            for (Table.Cell<ServerPlayer, WaypointTransmitter, WaypointTransmitter.Connection> cell : this.connections.cellSet()) {
-+                if ((cell.getRowKey() == who || cell.getColumnKey() == who) && (cell.getValue() instanceof WaypointTransmitter.BlockConnection block ? block.distanceManhattan() > 0
++                if ((receives ? cell.getRowKey() : cell.getColumnKey()) == who && (cell.getValue() instanceof WaypointTransmitter.BlockConnection block ? block.distanceManhattan() > 0
 +                    : cell.getValue() instanceof WaypointTransmitter.ChunkConnection chunk ? chunk.distanceChessboard() > 0
 +                    : cell.getColumnKey() instanceof net.minecraft.world.entity.LivingEntity source && !WaypointTransmitter.isReallyFar(source, cell.getRowKey()))) {
 +                    return cell.getValue().getClass().getSimpleName() + " of " + cell.getColumnKey() + " for " + cell.getRowKey() + " has an old place";

@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
++++ b/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
+@@ -70,6 +_,7 @@
+                         return;
+                     }
+                     // CraftBukkit end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) { this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); this.dropItem(level, null); } }); return; } // Weft - lane - nobody else may break it between the event of its end and its end: it would drop twice
+                     this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
+                     this.dropItem(level, null);
+                 }
+@@ -127,6 +_,8 @@
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - two arrows can hit it in the same tick, and what it has falls out once
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(source, this, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - and with listeners in the middle of it too
+         if (this.isInvulnerableToBase(source)) {
+             return false;
+         }
+@@ -163,6 +_,7 @@
+                 return true;
+             }
+             // CraftBukkit end
++            if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) { this.kill(level, source); this.markHurt(); this.dropItem(level, source.getEntity()); } }); return true; } // Weft - lane - nobody else may break it between the event of its end and its end: it would drop twice
+             this.kill(level, source); // Paper - Backport MC-311924 fix
+             this.markHurt();
+             this.dropItem(level, source.getEntity());
+@@ -191,6 +_,7 @@
+                 }
+             }
+             // CraftBukkit end
++            if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) { this.kill(level); this.dropItem(level, null); } }); return; } // Weft - lane - nobody else may break it between the event of its end and its end: it would drop twice
+             this.kill(level);
+             this.dropItem(level, null);
+         }

@@ -116,11 +116,35 @@
              final long disallowedSlots = callPrepareTransferEvent(level, container, hopper, false); // Paper - Add PrepareHopperTransferEvent
  
              for (int slot : getSlots(container, direction)) {
-@@ -542,6 +_,7 @@
+@@ -535,6 +_,15 @@
+     private static boolean tryTakeInItemFromSlot(final Hopper hopper, final Container container, final int slot, final Direction direction, final Level level) { // Spigot
+         ItemStack itemStack = container.getItem(slot);
+         if (!itemStack.isEmpty() && canTakeItemFromContainer(hopper, container, itemStack, slot, direction)) {
++            // Weft start - areas - carts take in their own turns, and two of a crowd can stand at the same chest
++            if (weft.area.Areas.isAsking() && hopper instanceof net.minecraft.world.entity.Entity) {
++                if (container instanceof final net.minecraft.world.entity.Entity cart) weft.area.Gate.takes(cart, weft.area.Cause.ITEM); else weft.area.Gate.outside(weft.area.Cause.BLOCK_ENTITY);
++                itemStack = container.getItem(slot);
++                if (itemStack.isEmpty()) {
++                    return false;
++                }
++            }
++            // Weft end - areas
+             return hopperPull(level, hopper, container, itemStack, slot); // Paper - Perf: Optimize Hoppers
+         }
+ 
+@@ -542,6 +_,15 @@
      }
  
      public static boolean addItem(final Container container, final ItemEntity entity) {
 +        if (weft.lane.Steps.isStep(org.bukkit.event.inventory.InventoryPickupItemEvent.getHandlerList())) return weft.lane.Steps.move(container, container, () -> entity.isAlive() && addItem(container, entity)); // Weft - lane
++        // Weft start - areas - a cart takes it in a turn of its own, and somebody else can reach for it in one beside that: nobody else takes it from here on
++        if (weft.area.Areas.isAsking() && container instanceof net.minecraft.world.entity.Entity) {
++            weft.area.Gate.takes(entity, weft.area.Cause.OTHER_ENTITY);
++            if (!entity.isAlive()) {
++                return false;
++            }
++        }
++        // Weft end - areas
          boolean changed = false;
          // CraftBukkit start
          if (org.bukkit.event.inventory.InventoryPickupItemEvent.getHandlerList().getRegisteredListeners().length > 0) { // Paper - optimize hoppers

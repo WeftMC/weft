@@ -569,7 +569,7 @@
          return this.entityData.get(DATA_NO_GRAVITY);
      }
  
-@@ -2215,6 +_,83 @@
+@@ -2215,6 +_,84 @@
      }
  
      protected boolean updateFluidInteraction() {
@@ -612,7 +612,8 @@
 +            inAnyFluid = this.weft$searchFluids();
 +            if (eyes >= 0) {
 +                weft.Verify.check("fluid.still", inAnyFluid == water >= 0.0 && this.deltaMovement == movement && this.getFluidHeight(FluidTags.WATER) == Math.max(water, 0.0)
-+                    && !this.fluidInteraction.weft$touches(FluidTags.LAVA) && this.isInWater() == water > 0.0 && this.fluidInteraction.isEyeInFluid(FluidTags.WATER) == (eyes == 1),
++                    && !this.fluidInteraction.isInFluid(FluidTags.LAVA) && !this.fluidInteraction.isEyeInFluid(FluidTags.LAVA) // not weft$touches: lava that it has just left is still in the list, without a height
++                    && this.isInWater() == water > 0.0 && this.fluidInteraction.isEyeInFluid(FluidTags.WATER) == (eyes == 1),
 +                    () -> this + " " + water + " " + eyes + " " + this.fluidInteraction.weft$state());
 +            }
 +        }

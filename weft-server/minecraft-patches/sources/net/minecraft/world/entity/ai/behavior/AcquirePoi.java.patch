@@ -17,6 +17,15 @@
                          ca.spottedleaf.moonrise.patches.poi_lookup.PoiAccess.findNearestPoiPositions(poiManager, poiType, cacheTest, body.blockPosition(), SCAN_RANGE, (double)((long)SCAN_RANGE * (long)SCAN_RANGE), PoiManager.Occupancy.HAS_SPACE, ca.spottedleaf.moonrise.patches.poi_lookup.PoiAccess.LOAD_FOR_SEARCHING, 5, poiPositionsRaw);
                          Set<Pair<Holder<PoiType>, BlockPos>> poiPositions = new java.util.HashSet<>(poiPositionsRaw.size());
                          for (Pair<Holder<PoiType>, BlockPos> pair : poiPositionsRaw) {
+@@ -108,7 +_,7 @@
+                         if (path != null && path.canReach()) {
+                             BlockPos targetPos = path.getTarget();
+                             poiManager.getType(targetPos).ifPresent(type -> {
+-                                poiManager.take(poiType, (t, poiPos) -> poiPos.equals(targetPos), targetPos, 1);
++                                if (poiManager.take(poiType, (t, poiPos) -> poiPos.equals(targetPos), targetPos, 1).isEmpty() && weft.area.Areas.isAsking()) return; // Weft - areas - another one has taken the last place while this one searched for a way: it looks again later
+                                 toAcquire.set(GlobalPos.of(level.dimension(), targetPos));
+                                 onPoiAcquisitionEvent.ifPresent(event -> level.broadcastEntityEvent(body, event));
+                                 batchCache.clear();
 @@ -124,9 +_,13 @@
                      }
                  )
