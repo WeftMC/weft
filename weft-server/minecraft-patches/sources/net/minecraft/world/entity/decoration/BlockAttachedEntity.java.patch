@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
++++ b/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
+@@ -84,6 +_,8 @@
+ 
+     @Override
+     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - two arrows can hit it in the same tick, and what it has falls out once
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, amount)); // Weft - lane - and with listeners in the middle of it too
+         if (this.isInvulnerableToBase(damageSource)) {
+             return false;
+         } else if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && damageSource.getEntity() instanceof Mob) {

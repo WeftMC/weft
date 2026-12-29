@@ -120,15 +120,32 @@
                  target.connection.send(new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY), com.google.common.collect.Collections2.filter(this.players, t -> target.getBukkitEntity().canSee(t.getBukkitEntity()))));
              }
              // CraftBukkit end
-@@ -898,7 +_,7 @@
+@@ -896,12 +_,11 @@
+ 
+     // CraftBukkit start - add a world/entity limited version
      public void broadcastAll(Packet packet, net.minecraft.world.entity.player.Player entityhuman) {
-         for (int i = 0; i < this.players.size(); ++i) {
-             ServerPlayer entityplayer =  this.players.get(i);
+-        for (int i = 0; i < this.players.size(); ++i) {
+-            ServerPlayer entityplayer =  this.players.get(i);
 -            if (entityhuman != null && !entityplayer.getBukkitEntity().canSee(entityhuman.getBukkitEntity())) {
++        for (ServerPlayer entityplayer : this.players) { // Weft - state - not by index: the server thread takes somebody out meanwhile
 +            if (entityhuman != null && !entityplayer.weft$canSee(entityhuman)) { // Weft - ask only who hides somebody
                  continue;
              }
-             ((ServerPlayer) this.players.get(i)).connection.send(packet);
+-            ((ServerPlayer) this.players.get(i)).connection.send(packet);
++            entityplayer.connection.send(packet);
+         }
+     }
+ 
+@@ -944,8 +_,7 @@
+         if (team == null) {
+             this.broadcastSystemMessage(message, false);
+         } else {
+-            for (int i = 0; i < this.players.size(); i++) {
+-                ServerPlayer serverPlayer = this.players.get(i);
++            for (ServerPlayer serverPlayer : this.players) { // Weft - state - not by index: an area thread does this too when somebody dies whom no plugin hears of
+                 if (serverPlayer.getTeam() != team) {
+                     serverPlayer.sendSystemMessage(message);
+                 }
 @@ -1046,8 +_,22 @@
      }
  

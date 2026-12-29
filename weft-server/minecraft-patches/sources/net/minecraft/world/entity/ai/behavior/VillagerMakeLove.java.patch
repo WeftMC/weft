@@ -1,0 +1,30 @@
+--- a/net/minecraft/world/entity/ai/behavior/VillagerMakeLove.java
++++ b/net/minecraft/world/entity/ai/behavior/VillagerMakeLove.java
+@@ -56,6 +_,14 @@
+         if (!(owner.distanceToSqr(villager) > 5.0)) {
+             BehaviorUtils.lockGazeAndWalkToEachOther(owner, villager, 0.5F, 2);
+             if (gameTime >= this.birthTimestamp) {
++                // Weft start - areas - two of a crowd can have the same partner, and be ready in the same tick: he has a child with the first of them only
++                if (weft.area.Areas.isAsking()) {
++                    weft.area.Gate.takes(villager, weft.area.Cause.OTHER_ENTITY);
++                    if (!this.weft$isStillWith(owner, villager)) {
++                        return;
++                    }
++                }
++                // Weft end - areas
+                 owner.eatAndDigestFood();
+                 villager.eatAndDigestFood();
+                 this.tryToGiveBirth(level, owner, villager);
+@@ -65,6 +_,12 @@
+             }
+         }
+     }
++
++    // Weft start - areas
++    private boolean weft$isStillWith(final Villager owner, final Villager partner) {
++        return this.isBreedingPossible(owner) && owner.getBrain().getMemory(MemoryModuleType.BREED_TARGET).get() == partner;
++    }
++    // Weft end - areas
+ 
+     private void tryToGiveBirth(ServerLevel level, Villager parent, Villager partner) {
+         Optional<BlockPos> optional = this.takeVacantBed(level, parent);

@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/block/ScaffoldingBlock.java
++++ b/net/minecraft/world/level/block/ScaffoldingBlock.java
+@@ -125,7 +_,7 @@
+             } else {
+                 level.destroyBlock(pos, true);
+             }
+-        } else if (state != blockState) {
++        } else if (state != blockState && !(weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this))) {
+             level.setBlock(pos, blockState, 3);
+         }
+     }

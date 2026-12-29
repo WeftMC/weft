@@ -351,7 +351,7 @@ public final class PlayerIndex {
             final AreaState own = TurnState.now().area;
             // a player of another area counts where he was at the front: his own one may have moved him meanwhile
             final boolean same = expected.equals(Arrays.asList(receivers))
-                || own != null && expected.stream().filter(player -> isIn(player, own)).toList().equals(Arrays.stream(receivers).filter(player -> isIn(player, own)).toList());
+                || own != null && expected.stream().filter(player -> slots.hasHad(player, own)).toList().equals(Arrays.stream(receivers).filter(player -> slots.hasHad(player, own)).toList());
             Verify.check("receivers", same, () -> expected + " and " + Arrays.toString(receivers));
         }
         return receivers;
@@ -933,7 +933,7 @@ public final class PlayerIndex {
                 return true;
             }
             final AreaState own = TurnState.now().area;
-            if (this.source == null || (paper == null || isIn(paper, own)) && (ours == null || isIn(ours, own))) {
+            if (this.source == null || (paper == null || this.hasHad(paper, own)) && (ours == null || this.hasHad(ours, own))) {
                 return false;
             }
             final double limit = maxRange < 0.0 ? Double.MAX_VALUE : maxRange;
@@ -941,24 +941,58 @@ public final class PlayerIndex {
             return (ours == null ? limit : this.distance(slot, x, y, z)) <= (there < 0 ? limit : this.distance(there, x, y, z));
         }
 
-        /** The turn of a vehicle can move its player on another thread right now: his position first and his slot a moment later. So a difference has to last. */
+        /** So long a difference has to last. */
+        private static final long LASTS = 100_000_000L;
+
+        /**
+         * The turn of a vehicle can move its player on another thread right now: his position first and his slot a moment later. So a difference has to last, by the clock: that thread can lose its
+         * processor in between, and then any number of looks is over before it goes on.
+         */
         private boolean isWhereItSays(final ServerPlayer player, final int slot) {
-            for (int looks = Shared.isShared() ? 10_000 : 1; looks > 0; --looks) {
+            for (long start = 0L;;) {
                 final Vec3 position = player.position();
                 if (position.x == this.x[slot] && position.y == this.y[slot] && position.z == this.z[slot]) {
                     return true;
+                } else if (!Shared.isShared()) {
+                    return false;
+                } else if (start == 0L) {
+                    start = System.nanoTime();
+                } else if (System.nanoTime() - start > LASTS) {
+                    return false;
                 }
-                Thread.onSpinWait();
+                Thread.yield();
                 VarHandle.fullFence();
             }
-            return false;
+        }
+
+        /**
+         * Only with {@link Weft#VERIFY}, in the slots of an area: whether it has had this player since the front. Somebody whom a listener, or his camera, takes to this land in the middle of the tick
+         * still stands in this list where he was before (but see {@link #teleportedInto}): until the next front the area knows him no better than the players of all others.
+         */
+        boolean hasHad(final ServerPlayer player, final int slot, @Nullable final AreaState own) {
+            if (!isIn(player, own)) {
+                return false;
+            }
+            final Area was = this.owner.level.weft$areas.at(Mth.floor(this.x[slot]) >> 4, Mth.floor(this.z[slot]) >> 4);
+            return was != null && was.current().areaState() == own;
+        }
+
+        /** Only with {@link Weft#VERIFY}: not somebody who has come into this area in the middle of the tick, see {@link #hasHad}. */
+        boolean isKnown(final ServerPlayer player, final int slot) {
+            final AreaState own = this.source == null ? null : TurnState.now().area;
+            return own == null || !isIn(player, own) || this.hasHad(player, slot, own);
+        }
+
+        private boolean hasHad(final ServerPlayer player, @Nullable final AreaState own) {
+            final int slot = this.indexOf(player, 0);
+            return slot >= 0 && this.hasHad(player, slot, own);
         }
 
         public void verifyPositions() {
             int wrong = -1;
             for (int i = 0; i < this.players.length; ++i) {
                 final ServerPlayer player = this.players[i];
-                if (this.source != null && !isIn(player, TurnState.now().area)) {
+                if (this.source != null && !this.hasHad(player, i, TurnState.now().area)) {
                     continue;
                 }
                 if (!this.isWhereItSays(player, i)) {

@@ -226,11 +226,22 @@
  
          this.readLeashData(compound);
          this.setLeftHanded(compound.getBoolean("LeftHanded"));
-@@ -634,6 +_,7 @@
+@@ -634,6 +_,18 @@
                          continue;
                      }
                      // Paper end - Item#canEntityPickup
-+                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList())) weft.lane.Lane.call(() -> { if (!itemEntity.isRemoved()) this.pickUpItem(serverLevel, itemEntity); }); else // Weft - lane
++                    // Weft start - areas - nobody else takes it from here on. Whoever has just begun to pick up things, or a cart with a hopper, can reach for it in a turn beside this one
++                    if (weft.area.Areas.isAsking()) {
++                        weft.area.Gate.takes(itemEntity, weft.area.Cause.OTHER_ENTITY);
++                        if (!this.isAlive() || this.dead) {
++                            break; // it was hit while this turn waited, what it has now would be lost
++                        }
++                        if (itemEntity.isRemoved() || itemEntity.getItem().isEmpty()) {
++                            continue;
++                        }
++                    }
++                    // Weft end - areas
++                    if (weft.lane.Steps.isPickUp()) weft.lane.Lane.call(() -> { if (this.isAlive() && !this.dead && !itemEntity.isRemoved() && !itemEntity.getItem().isEmpty()) this.pickUpItem(serverLevel, itemEntity); }); else // Weft - lane
                      this.pickUpItem(serverLevel, itemEntity);
                  }
              }
@@ -380,6 +391,14 @@
          switch (slot.getType()) {
              case HAND:
                  this.handDropChances[slot.getIndex()] = chance;
+@@ -1310,6 +_,7 @@
+     }
+ 
+     public void setCanPickUpLoot(boolean canPickUpLoot) {
++        if (canPickUpLoot != this.canPickUpLoot) weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - the items around it matter from now on
+         this.canPickUpLoot = canPickUpLoot;
+     }
+ 
 @@ -1535,6 +_,25 @@
          return super.isEffectiveAi() && !this.isNoAi();
      }

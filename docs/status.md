@@ -1,13 +1,22 @@
 # Status
 
-This is beta 5 for Minecraft 1.21.4. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches.
+This is build 6 for Minecraft 1.21.4. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches. How far the long run on Linux with this build is, is in the notes of the release.
 
-## New in beta 5
+## New since beta 5
+
+- **TNT cannons** shoot as far as on Paper again, **maps that a plugin draws** no longer kick anybody, and **mobs far from all players** wake up nearly as often as on Paper.
+- **Items that two mobs picked up in the same tick,** and blocks that two endermen took, are no longer there twice.
+- **Players** no longer get stuck without being able to eat, block or draw a bow, and nobody is kicked for flying because the network threads are full.
+- **Repairs of small faults,** most of them of the kind that a block or an item comes back after a plugin has taken it. [The list](compatibility.md#changed-since-beta-5)
+- Nothing else: no new features and no new settings.
+- What is still open is in [Compatibility](compatibility.md#known-and-open).
+
+## New since beta 4
 
 - **Repairs:** two faults that could stop the server with several tick threads, items that came back or doubled, and more. [The list](compatibility.md#changed-in-beta-5)
 - **Skript:** 24 releases are known, from 2.10.0 to 2.16.2. Beta 4 knew two.
 - **Several tick threads are always at work** with 4 or more processors. Weft no longer measures and switches them on and off.
-- No measurements of speed were made with beta 5. The numbers in [Benchmarks](benchmarks.md) are from beta 4 and older betas.
+- No measurements of speed were made since beta 4. The numbers in [Benchmarks](benchmarks.md) are from beta 4 and older betas.
 
 ## What is in it
 
@@ -36,7 +45,7 @@ This is beta 5 for Minecraft 1.21.4. Each version of Minecraft has a branch of i
 ## Reviews
 
 - **Everything joined together:** each beta got a review of all its changes, and the faults found were fixed. What was checked is in [Compatibility](compatibility.md).
-- **Ticking on several threads:** On by default since beta 4, after a review of its own. Two more reviews, for Weft 1.20.1 and 1.21.11, found the faults that beta 5 repairs. The test fight that ended differently on 6 threads is explained: the test plugin decided by how many ticks a player had been standing there, and that depends on how fast land loads. One thread differs from itself in the same way. With repeatable decisions, 1, 3, 4 and 6 threads end the same.
+- **Ticking on several threads:** On by default since beta 4, after a review of its own. Two more reviews, for Weft 1.20.1 and 1.21.11, found most of the faults that beta 5 and build 6 repair. The test fight that ended differently on 6 threads is explained: the test plugin decided by how many ticks a player had been standing there, and that depends on how fast land loads. One thread differs from itself in the same way. With repeatable decisions, 1, 3, 4 and 6 threads end the same.
 - **Not done yet:** servers with real players, servers with 16 or more processors, Windows, and processors with two threads per core (only simulated).
 
 ## In progress

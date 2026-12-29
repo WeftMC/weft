@@ -769,6 +769,9 @@ public final class Area {
             this.unsorted = true;
             this.countFrom(from); // who comes after it gets a greater number, also if somebody has set the tick back
             this.level.weft$areas.disordered = true;
+            if (entity instanceof net.minecraft.world.entity.item.PrimedTnt && !AreaRun.isBeside()) {
+                this.level.weft$areas.slate.moveTnt(from, this, entity.tickCount);
+            }
         }
         if (from.tracked.remove(entity)) {
             this.tracked.add(entity);

@@ -1,10 +1,11 @@
 --- a/net/minecraft/world/entity/decoration/ItemFrame.java
 +++ b/net/minecraft/world/entity/decoration/ItemFrame.java
-@@ -152,6 +_,7 @@
+@@ -152,6 +_,8 @@
  
      @Override
      public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
-+        if (weft.lane.Steps.isStep(io.papermc.paper.event.player.PlayerItemFrameChangeEvent.getHandlerList())) return weft.lane.Steps.hit(damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, amount)); // Weft - lane - the item that the event has goes back into the frame and falls out of it: nobody may have taken it meanwhile
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - two arrows can hit it in the same tick, and what it has falls out once
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, amount)); // Weft - lane - the item that the event has goes back into the frame and falls out of it: nobody may have taken it meanwhile
          if (!this.fixed) {
              if (this.isInvulnerableToBase(damageSource)) {
                  return false;

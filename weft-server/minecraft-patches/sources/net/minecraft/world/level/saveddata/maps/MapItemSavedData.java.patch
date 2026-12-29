@@ -271,7 +271,7 @@
              this.carriedBy.add(holdingPlayer);
          }
  
-+        this.carriedByPlayers.get(player).weft$seen = net.minecraft.server.MinecraftServer.currentTick; // Weft - state
++        if (!mapStack.isFramed()) this.carriedByPlayers.get(player).weft$seen = net.minecraft.server.MinecraftServer.currentTick; // Weft - state - who looks at it in a frame does not have it: no mark of him
          Predicate<ItemStack> predicate = mapMatcher(mapStack);
          if (!player.getInventory().contains(predicate)) {
              this.removeDecoration(player.getName().getString());

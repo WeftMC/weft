@@ -144,6 +144,8 @@ public final class Lane {
         /** For {@link weft.area.Trace}: the event, if it is one. */
         @Nullable
         Object what;
+        /** No event, but listeners run in it: see {@link #action}. */
+        boolean action;
         /** Only for {@link LaneTrace}. */
         String name;
         long began;
@@ -243,6 +245,25 @@ public final class Lane {
             task.run();
         } else {
             call(here, task);
+        }
+    }
+
+    /**
+     * {@link #call(Runnable)} for one of several steps of a turn whose listeners belong together, as the directions in which water flows: until the turn is over, listeners run for nobody else, as after an event. It is not
+     * given as an event, because then the others of a team would go on beside it, and it writes.
+     */
+    public static void action(final Runnable task) {
+        final Here here = Here.orNull();
+        if (here == null || !here.ofAreaThread) {
+            task.run();
+            return;
+        }
+        final Call call = new Call(here, task, null);
+        call.action = true;
+        if (LaneTrace.ON) call.name = LaneTrace.name(null);
+        send(call);
+        if (call.thrown != null) {
+            throw Lane.<RuntimeException>unchecked(call.thrown);
         }
     }
 
@@ -1096,7 +1117,7 @@ public final class Lane {
         Api.caller(caller);
         if (!call.done) {
             call.here.served += System.nanoTime() - began;
-            if (call.what != null && ACTIONS.on() && !STEADY.contains(call.what.getClass())) {
+            if ((call.action || call.what != null && !STEADY.contains(call.what.getClass())) && ACTIONS.on()) {
                 call.here.speaks = true;
             }
             answer(call);

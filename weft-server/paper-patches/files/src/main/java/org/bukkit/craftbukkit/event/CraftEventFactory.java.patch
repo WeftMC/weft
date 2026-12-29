@@ -1,5 +1,18 @@
 --- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 +++ b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
+@@ -756,6 +_,12 @@
+                     if (e instanceof net.minecraft.world.entity.ExperienceOrb loopItem) {
+                         // Paper start
+                         if (!loopItem.isRemoved() && xp.count == loopItem.count && (mergeUnconditionally || loopItem.value < maxValue) && new com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent((org.bukkit.entity.ExperienceOrb) entity.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) loopItem.getBukkitEntity()).callEvent()) { // Paper - ExperienceOrbMergeEvent
++                            // Weft start - areas - in the turn of whoever has died: another one of the crowd may have taken that orb in since this one has looked
++                            if (weft.area.Areas.isAsking()) {
++                                weft.area.Gate.takes(loopItem, weft.area.Cause.OTHER_ENTITY);
++                                if (loopItem.isRemoved() || xp.isRemoved() || xp.count != loopItem.count) continue;
++                            }
++                            // Weft end - areas
+                             long newTotal = (long)xp.value + (long)loopItem.value;
+                             if ((int) newTotal < 0) continue; // Overflow
+                             if (!mergeUnconditionally && newTotal > maxValue) {
 @@ -951,7 +_,7 @@
          return CraftEventFactory.handleBlockSpreadEvent(world, source, target, block, 2);
      }

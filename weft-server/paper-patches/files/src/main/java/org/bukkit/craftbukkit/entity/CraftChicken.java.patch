@@ -8,3 +8,11 @@
          return (net.minecraft.world.entity.animal.Chicken) this.entity;
      }
  
+@@ -37,6 +_,7 @@
+ 
+     @Override
+     public void setEggLayTime(int eggLayTime) {
++        weft.area.Gate.writes(this.getHandle(), weft.area.Cause.OTHER_ENTITY); // Weft - areas - what a team knows of it
+         this.getHandle().eggTime = eggLayTime;
+     }
+     // Paper end

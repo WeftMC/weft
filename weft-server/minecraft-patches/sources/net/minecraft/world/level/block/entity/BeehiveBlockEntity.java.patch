@@ -1,16 +1,32 @@
 --- a/net/minecraft/world/level/block/entity/BeehiveBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BeehiveBlockEntity.java
-@@ -343,6 +_,13 @@
-         }
+@@ -174,6 +_,15 @@
      }
  
+     public void addOccupant(Bee bee) {
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityEnterBlockEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!bee.isRemoved() && !this.isRemoved()) this.addOccupant(bee); }); return; } // Weft - lane - nobody may break the hive in the middle
++        // Weft start - areas - two bees of a crowd can come to the same hive in one tick, and somebody else can have broken it
++        if (this.level != null && weft.area.Areas.isAsking()) {
++            weft.area.Gate.outside(weft.area.Cause.BLOCK_ENTITY);
++            if (this.isRemoved()) {
++                return;
++            }
++        }
++        // Weft end - areas
+         if (this.stored.size() < this.maxBees) { // CraftBukkit
+             // CraftBukkit start
+             if (this.level != null) {
+@@ -342,6 +_,13 @@
+             setChanged(level, pos, state);
+         }
+     }
++
 +    // Weft start - skip idle block entities
 +    @Override
 +    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
 +        return this.stored.isEmpty();
 +    }
 +    // Weft end - skip idle block entities
-+
+ 
      public static void serverTick(Level level, BlockPos pos, BlockState state, BeehiveBlockEntity beehive) {
          tickOccupants(level, pos, state, beehive.stored, beehive.savedFlowerPos);
-         if (!beehive.stored.isEmpty() && level.getRandom().nextDouble() < 0.005) {

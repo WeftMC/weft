@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/block/entity/BrushableBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BrushableBlockEntity.java
+@@ -65,6 +_,7 @@
+         } else {
+             this.coolDownEndsAtTick = startTick + 10L;
+             this.unpackLootTable(level, player, stack);
++            if (weft.lane.Lane.isCall() && this.isRemoved()) return false; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             int completionState = this.getCompletionState();
+             if (++this.brushCount >= 10) {
+                 this.brushingCompleted(level, player, stack);
+@@ -112,6 +_,7 @@
+     }
+ 
+     private void brushingCompleted(ServerLevel level, Player player, ItemStack stack) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.block.BlockDropItemEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.brushingCompleted(level, player, stack); }); return; } // Weft - lane - nobody else may take it between its item and its end
+         this.dropContent(level, player, stack);
+         BlockState blockState = this.getBlockState();
+         level.levelEvent(3008, this.getBlockPos(), Block.getId(blockState));

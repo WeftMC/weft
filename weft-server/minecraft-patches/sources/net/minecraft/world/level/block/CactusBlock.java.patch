@@ -1,0 +1,22 @@
+--- a/net/minecraft/world/level/block/CactusBlock.java
++++ b/net/minecraft/world/level/block/CactusBlock.java
+@@ -61,6 +_,19 @@
+ 
+                 int modifier = level.spigotConfig.cactusModifier; // Spigot - SPIGOT-7159: Better modifier resolution
+                 if (ageValue >= 15 || (modifier != 100 && random.nextFloat() < (modifier / (100.0f * 16)))) { // Spigot - SPIGOT-7159: Better modifier
++                    // Weft start - lane - nobody else may take it between the event of the place above it and its own end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockGrowEvent.getHandlerList())) {
++                        weft.lane.Steps.atBlock(level, pos, this, () -> {
++                            if (!level.isEmptyBlock(blockPos)) return false;
++                            org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(level, blockPos, this.defaultBlockState());
++                            BlockState grown = state.setValue(AGE, Integer.valueOf(0));
++                            level.setBlock(pos, grown, 4);
++                            level.neighborChanged(grown, blockPos, this, null, false);
++                            return true;
++                        });
++                        return;
++                    }
++                    // Weft end - lane
+                     org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(level, blockPos, this.defaultBlockState()); // CraftBukkit
+                     BlockState blockState = state.setValue(AGE, Integer.valueOf(0));
+                     level.setBlock(pos, blockState, 4);

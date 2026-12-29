@@ -21,7 +21,7 @@
 +                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
 +                        final BlockPos place = blockPos;
 +                        final boolean water = flag1;
-+                        weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.weft$land(serverLevel, block, place, flag, water); });
++                        weft.lane.Lane.call(() -> { if (!this.isRemoved() || this.forceTickAfterTeleportToDuplicate) this.weft$land(serverLevel, block, place, flag, water); });
 +                    } else {
 +                        this.weft$land(serverLevel, block, blockPos, flag, flag1);
 +                    }

@@ -18,6 +18,79 @@ There are three kinds of optimizations.
 
 If even the random numbers have to match Paper, use Paper's code with `-Dweft.all=false`. With this setting, 910 comparisons in the same scenes were all identical too.
 
+## Changed since beta 5
+
+Build 6 is beta 5 with repairs of small faults. There are no new features and no new settings.
+
+Nearly all of these faults need several tick threads. Most of them also need a plugin that changes blocks, items or players far away while something happens elsewhere, for example one that resets an arena or a mine.
+
+**Things that two mobs took, and players who got stuck:**
+
+- **Items that two mobs picked up:** if a plugin lets mobs pick things up after they have spawned (`setCanPickupItems`), two of them could take the same item in the same tick, and it was there twice. In a test with pairs of husks this happened to up to 644 of 28,000 items, now to none.
+- **Blocks that two endermen picked up** in the same tick were there twice as well, up to 205 of 16,800 in a test. Now none.
+- **The same moment elsewhere:** two raiders and one banner, a cart with a hopper that takes an item, two arrows that hit a frame, a painting, a boat or a cart, items and experience orbs that merge, two animals or villagers that want the same partner, crops and berries, bees that go into a hive, and silverfish that go into a stone. These are precautions. We found them by reading the code and have not seen any of them happen with this version.
+- **Eating, blocking and drawing a bow:** plugins such as GrimAC stop the use of an item on a network thread. If the server changed the same thing in just that moment, the player could do none of the three until he joined again. Sneaking, sprinting, gliding and other states could stay wrong in the same way.
+- **Kicked for flying:** in a fight with so many players that the network threads are full, the landing of a player could wait there for seconds, and he was kicked for flying. Such ticks no longer count, for at most 30 seconds from one landing to the next. Whoever really flies is still kicked, and with network threads that keep up everything is as on Paper.
+- **Two packets in the wrong order:** a player whom a plugin teleported while somebody near him moved could get the packet of the teleport before one that had been sent to him earlier. In our tests it was always a sound.
+
+**Cannons and maps:**
+
+- **TNT cannons** shot much shorter than on Paper, a third of the distance in a test. `max-tnt-per-tick` counts for a whole world, and it was shared out in such a way that some charges of a cannon exploded one tick before the others. Now they explode in the same tick, and the shots fly as far as on Paper. The limit holds as before. Only in the one tick in which several cannons are lit at once can more TNT burn than it says.
+- **Maps that a plugin draws,** for example pictures on walls: if players in two places looked at the same map, one of them could be sent what was just being drawn for the other. That player was kicked with "Internal server error" and the server went on with one thread until the restart, or a part of the picture was wrong.
+- **Marks on maps:** if the same map hung in frames in two places, somebody who only looked at it could have a mark on it for a moment. On Paper only those who carry the map have one, and now it is the same here.
+
+**Blocks and items:**
+
+- **Blocks that came back after a plugin had taken them, or that were written over.** Repaired for sugar cane, cactus, melon and pumpkin stems, chorus flowers, bamboo, trees, sponges, berries, suspicious sand, scaffolding, redstone ore, note blocks, dripleaves, turtle eggs, farmland, composters, pressure plates, buttons, targets, tripwires, and doors that a mob opens. With redstone ore and tripwires this could also end the work on several threads until the restart.
+- **Pistons, water and lava** could write over a block that a plugin had put in their way in just that moment. Water that dried up could take such a block along.
+- **Lava beside water** stopped after the first direction if a plugin listened to `BlockFromToEvent`, so a block of cobblestone was missing. Events of other places could also come between those of one source of water. Both were new in beta 5.
+- **A burning arrow** did not light TNT if a plugin removes arrows when they hit. New in beta 5.
+- **Sand that goes through an End portal** did not land if `allow-unsafe-end-portal-teleportation` is on. New in beta 5.
+
+**Players and mobs:**
+
+- **Mobs far from all players** wake up for a moment now and then. If a world was split into many areas, they did that less often than on Paper: with 20 areas, cows and zombies less than half as often in a test, and mobs that stood still hardly ever. Now every area gets its turn, no matter how many there are. The more areas there are, the more it stays below Paper, see the numbers further down.
+- **Lost connections after a start:** if mobs in several places began to move at the same moment, packets could get a wrong number, and a client that gets one of these closes the connection. A check found it. We have not seen it happen to a client.
+- **Whoever dies or leaves** while his hit waits for the main thread hits nobody any more.
+- **A weapon that breaks** could empty the other hand if a plugin had just put something else into the main hand.
+- **Wardens and villagers:** a few small objects that Minecraft shares between mobs were used by two threads at the same time. A warden could begin too late to count the time until it digs itself in, and villagers of two worlds with different times of day could get each other's activity.
+- **Messages about a death** that go to other teams only, and some packets to all players, could end in an exception if somebody left at that moment.
+- **Spectators** who watch somebody in another place count for sounds, mobs and distances there in the same tick. Repaired after a check found it in Weft for a newer version, not tried with this one.
+- **Plugins that listen to nothing but `EntityPoseChangeEvent`**, or to one of a few other rare events, could act once after a start in the middle of what a player does with his hands.
+
+**Other things:**
+
+- **`/random` and `/loot`** in a function that runs in the middle of a turn, for example as the reward of an advancement, use the numbers of the named sequence, as on Paper.
+- **Minecarts that stand on the ground** cost next to nothing again. In beta 5 they were computed in every tick.
+- **`/version`** no longer asks GitHub which build of Paper this is. It said "Unknown version", or there was a long error in the console.
+
+**Checked again with this version,** with bots:
+
+- **Items and blocks that two mobs want in the same tick:** three runs with 28,000 items between two husks each and 16,800 blocks between two endermen each, with the default settings, with plugins listening, and with Weft's own checks on. Nothing was there twice or got lost, as on Paper. Before the repair it was 444 to 644 items and 149 to 205 blocks a run with the default settings.
+- **Two threads that change the same state of a player or a mob,** 24 cases with 200 rounds each: always right afterwards, as on Paper. Before the repair the use of an item was wrong for good in 139 of 200 rounds.
+- **Kicked for flying,** one bot whose network thread was held up on purpose: a landing that waited 6 or 15 seconds did not get him kicked. Bots that really hovered were kicked after 4 to 5 seconds as on Paper, and after 34 to 40 seconds if their network thread was late all the time.
+- **Players teleported by a plugin 40 times a second,** 40 clients, ten runs of about a minute: all packets went out in their order. Before the repair two of them were swapped in about 4 of 10 such runs.
+- **Weft's own tests:** 441 tests with the default settings, with all comparisons switched on, and with one thread. None failed.
+- **A town with 40 bots and a fight with 60,** two minutes each, with 23 and 24 plugins, scripts, and all of Weft's own checks on: 1.59 billion comparisons with the original code, no difference, and always on several threads.
+- **Blocks and items that a plugin takes or sets in just that moment,** 19 tests of 40 seconds on several threads: nothing came back, was there twice or got lost.
+- **A world made by beta 5** opened with its blocks, items and entities.
+
+**Checked before the last repairs,** those of things that two mobs took and of players who got stuck:
+
+- **TNT cannons beside Paper:** 8 shots with 32 charges each, once with the default settings and once with the world split into many areas. The charges exploded in the same tick in 8 of 8 shots, as on Paper. Before the repair it was 0 of 8.
+- **300 TNT lit in one place in one tick:** 100 of them burn in each tick, the default limit, as on Paper.
+- **Maps in frames and in hands,** one of them drawn by a plugin, 9 clients in several places, three runs: 1,056 times a map on a client was compared with the server, and the colors were always right. Nobody who only looked at a map had a mark on it, and nobody was kicked.
+- **Mobs far from all players,** 360 of each kind beside Paper, ten minutes of game time: with 20 areas, cows woke up 5,012 times (Paper 5,015), zombies 5,301 times (5,715) and villagers 841 times (752). With 62 areas it was 3,224 (3,869), 4,138 (4,371) and 1,146 (1,100). If the mobs do not move at all, they wake up 80 to 88 percent as often as on Paper with 20 areas, and 66 to 82 percent as often with 62.
+- **Four cannons at once,** more TNT than the limit: in 12 of 16 shots all charges exploded in the same tick, on Paper too.
+
+**Checked before the repairs of cannons and maps too:**
+
+- **About 200 small scenes with blocks, beside Paper:** pistons, water, lava, plants, redstone, falling sand, explosions and more, on several threads, with a plugin that writes down every event. Of 93,000 lists of events and results, 71 were not known from a run of Paper. In a second run of Paper it was 80. In a mixed scene, 10 of 13,426 gold blocks set by a plugin were missing at the end, with Paper 9 and 15.
+
+**On Linux:** how far the long run with this build is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
+
+**Not repeated:** the tests of beta 5 with every release of Skript, and with 100 bots. What stands below was checked with beta 5 and beta 4.
+
 ## Changed in beta 5
 
 **Faults that could stop the server** (beta 4, only with several tick threads):
@@ -78,13 +151,18 @@ With bots, like everything here.
 - **Shortcuts against Paper's way:** 373 million comparisons in two runs. 1,312 of them differed, all for one reason: a player who is moved far away in the middle of a tick, for example a spectator who follows somebody, counts for sounds and mobs at his new place one tick later than on Paper.
 - **Not repeated for beta 5:** the scenes with the same random numbers, and runs of more than an hour. What stands below was checked with beta 4.
 
-## Known and open in beta 5
+## Known and open
 
-All three are rare and only possible with several tick threads. `one-thread=true` avoids them.
+All of these are rare or hard to notice. All but the last three are only possible with several tick threads, and `one-thread=true` avoids them.
 
-- **A player who is moved in the middle of a tick** by a plugin, or by following somebody as a spectator, counts for sounds, mobs and distances at his new place one tick later than on Paper.
-- **Two wardens** that are computed at the same moment share one small object of Minecraft. The worst we expect from reading the code is that a warden begins to count the time until it digs itself in one turn later. Seen once in 414,676 checks.
-- **A plugin that listens only to `EntityPoseChangeEvent`** can act once, after a start, in the middle of what a player does with his hands. From then on Weft knows the event. Seen once in 71,225 actions.
+- **A player who is moved in the middle of a tick** by a plugin counts for sounds, mobs and distances at his new place one tick later than on Paper.
+- **A sword that a plugin takes away while the hit waits for the main thread** still hits, because the damage was computed before. Nothing doubles.
+- **Some steps with several events in a row** look again only at the block that each event is about. The upper half of a pitcher crop, for example, can grow over a block that a plugin has put there in the same moment. An item that a hopper puts into a composter can be lost if a plugin takes the composter away in that moment.
+- **A plugin that replaces a block in the event about that same block,** for example farmland that a mob tramples: the block of the plugin stays. Paper writes its own over it.
+- **Two hits or two villagers in one tick:** a cart with TNT that two burning arrows hit, or an End crystal that is hit twice, could explode twice, and two villagers could take the same last bed or workplace. Found by reading the code, never seen.
+- **Very big fights:** with more than about 130 players in one fight on 8 processors, the network threads are full. The ticks go on at nearly full speed, but packets wait, up to 25 seconds in a test, and some players lose the connection. Seen with Weft for 1.21.11, not tried with this version.
+- **`save-all flush` can stand still,** and after 60 seconds the watchdog stops the server. Seen once, with beta 5 on a very busy computer, seconds after the start of a new world; the server still saved and stopped in order. It did not happen again in 823 such saves, 536 of them with this version. The likely cause is in a library that Paper uses too: a task that gets another place in the queue can be overlooked until the next task comes. A small test with that library alone shows it.
+- **A plugin that unloads a world inside an event** can hang the server if that event came in the middle of unloading a chunk. Plain Paper hangs in the same way, also with one thread.
 
 ## Checked for beta 4
 

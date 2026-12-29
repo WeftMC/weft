@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/ComposterBlock.java
++++ b/net/minecraft/world/level/block/ComposterBlock.java
+@@ -341,6 +_,7 @@
+         if (!event.callEvent()) { // check for cancellation of entity event (non entity event can't be cancelled cause of hoppers)
+             return null;
+         }
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return null; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         willRaiseLevel = event.willRaiseLevel();
+ 
+         if (!willRaiseLevel) {

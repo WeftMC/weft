@@ -14,7 +14,7 @@ import sys
 
 REPO = 'https://github.com/jayden0903/weft'
 VERSIONS = [  # Minecraft, state ('' when it is no longer a beta), Java, tag of the release
-    ('1.21.4', 'Beta 5', 'Java 21', '1.21.4-beta.5'),
+    ('1.21.4', 'Beta', 'Java 21', '1.21.4-build.6'),
     ('26.3', 'Test version', 'Java 25', '26.3-test.1'),
     ('1.20.1', 'Beta', 'Java 17 or newer', '1.20.1-build.4'),
 ]

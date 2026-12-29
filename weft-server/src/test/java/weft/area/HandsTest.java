@@ -20,7 +20,11 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,10 +35,13 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockReceiveGameEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPoseChangeEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerBedLeaveEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -70,13 +77,17 @@ class HandsTest {
             assertEquals(List.of("hands area", "move area"), run(listener, null));
             assertEquals(List.of("hands area", "move area"), run(listener, PlayerMoveEvent.getHandlerList()), "that has nothing to do with the hands");
             assertEquals(List.of("hands server", "move area"), run(listener, PlayerSwapHandItemsEvent.getHandlerList()));
+            for (final HandlerList part : List.of(EntityPoseChangeEvent.getHandlerList(), PrepareItemCraftEvent.getHandlerList(), PlayerAttackEntityCooldownResetEvent.getHandlerList())) {
+                assertEquals(List.of("hands server", "move area"), run(listener, part), "from the first time on");
+            }
             assertEquals(List.of("hands area", "hands server"), called(listener), "an event that is not in the list is in it from the first time on");
             assertEquals(List.of("first", "second"), handledElsewhere(listener), "once, and in the order in which he has sent them");
             for (final HandlerList part : List.of(EntityDamageEvent.getHandlerList(), PlayerAttackEntityCooldownResetEvent.getHandlerList(), EntityDamageItemEvent.getHandlerList(), PlayerItemCooldownEvent.getHandlerList(),
-                PlayerItemGroupCooldownEvent.getHandlerList(), PlayerBedLeaveEvent.getHandlerList(), EntityResurrectEvent.getHandlerList())) {
+                PlayerItemGroupCooldownEvent.getHandlerList(), PlayerBedLeaveEvent.getHandlerList(), EntityResurrectEvent.getHandlerList(), EntityPoseChangeEvent.getHandlerList(), BlockReceiveGameEvent.getHandlerList())) {
                 assertEquals(List.of(true), isHit(listener, part), "a hit is one step whoever listens to one of its events");
             }
             assertEquals(List.of(false), isHit(listener, PlayerMoveEvent.getHandlerList()));
+            assertEquals(List.of("hit", "true", "false", "hit", "true"), hits(listener), "who dies while his hit waits hits nobody, and an arrow hits also if it has gone");
             assertEquals(List.of(false), isHit(listener, null));
             for (final HandlerList part : List.of(BlockDestroyEvent.getHandlerList(), EntitySpawnEvent.getHandlerList(), EntityAddToWorldEvent.getHandlerList())) {
                 assertEquals(List.of("server", "true", "server", "false"), breaks(listener, part), "a block that breaks is one step whoever listens to it or to what falls out, and only if it is there still");
@@ -130,6 +141,23 @@ class HandsTest {
         final List<Boolean> answers = new ArrayList<>();
         run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, () -> answers.add(Steps.isHit()))), null);
         return answers;
+    }
+
+    /** Somebody who lives, somebody whom a listener for somebody else kills while his thread waits, and an arrow that is taken away meanwhile. */
+    private static List<String> hits(final ServerGamePacketListenerImpl listener) {
+        final Thread server = Thread.currentThread();
+        final List<String> ran = new ArrayList<>();
+        final List<PacketRound.Queued> packets = new ArrayList<>();
+        for (int i = 0; i < 3; ++i) {
+            final boolean dies = i > 0;
+            final Entity by = i < 2 ? Mockito.mock(Zombie.class) : Mockito.mock(Arrow.class);
+            Mockito.when(by.isAlive()).thenAnswer(asked -> !dies || Thread.currentThread() != server);
+            final DamageSource source = Mockito.mock(DamageSource.class);
+            Mockito.when(source.getDirectEntity()).thenReturn(by);
+            packets.add(new PacketRound.Queued(listener, true, false, () -> ran.add(String.valueOf(Steps.hit(source, () -> ran.add("hit"))))));
+        }
+        run(listener, EntityDamageEvent.getHandlerList(), packets, null);
+        return ran;
     }
 
     /** The same block twice. A listener for somebody else has taken it before the second time, but only the server thread looks at it again. */
