@@ -4,8 +4,9 @@ This is build 7 for Minecraft 1.21.4. Each version of Minecraft has a branch of 
 
 ## New since build 6
 
+- **Chests could lose what was in them, and armor stands and other entities could be gone,** when land was saved and unloaded in the same moment. Build 6 and older builds have this fault, so please update. If you started with `-Dweft.areas.saves=false` because of it, you can take that away. [More about it](compatibility.md#changed-since-build-6)
 - **A plugin that asks for very many chunks without a break,** for example to draw a map of the whole world, no longer fills the memory. [More about it](compatibility.md#changed-since-build-6)
-- One more repair, of a chunk that is loaded in just the wrong moment. Nothing else: no new features and no new settings.
+- Three small repairs, of a chunk that is loaded in just the wrong moment, of the beds and workplaces of villagers, and of things that fly into land that is just unloaded. Nothing else: no new features and no new settings.
 
 ## New since beta 5, in build 6
 
