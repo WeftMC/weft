@@ -98,6 +98,19 @@ public final class Gate {
         }
     }
 
+    /**
+     * In front of what takes something from an entity and leaves it somewhere else: an item that is picked up, a boat that breaks. Another turn may have done that just now, so whatever has been read before
+     * has to be looked at again behind it.
+     *
+     * <p>The write right first: what comes into the world or leaves it wants it anyway, and a turn that waits for it in the middle stands, so that listeners of the server thread can take the entity from it.</p>
+     */
+    public static void takes(final Entity entity, final Cause cause) {
+        if (Areas.isAsking()) {
+            outsideNow(Cause.ENTITY_LISTS);
+        }
+        writes(entity, cause);
+    }
+
     /** Before an entity gets into the lists of the level or out of them. */
     public static void changesLists(final Entity entity) {
         if (Areas.isAsking()) {

@@ -971,7 +971,7 @@ public final class AreaRun {
         here.enter(area);
         final Tape tape = Tape.here();
         if (area.tape != tape) { // another thread has had it before
-            if (area.tape != null && !area.players.isEmpty()) {
+            if (area.tape != null) { // also without players of its own: somebody who has come in the middle of the tick is not in its list yet, and hears what happens here
                 Tape.handOver(area.tape);
             }
             area.tape = tape;

@@ -9,14 +9,36 @@
              this.moveTowardsClosestSpace(this.getX(), (this.getBoundingBox().minY + this.getBoundingBox().maxY) / 2.0, this.getZ());
          }
  
-@@ -245,6 +_,7 @@
+@@ -245,6 +_,8 @@
          List<ExperienceOrb> entities = level.getEntities(EntityTypeTest.forClass(ExperienceOrb.class), aabb, orb -> canMerge(orb, randomInt, amount));
          if (!entities.isEmpty()) {
              ExperienceOrb experienceOrb = entities.get(0);
-+            weft.area.Gate.writes(experienceOrb, weft.area.Cause.OTHER_ENTITY); // Weft - areas
++            weft.area.Gate.takes(experienceOrb, weft.area.Cause.OTHER_ENTITY); // Weft - areas
++            if (experienceOrb.isRemoved()) return false; // Weft - areas - it has gone while this turn waited for it
              experienceOrb.count++;
              experienceOrb.age = 0;
              return true;
+@@ -262,11 +_,20 @@
+     }
+ 
+     private void merge(ExperienceOrb orb) {
++        if (weft.lane.Steps.isStep(com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved() && !orb.isRemoved()) this.merge(orb); }); return; } // Weft - lane - nobody else may take it in or pick it up in the middle
+         // Paper start - call orb merge event
+         if (!new com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent((org.bukkit.entity.ExperienceOrb) this.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) orb.getBukkitEntity()).callEvent()) {
+             return;
+         }
+         // Paper end - call orb merge event
++        // Weft start - areas - another one of the crowd may have taken it in, or a player, since this one has looked
++        if (weft.area.Areas.isAsking()) {
++            weft.area.Gate.takes(orb, weft.area.Cause.OTHER_ENTITY);
++            if (orb.isRemoved() || this.isRemoved()) {
++                return;
++            }
++        }
++        // Weft end - areas
+         this.count = this.count + orb.count;
+         this.age = Math.min(this.age, orb.age);
+         orb.discard(EntityRemoveEvent.Cause.MERGE); // CraftBukkit - add Bukkit remove cause
 @@ -288,6 +_,7 @@
  
      @Override

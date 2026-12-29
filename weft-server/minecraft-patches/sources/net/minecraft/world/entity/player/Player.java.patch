@@ -207,6 +207,15 @@
                                          if (livingEntity2.lastDamageCancelled) {
                                              continue;
                                          }
+@@ -1414,7 +_,7 @@
+                                 if (weaponItem.isEmpty()) {
+                                     if (weaponItem == this.getMainHandItem()) {
+                                         this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+-                                    } else {
++                                    } else if (weaponItem == this.getOffhandItem()) { // Weft - lane - a listener for somebody else may have put another thing into the main hand meanwhile: what the other hand holds is not what broke
+                                         this.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                                     }
+                                 }
 @@ -1451,7 +_,7 @@
  
      @Override

@@ -4,6 +4,7 @@ import ca.spottedleaf.moonrise.common.util.TickThread;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
@@ -146,7 +147,10 @@ public final class PlayerReach {
         }
         if (Weft.VERIFY) {
             for (int i = 0; i < slots.size(); ++i) {
-                final Player player = slots.player(i);
+                final ServerPlayer player = slots.player(i);
+                if (!slots.isKnown(player, i)) {
+                    continue;
+                }
                 Verify.check("distanceclock.reach", mob.distanceToSqr(player.getX(), player.getY(), player.getZ()) > squared,
                     () -> player + " is within " + Math.sqrt(squared) + " of " + mob);
             }

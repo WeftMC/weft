@@ -1,0 +1,17 @@
+--- a/net/minecraft/world/level/block/StemBlock.java
++++ b/net/minecraft/world/level/block/StemBlock.java
+@@ -94,6 +_,14 @@
+                         Optional<Block> optional = registry.getOptional(this.fruit);
+                         Optional<Block> optional1 = registry.getOptional(this.attachedStem);
+                         if (optional.isPresent() && optional1.isPresent()) {
++                            // Weft start - lane - nobody else may take it between the event of its fruit and its own end
++                            if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockGrowEvent.getHandlerList())) {
++                                weft.lane.Steps.atBlock(level, pos, this, () -> level.getBlockState(blockPos).isAir()
++                                    && org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(level, blockPos, optional.get().defaultBlockState())
++                                    && level.setBlockAndUpdate(pos, optional1.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, randomDirection)));
++                                return;
++                            }
++                            // Weft end - lane
+                             // CraftBukkit start
+                             if (!org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(level, blockPos, optional.get().defaultBlockState())) {
+                                 return;

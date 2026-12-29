@@ -8,3 +8,17 @@
          // Paper end
          CommandSourceStack commandSourceStack = parseResults.getContext().getSource();
          Profiler.get().push(() -> "/" + command);
+@@ -435,6 +_,13 @@
+             return null;
+         }
+     }
++
++    // Weft start - lane
++    /** Whether the calling thread is in a command or a function. */
++    public static boolean weft$isRunning() {
++        return CURRENT_EXECUTION_CONTEXT.get() != null;
++    }
++    // Weft end - lane
+ 
+     public static void executeCommandInContext(CommandSourceStack source, Consumer<ExecutionContext<CommandSourceStack>> contextConsumer) {
+         MinecraftServer server = source.getServer();

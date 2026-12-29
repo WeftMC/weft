@@ -1,0 +1,12 @@
+--- a/net/minecraft/world/entity/vehicle/VehicleEntity.java
++++ b/net/minecraft/world/entity/vehicle/VehicleEntity.java
+@@ -33,6 +_,9 @@
+ 
+     @Override
+     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - two arrows can hit it in the same tick, and what it has falls out once
++        final float weftAmount = amount; // Weft - lane
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, weftAmount)); // Weft - lane - and with listeners in the middle of it too
+         if (this.isRemoved()) {
+             return true;
+         } else if (this.isInvulnerableToBase(damageSource)) {

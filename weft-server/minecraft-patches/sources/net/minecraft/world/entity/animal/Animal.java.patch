@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/entity/animal/Animal.java
 +++ b/net/minecraft/world/entity/animal/Animal.java
+@@ -196,6 +_,7 @@
+             this.breedItem = null; // Paper - Fix EntityBreedEvent copying; clear if cancelled
+             return;
+         }
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - it looks for a partner from now on
+         this.inLove = entityEnterLoveModeEvent.getTicksInLove();
+         // CraftBukkit end
+         if (player != null) {
 @@ -207,6 +_,7 @@
      }
  

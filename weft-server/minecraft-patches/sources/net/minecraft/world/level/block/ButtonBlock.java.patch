@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/block/ButtonBlock.java
++++ b/net/minecraft/world/level/block/ButtonBlock.java
+@@ -210,7 +_,7 @@
+             org.bukkit.event.entity.EntityInteractEvent event = new org.bukkit.event.entity.EntityInteractEvent(abstractArrow.getBukkitEntity(), block);
+             level.getCraftServer().getPluginManager().callEvent(event);
+ 
+-            if (event.isCancelled()) {
++            if (event.isCancelled() || weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 return;
+             }
+         }

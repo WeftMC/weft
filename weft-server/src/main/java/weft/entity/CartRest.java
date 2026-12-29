@@ -80,14 +80,20 @@ public final class CartRest {
             || (int) observed != Surroundings.changes(cart)
             // the turn must not have done anything with the blocks around either
             || (Surroundings.facts(cart) & (Surroundings.PASSIVE | Surroundings.FLUIDS)) != (Surroundings.PASSIVE | Surroundings.FLUIDS)
-            || cart.onGround && (!Rest.isPlainBelow(cart) || !Crowd.hasNoObstacleBelow(cart, PULL)) // it may stand on a boat, and nobody would tell the cart when that is gone
-            || !isPlainRail(cart.level().getBlockState(cart.getCurrentBlockPosOrRailBelow()))) {
+            || cart.onGround && !Rest.isPlainBelow(cart) || !isPlainRail(cart.level().getBlockState(cart.getCurrentBlockPosOrRailBelow()))) {
             return;
         }
-        cart.weft$restX = Crowd.cell(box.minX - REACH);
-        cart.weft$restY = Crowd.cell(box.minY - PULL);
-        cart.weft$restZ = Crowd.cell(box.minZ - REACH);
-        cart.weft$restCells = Crowd.cells(cart.weft$restX, cart.weft$restY, cart.weft$restZ, Crowd.cell(box.maxX + REACH), Crowd.cell(box.maxY), Crowd.cell(box.maxZ + REACH));
+        final int x = Crowd.cell(box.minX - REACH);
+        final int y = Crowd.cell(box.minY - PULL);
+        final int z = Crowd.cell(box.minZ - REACH);
+        final int cells = Crowd.cells(x, y, z, Crowd.cell(box.maxX + REACH), Crowd.cell(box.maxY), Crowd.cell(box.maxZ + REACH));
+        if (cart.weft$crowd == null || !cart.weft$crowd.isAlone(cart, x, y, z, cells)) {
+            return; // it may stand on a boat, a shulker or a mob, and nobody would tell the cart when that is gone. Not Crowd.hasNoObstacleBelow: a cart is an obstacle itself
+        }
+        cart.weft$restX = x;
+        cart.weft$restY = y;
+        cart.weft$restZ = z;
+        cart.weft$restCells = cells;
         cart.weft$restYaw = yaw;
         cart.weft$restOnGround = cart.onGround;
         cart.weft$restMovement = after;

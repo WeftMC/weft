@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/block/TripWireBlock.java
++++ b/net/minecraft/world/level/block/TripWireBlock.java
+@@ -178,6 +_,7 @@
+ 
+     private void checkPressed(Level level, BlockPos pos, List<? extends Entity> entities) {
+         BlockState blockState = level.getBlockState(pos);
++        if (weft.lane.Lane.isCall() && !blockState.is(this)) return; // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+         boolean poweredValue = blockState.getValue(POWERED);
+         boolean flag = false;
+         if (!entities.isEmpty()) {
+@@ -217,7 +_,7 @@
+                 }
+             }
+ 
+-            if (!allowed) {
++            if (!allowed || weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 return;
+             }
+         }

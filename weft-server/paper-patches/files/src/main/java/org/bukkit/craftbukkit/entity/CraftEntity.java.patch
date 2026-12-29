@@ -144,6 +144,14 @@
          this.entity.persist = persistent;
      }
  
+@@ -499,6 +_,7 @@
+ 
+     @Override
+     public void setFallDistance(float distance) {
++        weft.area.Gate.writes(this.getHandle(), weft.area.Cause.OTHER_ENTITY); // Weft - areas - what a team knows of it
+         this.getHandle().fallDistance = distance;
+     }
+ 
 @@ -530,6 +_,7 @@
      }
  

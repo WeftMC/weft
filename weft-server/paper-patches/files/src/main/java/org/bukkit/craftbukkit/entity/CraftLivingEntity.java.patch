@@ -8,6 +8,14 @@
          Preconditions.checkArgument(damageSource != null, "damageSource cannot be null");
          Preconditions.checkState(!this.getHandle().generation, "Cannot damage entity during world generation");
  
+@@ -484,6 +_,7 @@
+ 
+     @Override
+     public void setNoDamageTicks(int ticks) {
++        weft.area.Gate.writes(this.getHandle(), weft.area.Cause.OTHER_ENTITY); // Weft - areas - what a team knows of it
+         this.getHandle().invulnerableTime = ticks;
+     }
+ 
 @@ -500,6 +_,7 @@
  
      @Override

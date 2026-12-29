@@ -272,6 +272,7 @@ safe	weft/net/Handlers	REPORTED	a set for several threads
 tool	weft/net/ChunkAudience	logged	counts in the verify mode
 area	weft/net/ChunkAudience|weft/net/ChunkAudience$*	*	of one chunk: whoever runs its area. Where a player of another area sees the chunk nothing is remembered
 area	weft/net/ClientTicks	*	of one player: whoever runs his area, and the server thread between ticks. What the network thread counts is atomic
+area	weft/net/LateFlying	ticks	of one player, like aboveGroundTickCount: whoever runs his area or the tick of his connection, and the server thread when it handles his moves
 safe	weft/net/LoopQueue	*	a queue for many writers and one reader; consumer is for a test, waited belongs to the event loop, single is only ever set to true
 safe	weft/net/MainWaker	state	read and written with fences, first announced and then looked again
 main	weft/net/MainWaker	handledMoves|watch	between ticks
@@ -349,6 +350,7 @@ start	CrudeIncrementalIntIdentityHashBiMap|Schedule	*	filled while the server st
 area	net/minecraft/world/level/pathfinder/PathTypeCache	*	one for each area, see AreaState
 area	net/minecraft/world/level/pathfinder/*	*	belongs to the navigation of a mob. A path is only read by others for debugging
 area	FlowingFluid$SpreadContext	*	made by a turn for itself
+turn	FlowingFluid$weft$Around	*	made for one spread of water or lava. The server thread uses it while the area waits (weft.lane.Lane.action), otherwise only the area does
 area	weft/ai/NavIndex	*	each area has its own (AreaState.navigations), filled at the front. The one of the level is empty while they run, apart from mobs in no area
 safe	weft/ai/MemoryBits|weft/ai/BrainPlan	created|BY_INDEX|LAYOUTS	a new entry is made under a lock and never changed
 safe	weft/ai/GoalCheck|weft/ai/GoalRules	UNKNOWN|RULES	a set for several threads; the rules are filled when the class is loaded

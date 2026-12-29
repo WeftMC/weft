@@ -16,6 +16,9 @@ final class Slate {
     /** See {@link Budgets}: {@code KINDS} numbers for each area. */
     int[] asked = {};
     int[] left = {};
+    /** See {@link Budgets#giveTnt}. */
+    int[][] ages = {};
+    int[] noted = {};
     /** So many ids of entities the area wants to be given, or 0. */
     int[] ids = {};
     int[] rows = {};
@@ -36,6 +39,8 @@ final class Slate {
             final int length = this.count + (this.count >> 1) + 8;
             this.asked = new int[length * Budgets.KINDS];
             this.left = new int[length * Budgets.KINDS];
+            this.ages = new int[length][];
+            this.noted = new int[length];
             this.ids = new int[length];
             this.rows = new int[length];
             this.subTicks = new long[length];
@@ -64,6 +69,17 @@ final class Slate {
         this.seconds[index] = area.tookSecond;
         this.ticked[index] = area.ticked;
         this.loud[index] = area.loud.isAny() || Allot.isRiddle(area);
+    }
+
+    /** Main thread at the front: one of the explosives goes from one area to another. */
+    void moveTnt(final Area from, final Area to, final int age) {
+        to.budgets.takeOver(from.budgets, age);
+        if (from.index >= 0) {
+            from.budgets.writeTo(this, from.index);
+        }
+        if (to.index >= 0) {
+            to.budgets.writeTo(this, to.index);
+        }
     }
 
     /** Main thread at the front: the number of chunks that tick in all areas. */

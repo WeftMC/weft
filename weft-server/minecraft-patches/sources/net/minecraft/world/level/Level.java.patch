@@ -261,7 +261,7 @@
                  this.onBlockStateChange(blockposition, iblockdata1, iblockdata2);
              }
              // CraftBukkit end
-@@ -1256,6 +_,12 @@
+@@ -1256,6 +_,21 @@
          if (blockState.isAir()) {
              return false;
          } else {
@@ -271,6 +271,15 @@
 +                return weft.lane.Steps.atBlock(this, pos, blockState.getBlock(), () -> this.destroyBlock(pos, drops, entity, recursionLeft));
 +            }
 +            // Weft end - lane
++            // Weft start - areas - another one of the same crowd may have broken it since this one has looked, and its things would fall out twice
++            if (weft.area.Areas.isAsking()) {
++                weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                blockState = this.getBlockState(pos);
++                if (blockState.isAir()) {
++                    return false;
++                }
++            }
++            // Weft end - areas
              FluidState fluidState = this.getFluidState(pos);
              // Paper start - BlockDestroyEvent; while the above setAir method is named same and looks very similar
              // they are NOT used with same intent and the above should not fire this event. The above method is more of a BlockSetToAirEvent,

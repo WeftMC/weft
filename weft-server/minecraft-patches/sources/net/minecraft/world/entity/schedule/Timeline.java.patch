@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/entity/schedule/Timeline.java
++++ b/net/minecraft/world/entity/schedule/Timeline.java
+@@ -39,10 +_,11 @@
+         if (this.keyframes.size() <= 0) {
+             return 0.0F;
+         } else {
+-            Keyframe keyframe = this.keyframes.get(this.previousIndex);
++            int previous = this.previousIndex; // Weft - state - one for all villagers, also of areas with another time: each looks once, and what it finds is right whatever stands there
++            Keyframe keyframe = this.keyframes.get(previous); // Weft - state
+             Keyframe keyframe1 = this.keyframes.get(this.keyframes.size() - 1);
+             boolean flag = dayTime < keyframe.getTimeStamp();
+-            int i = flag ? 0 : this.previousIndex;
++            int i = flag ? 0 : previous; // Weft - state
+             float f = flag ? keyframe1.getValue() : keyframe.getValue();
+ 
+             for (int i1 = i; i1 < this.keyframes.size(); i1++) {

@@ -42,6 +42,24 @@
          @Override
          protected boolean isValidTarget(LevelReader level, BlockPos pos) {
              BlockState blockState = level.getBlockState(pos);
+@@ -967,6 +_,17 @@
+         }
+ 
+         private void pickSweetBerries(BlockState state) {
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { weft.lane.Steps.atBlock(Fox.this.level(), this.blockPos, state.getBlock(), () -> { this.pickSweetBerries(Fox.this.level().getBlockState(this.blockPos)); return true; }); return; } // Weft - lane - nobody else may take them once more between the item and the end
++            // Weft start - areas - another fox may have taken them since this one has looked
++            if (weft.area.Areas.isAsking()) {
++                weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                final BlockState now = Fox.this.level().getBlockState(this.blockPos);
++                if (now != state && !this.isValidTarget(Fox.this.level(), this.blockPos) || !now.is(Blocks.SWEET_BERRY_BUSH)) {
++                    return;
++                }
++                state = now;
++            }
++            // Weft end - areas
+             int ageValue = state.getValue(SweetBerryBushBlock.AGE);
+             state.setValue(SweetBerryBushBlock.AGE, Integer.valueOf(1));
+             if (!org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(Fox.this, this.blockPos, state.setValue(SweetBerryBushBlock.AGE, 1))) return; // CraftBukkit - call EntityChangeBlockEvent
 @@ -986,6 +_,13 @@
              Fox.this.level().gameEvent(GameEvent.BLOCK_CHANGE, this.blockPos, GameEvent.Context.of(Fox.this));
          }
