@@ -8,3 +8,26 @@
          this.tradingPlayer = player;
      }
  
+@@ -192,12 +_,20 @@
+         this.makeSound(SoundEvents.VILLAGER_CELEBRATE);
+     }
+ 
++    // Weft start - areas
++    /** Null for one whom nobody has asked for his trades yet, if the thread of an area saves him: to make them calls an event, and a save does not wait for that. {@link #getOffers} makes them later, also after a load. */
++    @Nullable
++    private MerchantOffers weft$offersToSave() {
++        return this.offers == null && weft.save.WholeSave.isSaving() ? null : this.getOffers();
++    }
++    // Weft end - areas
++
+     @Override
+     public void addAdditionalSaveData(CompoundTag compound) {
+         super.addAdditionalSaveData(compound);
+         if (!this.level().isClientSide) {
+-            MerchantOffers offers = this.getOffers();
+-            if (!offers.isEmpty()) {
++            MerchantOffers offers = this.weft$offersToSave(); // Weft - areas
++            if (offers != null && !offers.isEmpty()) { // Weft - areas
+                 compound.put("Offers", MerchantOffers.CODEC.encodeStart(this.registryAccess().createSerializationContext(NbtOps.INSTANCE), offers).getOrThrow());
+             }
+         }
