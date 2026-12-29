@@ -3,11 +3,10 @@ package weft.skript.compile;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import weft.skript.line.Releases;
 
 /** Whether a part of a script can be asked twice without anybody noticing. */
 final class Pure {
-
-    private static final Set<String> NOT = Set.of("ExprNow", "ExprRandom", "ExprRandomNumber", "ExprRandomUUID", "ExprElement", "CondChance", "ExprInput", "ExprParse", "ExprRandomCharacter", "ExprRotate");
 
     private Pure() {
     }
@@ -30,7 +29,7 @@ final class Pure {
             return pure[0] && !Tree.implementsInterface(type, "ch.njol.skript.lang.SyntaxElement");
         }
         final String name = type.getName().substring(type.getName().lastIndexOf('.') + 1);
-        if (NOT.contains(name) || name.contains("Random") || name.contains("Sec") && !name.equals("SecLoop") && !name.equals("SecConditional")) {
+        if (Releases.now().notTwice().contains(name) || name.contains("Random") || name.contains("Sec") && !name.equals("SecLoop") && !name.equals("SecConditional")) {
             return false;
         }
         switch (name) {
@@ -41,8 +40,8 @@ final class Pure {
                 return true;
             }
             case "FunctionReference" -> {
-                final Object function = Tree.get(at, "cachedFunction");
-                if (function == null || !arguments(Tree.get(at, "cachedArguments"), skript, seen)) {
+                final Object function = Calls.known(at);
+                if (function == null || !arguments(Calls.all(at), skript, seen)) {
                     return false;
                 }
                 if (!function.getClass().getName().endsWith(".ScriptFunction")) {
@@ -54,20 +53,23 @@ final class Pure {
             }
         }
         if (type.isHidden() || at instanceof Enum || !first && !Tree.implementsInterface(type, "ch.njol.skript.lang.Expression")
-            && !Tree.implementsInterface(type, "org.skriptlang.skript.lang.condition.Conditional") && !type.getName().contains(".arithmetic.") && !type.isAnonymousClass()) {
+            && !Tree.implementsInterface(type, "org.skriptlang.skript.lang.condition.Conditional") && !(Releases.now().listsConditions() && Tree.extendsClass(type, "ch.njol.skript.lang.Condition")) && !type.getName().contains(".arithmetic.") && !type.isAnonymousClass()) {
             return true;
         }
         Tree.children(at, child -> pure[0] &= look(child, skript, seen, false));
         return pure[0];
     }
 
-    private static boolean arguments(final Object given, final ClassLoader skript, final Set<Object> seen) {
-        for (final Object argument : given == null ? java.util.List.of() : ((java.util.Map<?, ?>) given).values()) {
-            if (!look(Tree.get(argument, "expression"), skript, seen, false)) {
+    private static boolean arguments(final java.util.List<Object> given, final ClassLoader skript, final Set<Object> seen) {
+        if (given == null) {
+            return false;
+        }
+        for (final Object argument : given) {
+            if (!look(argument, skript, seen, false)) {
                 return false;
             }
         }
-        return given != null;
+        return true;
     }
 
     /** Whether these lines of a function change nothing but local variables. */
@@ -80,7 +82,7 @@ final class Pure {
             final boolean pure = switch (name) {
                 case "EffReturn" -> look(Tree.get(line, "value"), skript, seen, false);
                 case "EffExit", "EffContinue" -> true;
-                case "SecConditional" -> look(Tree.get(line, "conditional"), skript, seen, false) && lines(Tree.get(line, "first"), skript, seen);
+                case "SecConditional" -> Conditions.each(line).stream().allMatch(one -> look(one, skript, seen, false)) && lines(Tree.get(line, "first"), skript, seen);
                 case "SecLoop" -> look(Tree.get(line, "expression"), skript, seen, false) && lines(Tree.get(line, "first"), skript, seen);
                 case "EffChange" -> Tree.get(line, "changed").getClass().getSimpleName().equals("Variable") && Tree.is(Tree.get(line, "changed"), "local")
                     && look(Tree.get(line, "changed"), skript, seen, false) && look(Tree.get(line, "changer"), skript, seen, false);

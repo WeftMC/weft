@@ -147,7 +147,10 @@ public abstract class IdleTracking extends TrackedViewers {
             || entity instanceof ItemFrame frame && this.weft$seen && frame.getItem().getItem() instanceof MapItem) {
             return;
         }
-        entity.weft$dataDirty = entity.getEntityData().isDirty() || entity instanceof final LivingEntity living && living.effectsDirty; // see ServerEntity: updateDataBeforeSync
+        entity.weft$dataDirty = false; // before it looks: what another thread sets meanwhile is not overwritten
+        if (entity.getEntityData().isDirty() || entity instanceof final LivingEntity living && living.effectsDirty) { // see ServerEntity: updateDataBeforeSync
+            entity.weft$dataDirty = true;
+        }
         final int calls = sender.weft$calls();
         final int interval = sender.weft$interval();
         if (calls < 0 || interval <= 0) {

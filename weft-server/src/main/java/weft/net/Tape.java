@@ -189,6 +189,9 @@ public final class Tape {
     };
 
     private static synchronized void findFormat() {
+        if (known) { // by another area that sent its first packet at the same moment, and it writes already: the numbers must not go away once more
+            return;
+        }
         final int threshold = MinecraftServer.getServer().getCompressionThreshold();
         compressed = threshold >= 0;
         usable = threshold < 0 || threshold > LARGEST_MOVE;

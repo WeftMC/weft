@@ -3,6 +3,7 @@ package weft.net;
 import io.netty.channel.Channel;
 import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.SingleThreadEventExecutor;
+import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -34,6 +35,12 @@ public final class LazySend {
     // verify only
     private int sent; // main thread
     private int written; // event loop
+    private final BooleanSupplier isOpen;
+
+    /** @param isOpen whether what is written reaches somebody. Asked on the event loop, and once it is false it stays so */
+    public LazySend(final BooleanSupplier isOpen) {
+        this.isOpen = isOpen;
+    }
 
     /**
      * Runs the task on the event loop, after everything that was handed over before.
@@ -109,6 +116,12 @@ public final class LazySend {
     /** Verify mode, event loop: this packet is written now, which must happen in the order in which they were sent. */
     void written(final int number) {
         final int before = this.written;
+        if (!this.isOpen.getAsBoolean()) {
+            // Nobody gets it. An event loop that has no connection left is not told of the tape of an area when the server thread reaches that one (TapeReader.mayHaveConnections), and reads it after
+            // the server's own: the packets for somebody who has just been kicked come in another order then, and are dropped
+            this.written = Math.max(number, before);
+            return;
+        }
         this.written = this.gaps ? Math.max(number, before) : before + 1; // Weft - heavy: gaps
         Verify.check("lazysend.order", this.gaps ? number > before : number == before + 1, () -> "packet " + number + " is written after number " + before);
     }
@@ -117,7 +130,7 @@ public final class LazySend {
     public Runnable verifyFlush(final Runnable flush) {
         final int expected = this.sent;
         return () -> {
-            Verify.check("lazysend.flush", this.gaps || this.written - expected >= 0, () -> (expected - this.written) + " packets missing at the flush");
+            Verify.check("lazysend.flush", this.gaps || !this.isOpen.getAsBoolean() || this.written - expected >= 0, () -> (expected - this.written) + " packets missing at the flush");
             flush.run();
         };
     }

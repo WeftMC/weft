@@ -39,7 +39,9 @@ public class FlatFileStorage extends VariablesStorage {
             final boolean refused = writer != null && writer.checkError();
             if (writer != null && writer == this.weft$closed) {
                 final int counted = this.loaded || type != null ? 1 : 0;
-                Verify.check("skript.closed", refused && result && this.changes.get() == before + counted, () -> name);
+                final int now = this.changes.get();
+                // Skript's task sets it to 0 after it has written the whole file, without a lock: that may be just now
+                Verify.check("skript.closed", refused && result && (now == before + counted || before > counted && now <= counted), () -> name);
             } else if (refused) {
                 this.weft$closed = writer;
             }

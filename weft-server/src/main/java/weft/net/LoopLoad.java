@@ -37,6 +37,8 @@ final class LoopLoad implements Runnable {
     private static final double SAME = 0.05;
     private static final double FULL = 0.85;
     private static final long LATE = 250_000_000L; // ns
+    /** From here on what a player has not said may still be on its way through the thread, see {@link LateFlying}. */
+    private static final long SILENT = 1_000_000_000L; // ns
     private static final int TICKS = 20;
     private static final long SLOW = 1L << 20; // bytes
 
@@ -265,6 +267,21 @@ final class LoopLoad implements Runnable {
         if (group != null) {
             group.tick();
         }
+    }
+
+    /** Any thread: whether what this player sends waits for his network thread for more than a second. */
+    static boolean isSilent(@Nullable final Channel channel) {
+        final Group group = server;
+        if (group == null || channel == null || !channel.isRegistered()) {
+            return false;
+        }
+        final Object loop = channel.eventLoop();
+        for (final LoopLoad load : group.loops) {
+            if (load.loop == loop) {
+                return load.delay(System.nanoTime()) > SILENT;
+            }
+        }
+        return false;
     }
 
     private static long cpuBefore;

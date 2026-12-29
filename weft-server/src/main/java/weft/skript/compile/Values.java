@@ -1,7 +1,9 @@
 package weft.skript.compile;
 
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Damageable;
 import org.bukkit.entity.Entity;
@@ -17,6 +19,7 @@ import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.vehicle.VehicleEvent;
+import weft.skript.line.Releases;
 
 /** What some of Skript's expressions do, without an array for the one value. Null stands for no value. Called by the code of {@link More}. */
 public final class Values {
@@ -35,14 +38,20 @@ public final class Values {
         if (event instanceof final VehicleDamageEvent damage) {
             return damage.getAttacker();
         }
-        return event instanceof final VehicleDestroyEvent destroyed ? destroyed.getAttacker() : null;
+        if (event instanceof final VehicleDestroyEvent destroyed) {
+            return destroyed.getAttacker();
+        }
+        return event instanceof final PrePlayerAttackEntityEvent attempt && Releases.now().knowsAttempts() ? attempt.getPlayer() : null;
     }
 
     public static Object attacked(final Event event) {
         if (event instanceof final EntityEvent of) {
             return of instanceof final ProjectileHitEvent hit ? hit.getHitEntity() : of.getEntity();
         }
-        return event instanceof final VehicleEvent of ? of.getVehicle() : null;
+        if (event instanceof final VehicleEvent of) {
+            return of.getVehicle();
+        }
+        return event instanceof final PrePlayerAttackEntityEvent attempt && Releases.now().knowsAttempts() ? attempt.getAttacked() : null;
     }
 
     public static Object finalDamage(final Event event) {
@@ -74,7 +83,8 @@ public final class Values {
         if (of instanceof final Location location) {
             return location.getWorld();
         }
-        return of instanceof final Chunk chunk ? chunk.getWorld() : null;
+        // older releases take the world of an event as it is
+        return of instanceof final Chunk chunk ? chunk.getWorld() : of instanceof World ? of : null;
     }
 
     /** {@link Code#OTHER} if they are in two worlds. */

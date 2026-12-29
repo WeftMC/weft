@@ -261,6 +261,15 @@ public class Trigger extends TriggerSection {
         return value == null ? Arithmetics.getDefaultValue(type) : value;
     }
 
+    /** A loop-value goes through an array of the type that the looped list names. A calculation in that list may give another one, and then this fails. */
+    @Add
+    static Object weft$stored(final Object value, final Class<?> type) {
+        if (value != null && !type.isInstance(value)) {
+            throw new ArrayStoreException(value.getClass().getName());
+        }
+        return value;
+    }
+
     @Add
     static Object weft$orElse(final Object value, final Object otherwise) {
         return value == null ? otherwise : value;

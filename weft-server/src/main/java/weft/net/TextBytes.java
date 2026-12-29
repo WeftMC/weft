@@ -88,7 +88,8 @@ public final class TextBytes {
         return true;
     }
 
-    private static boolean isFixed(final Component text) {
+    /** The same for a text of Adventure. It can not be changed either, and a plugin's own kind of text is never one. */
+    public static boolean isFixed(final Component text) {
         if (!(text instanceof TextComponent || text instanceof KeybindComponent) || text instanceof VirtualComponent || !ClassInfo.isVanilla(text.getClass())) {
             return false;
         }

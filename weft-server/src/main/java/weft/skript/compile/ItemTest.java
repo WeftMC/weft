@@ -48,6 +48,7 @@ public final class ItemTest {
     static ItemTest of(final Writer writer, final Object condition, final Hands hands) {
         final Object[] player = new Object[1];
         final long slots = switch (type(writer, condition)) {
+            case "ch.njol.skript.conditions.CondContains" -> isConstant(writer, Tree.get(condition, "items")) ? slotsOf(writer, Tree.get(condition, "containers"), player) : 0L;
             case "org.skriptlang.skript.common.properties.conditions.PropCondContains" -> isConstant(writer, Tree.get(condition, "needles")) ? slotsOf(writer, Tree.get(condition, "haystack"), player) : 0L;
             case "ch.njol.skript.conditions.CondIsSet" -> slotsOf(writer, Tree.get(condition, "expr"), player);
             case "ch.njol.skript.conditions.CondCompare" -> Tree.get(condition, "third") == null && isPlainItem(writer, Tree.get(condition, "second")) ? slotsOf(writer, Tree.get(condition, "first"), player) : 0L;
@@ -61,12 +62,12 @@ public final class ItemTest {
     }
 
     private static String type(final Writer writer, final Object of) {
-        return of == null || of.getClass().getClassLoader() != writer.skript ? "" : of.getClass().getName();
+        return of == null || of.getClass().getClassLoader() != writer.skript ? "" : writer.version.sameAs(of.getClass().getName());
     }
 
     private static long slotsOf(final Writer writer, final Object expression, final Object[] player) {
         switch (type(writer, expression)) {
-            case "org.skriptlang.skript.common.properties.expressions.PropExprName" -> {
+            case "org.skriptlang.skript.common.properties.expressions.PropExprName", "ch.njol.skript.expressions.ExprName" -> {
                 return slotsOf(writer, Tree.get(expression, "expr"), player);
             }
             case "ch.njol.skript.expressions.ExprLore" -> {
@@ -90,18 +91,19 @@ public final class ItemTest {
         }
     }
 
-    /** The slots of these pieces, 0 if it is not known which. */
+    /** The slots of these pieces, or this one in an older Skript; 0 if it is not known which. */
     static long worn(final Writer writer, final Object slots) {
-        if (!type(writer, slots).endsWith("Literal")) {
+        final boolean one = slots instanceof Enum<?>;
+        if (!one && !type(writer, slots).endsWith("Literal")) {
             return 0L;
         }
         long found = 0L;
-        for (final Object slot : (Object[]) Tree.call(slots, "getAll")) {
+        for (final Object slot : one ? new Object[] {slots} : (Object[]) Tree.call(slots, "getAll")) {
             final long bit = switch (slot.toString()) {
-                case "HEAD" -> Carried.HEAD;
-                case "CHEST" -> Carried.CHEST;
-                case "LEGS" -> Carried.LEGS;
-                case "FEET" -> Carried.FEET;
+                case "HEAD", "HELMET" -> Carried.HEAD;
+                case "CHEST", "CHESTPLATE" -> Carried.CHEST;
+                case "LEGS", "LEGGINGS" -> Carried.LEGS;
+                case "FEET", "BOOTS" -> Carried.FEET;
                 default -> 0L;
             };
             if (bit == 0L) {
