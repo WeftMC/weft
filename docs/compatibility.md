@@ -18,7 +18,7 @@ Three repairs. There are no new features and no new settings. **If you use build
   - When the chunks in memory take up too much of it, plugins that ask for more (`World.getChunkAtAsync`) get them a little later, as soon as others have gone. Up to 1,500 requests per second always go on, more than Paper loaded in the same test. Players, teleports, chunks that a plugin asks for as urgent and everything the server needs at once never wait. `-Dweft.loadroom=false` before `-jar` switches this off.
 - **A chunk that finished loading while the server waited for another one** could bring its animals, carts and items into land whose tick was running on another thread. We found this in the code and in a test made for it, and have not seen it do harm on a server.
 
-In a test that loads land without a pause, 50 chunks at a time, with 3 GB of memory, build 5 had an `OutOfMemoryError` in 3 of 4 runs. Build 6 had none in 8 runs of 150 seconds, and none in 6 runs with 2 GB. With 3 GB it loaded about 5,300 chunks per second at about 20 ticks per second. Paper loaded about 700.
+In a test that loads land without a pause, 50 chunks at a time, with 3 GB of memory, build 5 had an `OutOfMemoryError` in 3 of 4 runs. With the repair there was none in 8 runs of 150 seconds, and none in 6 runs with 2 GB. With 3 GB it loaded about 5,300 chunks per second at about 20 ticks per second. Paper loaded about 700.
 
 ### Build 5, since build 4
 
