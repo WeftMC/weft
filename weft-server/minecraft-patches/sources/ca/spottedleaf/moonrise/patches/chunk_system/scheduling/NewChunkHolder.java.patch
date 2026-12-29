@@ -108,6 +108,14 @@
              }
          }
      }
+@@ -867,6 +_,7 @@
+     }
+ 
+     void unloadStage2(final UnloadState state) {
++        if (weft.Weft.VERIFY) weft.Verify.check("unloads beside a save", !this.weft$saves, () -> "chunk " + this.chunkX + " " + this.chunkZ + " in " + WorldUtil.getWorldName(this.world)); // Weft - areas
+         this.unloadState = null;
+         final ChunkAccess chunk = state.chunk();
+         final ChunkEntitySlices entityChunk = state.entityChunk();
 @@ -899,12 +_,12 @@
              this.saveEntities(entityChunk, true, entityWrite);
  
@@ -215,7 +223,7 @@
              }
              this.scheduler.chunkHolderManager.addChangedStatuses(changedLoadStatus);
  
-@@ -1650,6 +_,33 @@
+@@ -1650,6 +_,63 @@
  
      private static final MoonriseRegionFileIO.RegionFileType[] REGION_FILE_TYPES = MoonriseRegionFileIO.RegionFileType.values();
  
@@ -232,17 +240,47 @@
 +            if (this.getCurrentChunk() != chunk) {
 +                return; // it was unloaded meanwhile, and saved then
 +            }
-+            if (weft.area.Here.ownsLand(this.world, this.chunkX, this.chunkZ)) {
-+                this.save(false);
++            if (weft.area.Here.ownsLand(this.world, this.chunkX, this.chunkZ) && weft.save.WholeSave.mayBegin(chunk) && weft.save.WholeSave.run(() -> this.weft$save())) {
 +                return;
 +            }
-+            weft.lane.Lane.call(() -> { // the land has gone to another area since
++            // the land has gone to another area since, or the chunk is not FULL any more and says the area of then, or something in it belongs to somebody else: who saves does not wait for that, an unload could come in between
++            weft.lane.Lane.call(() -> {
 +                weft.lane.Lane.reach(this.world, this.chunkX, this.chunkZ);
 +                if (this.getCurrentChunk() == chunk) {
 +                    this.save(false);
 +                }
 +            });
 +        });
++    }
++
++    private volatile boolean weft$saves; // only with -Dweft.verify=true: the thread of an area is in the middle of it
++
++    private void weft$save() {
++        if (weft.Weft.VERIFY) this.weft$saves = true;
++        try {
++            this.save(false);
++        } finally {
++            if (weft.Weft.VERIFY) this.weft$saves = false;
++        }
++    }
++
++    /** Before something that was read of this chunk goes to the file, but for the unload itself: that has saved it before it emptied it, and what is read of it since is worth nothing. */
++    private boolean weft$mayWrite(final Object part) {
++        weft.save.WholeSave.beforeWriting();
++        if (part == this.currentChunk || part == this.poiChunk || part instanceof final ChunkEntitySlices entities && part == this.entityChunk && !entities.isTransient()) { // the first stage of an unload can come at any moment
++            if (weft.Weft.VERIFY) weft.save.WholeSave.isWhole(true, null);
++            return true;
++        }
++        // an unload has taken it out of here. Until its second stage, which waits for the area, all of it is still there
++        final boolean isWhole;
++        final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ);
++        try {
++            final UnloadState state = this.unloadState;
++            isWhole = state != null && (part == state.chunk() || part == state.entityChunk() || part == state.poiChunk());
++        } finally {
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock);
++        }
++        return weft.save.WholeSave.isWhole(isWhole, () -> part.getClass().getSimpleName() + " of chunk " + this.chunkX + " " + this.chunkZ + " in " + WorldUtil.getWorldName(this.world));
 +    }
 +    // Weft end - areas
 +
@@ -271,11 +309,12 @@
              final SerializableChunkData chunkData;
  
              DO_NOT_COPY_SAVED_DATA.set(Boolean.valueOf(unloading));
-@@ -1726,25 +_,22 @@
+@@ -1726,25 +_,23 @@
              } finally {
                  DO_NOT_COPY_SAVED_DATA.set(Boolean.FALSE);
              }
 +            final SerializableChunkData weft$after = weft.world.LentSection.paper(this.world, chunk); // Weft - lent sections
++            if (!unloading && !this.weft$mayWrite(chunk)) return false; // Weft - areas
              PlatformHooks.get().chunkSyncSave(this.world, chunk, chunkData);
  
              chunk.tryMarkSaved();
@@ -307,7 +346,7 @@
  
              final PrioritisedExecutor.PrioritisedTask task;
              if (unloading) {
-@@ -1754,11 +_,15 @@
+@@ -1754,21 +_,27 @@
                  task = this.scheduler.saveExecutor.createTask(run);
              }
  
@@ -328,7 +367,11 @@
              if (chunkSave != null) {
                  chunkSave[0] = completable;
              }
-@@ -1769,6 +_,7 @@
+         } catch (final Throwable thr) {
++            weft.save.WholeSave.passOn(thr); // Weft - areas
+             LOGGER.error("Failed to save chunk data (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "'", thr);
+         }
+ 
          return true;
      }
  
@@ -336,6 +379,15 @@
      private boolean lastEntitySaveNull;
      private boolean saveEntities(final ChunkEntitySlices entities, final boolean unloading, final Completable<CompoundTag>[] entitySave) {
          try {
+@@ -1778,7 +_,7 @@
+                     // result in double adding the entities
+                     return false;
+                 }
+-                final CompoundTag save = entities.save();
++                final CompoundTag save = entities.weft$saveLast(); // Weft - areas
+                 if (save == null) {
+                     // we have no entities to add to the existing chunk
+                     return false;
 @@ -1801,6 +_,7 @@
                      this.world, this.chunkX, this.chunkZ, toWrite, null, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, Priority.NORMAL
                  );
@@ -344,7 +396,14 @@
                  if (entitySave != null) {
                      entitySave[0] = toWrite;
                  }
-@@ -1813,7 +_,14 @@
+@@ -1808,17 +_,26 @@
+                 return true;
+             }
+ 
+-            final CompoundTag save = entities.save();
++            final CompoundTag save = unloading ? entities.weft$saveLast() : entities.save(); // Weft - areas
++            if (!unloading && !this.weft$mayWrite(entities)) return false; // Weft - areas
+             if (save == null && this.lastEntitySaveNull) {
                  return false;
              }
  
@@ -359,3 +418,37 @@
              this.lastEntitySaveNull = save == null;
              if (entitySave != null) {
                  entitySave[0] = Completable.completed(save);
+             }
+         } catch (final Throwable thr) {
++            weft.save.WholeSave.passOn(thr); // Weft - areas
+             LOGGER.error("Failed to save entity data (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "'", thr);
+         }
+ 
+@@ -1828,8 +_,18 @@
+     private boolean lastPoiSaveNull;
+     private boolean savePOI(final PoiChunk poi, final boolean unloading, final Completable<CompoundTag>[] poiSave) {
+         try {
+-            final CompoundTag save = poi.save();
++            // Weft start - areas - not marked as saved behind it: a villager of another area can take a point here while they are read
+             poi.setDirty(false);
++            final CompoundTag save;
++            boolean weft$isRead = false;
++            try {
++                save = poi.save();
++                weft$isRead = unloading || this.weft$mayWrite(poi);
++            } finally {
++                if (!weft$isRead) poi.setDirty(true);
++            }
++            if (!weft$isRead) return false;
++            // Weft end - areas
+             if (save == null && this.lastPoiSaveNull) {
+                 return false;
+             }
+@@ -1840,6 +_,7 @@
+                 poiSave[0] = Completable.completed(save);
+             }
+         } catch (final Throwable thr) {
++            weft.save.WholeSave.passOn(thr); // Weft - areas
+             LOGGER.error("Failed to save poi data (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "'", thr);
+         }
+ 

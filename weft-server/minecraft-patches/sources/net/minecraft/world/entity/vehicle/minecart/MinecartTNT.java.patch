@@ -16,3 +16,21 @@
          if (source.getDirectEntity() instanceof AbstractArrow projectile && projectile.isOnFire()) {
              DamageSource damageSource = this.damageSources().explosion(this, source.getEntity());
              this.explode(damageSource, projectile.getDeltaMovement().lengthSqr());
+@@ -103,6 +_,8 @@
+         return new ItemStack(Items.TNT_MINECART);
+     }
+ 
++    private boolean weft$explodes; // Weft - areas - written by whoever has the cart
++
+     public void explode(final @Nullable DamageSource damageSource, final double speedSqr) {
+         if (this.level() instanceof ServerLevel level) {
+             if (level.getGameRules().get(GameRules.TNT_EXPLODES)) {
+@@ -118,6 +_,8 @@
+                     return;
+                 }
+                 // CraftBukkit end
++                if (weft.area.Areas.isAsking() && (this.isRemoved() || this.weft$explodes)) return; // Weft - areas - somebody else has hit it while this turn waited for the event: it explodes once
++                this.weft$explodes = true; // Weft - areas - it goes only behind the explosion, and that has events
+                 level.explode(
+                     this,
+                     damageSource,

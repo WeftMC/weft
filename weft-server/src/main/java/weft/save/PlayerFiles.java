@@ -133,6 +133,7 @@ public final class PlayerFiles {
         if (write == null) {
             return;
         }
+        WholeSave.beforeWriting();
         if (!hasWriter()) {
             write.write();
             return;

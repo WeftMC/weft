@@ -706,6 +706,14 @@
      }
  
      public abstract boolean hurtServer(ServerLevel level, DamageSource source, float damage);
+@@ -2839,6 +_,7 @@
+             }
+             // Paper end
+         } catch (Throwable t) {
++            weft.save.WholeSave.passOn(t); // Weft - areas
+             CrashReport report = CrashReport.forThrowable(t, "Saving entity NBT");
+             CrashReportCategory category = report.addCategory("Entity being saved");
+             this.fillCrashReportCategory(category);
 @@ -2967,6 +_,7 @@
              }
              freezeLocked = input.getBooleanOr("Paper.FreezeLock", false);

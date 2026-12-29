@@ -87,6 +87,9 @@ public final class Here {
     /** The event that was refused at the last call because its place had changed, see {@link weft.lane.Steps#isRefused}. Written by the main thread while this one stands at the call. */
     public org.bukkit.event.@Nullable Event refused;
 
+    /** This area thread saves something and may not wait, see {@link weft.save.WholeSave}. */
+    public byte saving;
+
     /** This area thread runs a packet for the hands of a player, because nobody seems to listen to anything about them. See {@link weft.lane.Steps#isHands}. */
     public boolean hands;
 

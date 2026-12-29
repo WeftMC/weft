@@ -399,6 +399,7 @@ public final class Lane {
         if (area == null) {
             throw WeftAbort.INSTANCE;
         }
+        weft.save.WholeSave.beforeWaiting(here);
         if (here.locks != 0) {
             // with the lock held, main could wait for this turn and this turn for main
             throw new IllegalStateException(here + " holds " + here.locks + " locks at a call");

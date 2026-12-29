@@ -4,7 +4,7 @@ This is Weft for Minecraft 26.3, made from Paper 26.3 build 278. Each version of
 
 ## What is in it
 
-The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 does not do the same by itself, with all repairs that were known on the evening of 29 December 2026. The generation of new land was written anew for 26.3.
+The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 does not do the same by itself, with all repairs that were known on the morning of 30 December 2026. The generation of new land was written anew for 26.3.
 
 | Feature | Default |
 |---|---|
@@ -27,10 +27,12 @@ What is still open is in [Compatibility](compatibility.md#known-and-open).
 
 The first release (`26.3-test.1`, 29 December 2026) has these faults. Whoever runs it should change to a newer one.
 
+- **Chests could lose what was in them, and armor stands, animals and other entities could be gone,** when the server saved a piece of land in the very moment in which it was unloaded: it was written once more when it was empty already. All containers and entities of that chunk were lost then. It was rare: a test had to aim at that moment to see it often.
 - **Items and blocks could be there twice, or be lost,** when two things happened to the same one in the same moment, or when a plugin took it in just the wrong moment: mobs that pick up items, endermen that take a block, cushions, item frames, boats and carts that break, hives and composters that are taken away, falling sand, pressure plates, plants that grow, berries, sponges and suspicious sand.
 - **Who was killed or sent away by a plugin** could still pick up the item he stood on, hit somebody or be hit.
 - **Players could get stuck** "using an item" until they joined again, when an anticheat changed the same value in the same moment.
 - **Players could be thrown out** when a map that a plugin draws on was seen from several places at once, or for flying although they had landed, when the network threads were full.
+- **The memory could fill up** while a plugin loaded very many chunks without a break, for example to draw a map of a whole world, or asked for hundreds in each tick: land that nobody needed any more was unloaded too slowly. The server became very slow and could end.
 - **Packets could come in the wrong order** when a player was teleported between two ticks.
 - **Pistons** could stand still or go back without their block when a plugin changed a block in front of them.
 - **TNT cannons** shot too short, because their charges did not go off together.

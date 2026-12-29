@@ -42,7 +42,7 @@ With 4 or more processors, Weft ticks the world on several threads. They are at 
 
 Weft uses as many network threads as half of the processors, at least 4 and at most 16, unless `netty-threads` in `spigot.yml` says another number than 4. `/weft net` shows how busy they are and how long packets wait.
 
-In a fight of about 130 players or more on 8 processors, 4 threads were not enough, and packets waited for many seconds. In one try with `netty-threads` at 6 the wait was shorter but still several seconds, and the ticks took longer, probably because no processor was left. So raise it only if the machine has processors to spare. These tests were made with Weft for 1.21.11, whose code is the same there. When the threads are full, the log says so, at most once an hour.
+They can be full when many players and many items on the ground come together in one fight. What counts is players times items, not a number of players. With about 140 players and thousands of items on 8 processors, 4 threads were not enough, and packets waited for many seconds. In one try with `netty-threads` at 6 the wait was shorter but still several seconds, and the ticks took longer, probably because no processor was left. So raise it only if the machine has processors to spare. Fewer items on the ground and lower values under `entity-tracking-range` in `spigot.yml` help more: with Weft for 1.21.4 and 60 players, `misc: 32`, 48 for players, animals and monsters, and a `merge-radius` of 2.5 for items made the server send 44,247 packets a second instead of 240,665. These tests were made with Weft for 1.21.11, whose code is the same there. When the threads are full, the log says so, at most once an hour.
 
 ## Long ticks, memory and Skript (on by default)
 

@@ -238,6 +238,8 @@ public final class ChunkWork {
                 if (patience == 0L) {
                     reach(this.level, this.chunkX, this.chunkZ);
                 }
+            } else if (this.known) {
+                reach(this.level, this.chunkX, this.chunkZ); // the server thread waits for a chunk of another level: only that one rests, and this chunk brings entities to land that ticks
             }
             this.task.run();
         }
