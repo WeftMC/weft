@@ -218,7 +218,7 @@ def put_cards(readme, versions):
 
 def put_sources(readme):
     coming = [v for v in NEXT if v not in [version[0] for version in VERSIONS]]
-    parts = ['In the making: ' + ', '.join(coming)] if coming else []
+    parts = ['Planned by 5 January: ' + ', '.join(coming)] if coming else []
     parts += ['<a href="%s/releases">All releases</a>' % REPO,
               'Source:&nbsp;' + ', '.join('<a href="%s/tree/ver/%s">ver/%s</a>' % (REPO, v[0], v[0]) for v in VERSIONS)]
     put(readme, 'sources', '<p align="center">\n  <sub>' + ' · '.join(parts) + '</sub>\n</p>')

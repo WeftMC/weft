@@ -12,7 +12,7 @@
 
 <!-- sources: written by docs/assets/make.py, change them there -->
 <p align="center">
-  <sub>In the making: 1.21.11, 26.2, 26.4.1 · <a href="https://github.com/jayden0903/weft/releases">All releases</a> · Source:&nbsp;<a href="https://github.com/jayden0903/weft/tree/ver/1.21.4">ver/1.21.4</a>, <a href="https://github.com/jayden0903/weft/tree/ver/26.3">ver/26.3</a>, <a href="https://github.com/jayden0903/weft/tree/ver/1.20.1">ver/1.20.1</a></sub>
+  <sub>Planned by 5 January: 1.21.11, 26.2, 26.4.1 · <a href="https://github.com/jayden0903/weft/releases">All releases</a> · Source:&nbsp;<a href="https://github.com/jayden0903/weft/tree/ver/1.21.4">ver/1.21.4</a>, <a href="https://github.com/jayden0903/weft/tree/ver/26.3">ver/26.3</a>, <a href="https://github.com/jayden0903/weft/tree/ver/1.20.1">ver/1.20.1</a></sub>
 </p>
 <!-- /sources -->
 

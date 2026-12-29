@@ -1,6 +1,26 @@
 # Benchmarks
 
-All numbers were measured with bots, at night with many mobs. Weft has not been measured yet on a server with many real players. Two values are two runs. Unless a table says otherwise, the main tick ran on one thread, which was the default up to beta 3. The large comparison with Paper, Folia and Leaf was made with the first beta. What changed since then is in the next sections. **Beta 5 has not been measured**, the newest numbers are from beta 4 and from test builds after it.
+All numbers were measured with bots, at night with many mobs. There is no controlled measurement yet on a server with many real players. Two values are two runs. Unless a table says otherwise, the main tick ran on one thread, which was the default up to beta 3. The large comparison with Paper, Folia and Leaf was made with the first beta. What changed since then is in the next sections. **Beta 5 has not been measured**, the newest numbers are from beta 4 and from test builds after it.
+
+## Numbers in the video
+
+Minecraft 1.21.4, Paper build 232 and Weft beta 4, measured while filming on 28 and 29 December 2026. One run each. The bot tests ran on an EPYC 7R13 with 4 vCPUs, with view distance and simulation distance at 10, the default.
+
+| | Paper | **Weft** |
+|---|---|---|
+| 400 bots within about 30 blocks, ticks per second | 1.2 | **20.0** |
+| The same, average tick | 797 ms | **20.1 ms** |
+| PvP with 18 plugins and scripts, 170 bots, ticks per second | 0.5 | **20.0** |
+| The same, bots still connected | 146 | **170** |
+| New chunks per second, Apple M5 Pro, 14 seconds | 73 | **2,449** |
+
+- **The crowd stands much closer together than in the town further down**, where Paper held 6 ticks per second with 400 bots. A second run of Paper without the camera had 1.8.
+- Paper was far beyond its limit in both bot tests, so do not read these rows as a general factor.
+- **The chunk scene does not use default settings:** view distance 127, no limit on chunk speed, and 80 chunks at once for Paper (its best value) and 500 for Weft. With default settings the difference is much smaller, see [New land](#new-land).
+- **Networking and Skript:** Apple M5 Pro, one run each. The network threads took 1.42 cores with Paper's code and 0.66 with Weft, with 400 players and a plugin that sees every packet. Skript took 18.6 ms per tick with Weft's Skript changes off and 3.0 ms with them on, with 200 fighters and 169 scripts.
+- **The faster processor:** 120 bots spread out on a Ryzen 5 9600X, where Paper held 6.5 ticks per second. Weft held 20 on the EPYC. PassMark rates one thread of the 9600X at 4,569 and of the EPYC 7R13 at 2,606.
+- **The real server** runs Minecraft 1.20.1. The numbers come from its owner, at different times and with different numbers of players: 48 ms with 36 players on Paper, 31 ms with 74 on Weft. This is not a controlled comparison.
+- **Zero differences:** 60 bots fought for 5 minutes with 24 plugins on beta 5 with `-Dweft.verify=true`, which computes optimized results a second time with the original code. 2,690,090,878 comparisons, none different.
 
 ## After beta 4
 
