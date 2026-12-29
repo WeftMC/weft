@@ -1,5 +1,6 @@
 package weft.text;
 
+import io.papermc.paper.adventure.PaperAdventure;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -32,9 +33,18 @@ public final class ItemText {
     private record Lines(WeakReference<ItemLore> lore, String[] written) {
     }
 
+    private record Title(WeakReference<Component> text, net.kyori.adventure.text.Component translated) {
+    }
+
+    private record Texts(WeakReference<ItemLore> lore, net.kyori.adventure.text.Component[] translated) {
+    }
+
     // Two threads that write to one place do no harm, everybody gets a whole object.
     private static final Name[] NAMES = new Name[SIZE];
     private static final Lines[] LINES = new Lines[SIZE];
+    private static final Title[] TITLES = new Title[SIZE];
+    private static final Texts[] TEXTS = new Texts[SIZE];
+    private static final net.kyori.adventure.text.Component[] NOTHING = {};
 
     private ItemText() {
     }
@@ -97,6 +107,58 @@ public final class ItemText {
             final List<String> expected = meta != null && meta.hasLore() ? meta.getLore() : List.of();
             final List<String> found = List.of(lines);
             Verify.check("skript.items.lore", expected.equals(found), () -> expected + " but " + found);
+        }
+        return lines.length == 0 ? lines : lines.clone();
+    }
+
+    // --- the same as text of Adventure, for a Skript that works with that
+
+    /** {@code displayName} of the item's meta, null if it has none. */
+    public static net.kyori.adventure.text.@Nullable Component title(final ItemStack stack) {
+        final Component text = own(CraftItemStack.unwrap(stack), DataComponents.CUSTOM_NAME);
+        net.kyori.adventure.text.Component title = null;
+        if (text != null) {
+            final int place = System.identityHashCode(text) & SIZE - 1;
+            final Title kept = TITLES[place];
+            if (kept != null && kept.text.refersTo(text)) {
+                title = kept.translated;
+            } else {
+                title = PaperAdventure.asAdventure(text);
+                TITLES[place] = new Title(new WeakReference<>(text), title);
+            }
+        }
+        if (Weft.VERIFY) {
+            final ItemMeta meta = stack.getItemMeta();
+            final net.kyori.adventure.text.Component expected = meta != null && meta.hasDisplayName() ? meta.displayName() : null;
+            final net.kyori.adventure.text.Component found = title;
+            Verify.check("skript.items.title", java.util.Objects.equals(expected, found), () -> expected + " but " + found);
+        }
+        return title;
+    }
+
+    /** {@code lore} of the item's meta in an array of its own, an empty one if it has none. */
+    public static net.kyori.adventure.text.Component[] texts(final ItemStack stack) {
+        final ItemLore lore = own(CraftItemStack.unwrap(stack), DataComponents.LORE);
+        net.kyori.adventure.text.Component[] lines = NOTHING;
+        if (lore != null && !lore.lines().isEmpty()) {
+            final int place = System.identityHashCode(lore) & SIZE - 1;
+            final Texts kept = TEXTS[place];
+            if (kept != null && kept.lore.refersTo(lore)) {
+                lines = kept.translated;
+            } else {
+                final List<Component> texts = lore.lines();
+                lines = new net.kyori.adventure.text.Component[Math.min(texts.size(), MAX_LINES)];
+                for (int i = 0; i < lines.length; ++i) {
+                    lines[i] = PaperAdventure.asAdventure(texts.get(i));
+                }
+                TEXTS[place] = new Texts(new WeakReference<>(lore), lines);
+            }
+        }
+        if (Weft.VERIFY) {
+            final ItemMeta meta = stack.getItemMeta();
+            final List<net.kyori.adventure.text.Component> expected = meta != null && meta.hasLore() ? meta.lore() : List.of();
+            final List<net.kyori.adventure.text.Component> found = List.of(lines);
+            Verify.check("skript.items.texts", expected.equals(found), () -> expected + " but " + found);
         }
         return lines.length == 0 ? lines : lines.clone();
     }

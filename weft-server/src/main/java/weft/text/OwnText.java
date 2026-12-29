@@ -1,5 +1,6 @@
 package weft.text;
 
+import io.papermc.paper.adventure.AdventureComponent;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
@@ -21,8 +22,12 @@ public final class OwnText {
     private OwnText() {
     }
 
-    /** Null if something is in there that this does not know: a translation, a selector, something to hover over, a dialog, or the text of a library. */
+    /** Null if something is in there that this does not know: a translation, a selector, something to hover over, a dialog. */
     public static @Nullable Component of(final Component text) {
+        if (text.getClass() == AdventureComponent.class) {
+            // the text itself can not be changed, and a plugin that asks for one of the server's makes that in the object around it
+            return new AdventureComponent(((AdventureComponent) text).adventure$component());
+        }
         final MutableComponent copy = copy(text, 0);
         if (copy != null) {
             WrittenText.follow((MutableComponent) text, copy);
