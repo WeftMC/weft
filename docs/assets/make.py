@@ -16,7 +16,7 @@ REPO = 'https://github.com/jayden0903/weft'
 VERSIONS = [  # Minecraft, state ('' when it is no longer a beta), Java, tag of the release
     ('1.21.4', 'Beta 5', 'Java 21', '1.21.4-beta.5'),
     ('26.3', 'Test version', 'Java 25', '26.3-test.1'),
-    ('1.20.1', 'Beta 3', 'Java 17 or newer', '1.20.1-beta.3'),
+    ('1.20.1', 'Beta', 'Java 17 or newer', '1.20.1-build.4'),
 ]
 NEXT = ['1.21.11', '26.2', '26.4.1']  # in the making
 
