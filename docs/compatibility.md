@@ -4,6 +4,22 @@ How close Weft is to Paper in general, and how that was checked, is on the [main
 
 ## Changed
 
+### Build 6, since build 5
+
+Three repairs. There are no new features and no new settings. **If you use build 5 or an older one, please update:** the first two faults could lose things that players own.
+
+- **Chests could lose their content, and animals, armor stands and other entities could be gone.** This happened when a chunk was unloaded in the same moment in which the autosave wrote it: the chunk was already empty in memory, and that empty one was written over the good one. Build 5 and all older builds have the fault, Paper does not. It needs several tick threads, so `one-thread=true` was not affected. Now a chunk that an autosave has begun to read is either written whole or left to the thread that unloads it, and before every write Weft looks once more whether the chunk is still there.
+  - In a test made for it, which saves and unloads the same land again and again, build 5 lost the content of 52 and of 42 of 1,050 chests in two runs. With the repair it was none in seven runs, as on Paper. In tests closer to ordinary play we did not see it, with 14,644 chests looked at, so it is rare. How often it happens on a real server we cannot say.
+  - What is gone already does not come back with the update. It is only in a backup that was made before.
+  - If you start with `-Dweft.areas.saves=false` because of this fault, you can take that away.
+  - Found by reading while we repaired it, never seen: a bed or workplace that a villager took while its chunk was being saved could be missing in the file, and an animal that walked into a chunk between its last save and its unload could be gone.
+- **The memory filled up when a plugin loaded very much land.** If a plugin went through a large part of a world in one go, for example to draw a map of all of it, chunks piled up in memory until it was full. The server could then stop with an `OutOfMemoryError`, and the content of a chunk could be lost. All builds before this one have the fault. Now two things are different:
+  - Weft unloads more chunks per tick when they pile up, at most as many as Paper does.
+  - When the chunks in memory take up too much of it, plugins that ask for more (`World.getChunkAtAsync`) get them a little later, as soon as others have gone. Up to 1,500 requests per second always go on, more than Paper loaded in the same test. Players, teleports, chunks that a plugin asks for as urgent and everything the server needs at once never wait. `-Dweft.loadroom=false` before `-jar` switches this off.
+- **A chunk that finished loading while the server waited for another one** could bring its animals, carts and items into land whose tick was running on another thread. We found this in the code and in a test made for it, and have not seen it do harm on a server.
+
+In a test that loads land without a pause, 50 chunks at a time, with 3 GB of memory, build 5 had an `OutOfMemoryError` in 3 of 4 runs. Build 6 had none in 8 runs of 150 seconds, and none in 6 runs with 2 GB. With 3 GB it loaded about 5,300 chunks per second at about 20 ticks per second. Paper loaded about 700.
+
 ### Build 5, since build 4
 
 Repairs only. There are no new features and no new settings. Most of these faults need several tick threads, which are always on with 4 or more processors.
@@ -31,6 +47,8 @@ Repairs only. There are no new features and no new settings. Most of these fault
 ## Known and open
 
 All of these are rare or hard to notice. Most of them need several tick threads, and `one-thread=true` avoids those.
+
+- **A plugin that asks for thousands of chunks per second as urgent** is not held back, so it could still fill a small memory. It did not in one run with 3 GB and one with 2 GB.
 
 - **Zombies far from all players** wake up about a tenth less often than on Paper. For cows it is 5 to 12 percent.
 - **Somebody who really flies** and also fills his network thread is thrown out up to 30 seconds later than on Paper.
