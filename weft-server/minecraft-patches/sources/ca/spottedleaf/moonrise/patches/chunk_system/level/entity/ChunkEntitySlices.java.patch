@@ -84,7 +84,7 @@
  
          this.status = status;
          this.chunkData = chunkData;
-@@ -128,6 +_,12 @@
+@@ -128,13 +_,40 @@
          return !force && entitiesTag.isEmpty() ? null : ret;
      }
  
@@ -92,11 +92,55 @@
 +    public int weft$size() {
 +        return this.entities.size();
 +    }
-+    // Weft end - areas
++
++    /** Who was here at the save of the unload. */
++    private Entity[] weft$saved;
++
++    /** Who comes from the land of another area, or goes there, does not ask who saves here. */
++    private Entity[] weft$copy() {
++        final Object lock = this.world == null ? this : ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevel)this.world).moonrise$getEntityLookup();
++        synchronized (lock) {
++            return Arrays.copyOf(this.entities.getRawData(), this.entities.size());
++        }
++    }
++
++    /** The save of the unload: {@link #unload} takes these out of the world and nobody else. Who comes in between is not in the file, so he stays, and the chunk with him. */
++    public CompoundTag weft$saveLast() {
++        final Entity[] all = this.weft$copy();
++        this.weft$saved = weft.save.WholeSave.isOn() ? all : null;
++        return this.weft$save(all);
++    }
 +
      public CompoundTag save() {
-         final int len = this.entities.size();
+-        final int len = this.entities.size();
++        return this.weft$save(this.weft$copy());
++    }
++
++    private CompoundTag weft$save(final Entity[] rawData) {
++        final int len = rawData.length;
          if (len == 0) {
+             return null;
+         }
+ 
+-        final Entity[] rawData = this.entities.getRawData();
++        // Weft end - areas
+         final List<Entity> collectedEntities = new ArrayList<>(len);
+         for (int i = 0; i < len; ++i) {
+             final Entity entity = rawData[i];
+@@ -152,8 +_,11 @@
+ 
+     // returns true if this chunk has transient entities remaining
+     public boolean unload() {
+-        final int len = this.entities.size();
+-        final Entity[] collectedEntities = Arrays.copyOf(this.entities.getRawData(), len);
++        // Weft start - areas
++        final Entity[] collectedEntities = this.weft$saved != null ? this.weft$saved : this.weft$copy();
++        final int len = collectedEntities.length;
++        this.weft$saved = null;
++        // Weft end - areas
+ 
+         for (int i = 0; i < len; ++i) {
+             final Entity entity = collectedEntities[i];
 @@ -204,19 +_,69 @@
      }
  

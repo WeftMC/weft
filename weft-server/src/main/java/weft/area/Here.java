@@ -86,6 +86,9 @@ public final class Here {
     /** Listeners have run for the turn that this area thread is at, see {@link weft.lane.Lane#endAction}. Written by the main thread while this one stands at the call, and by this one. */
     public volatile boolean speaks;
 
+    /** This area thread saves something and may not wait, see {@link weft.save.WholeSave}. */
+    public byte saving;
+
     /** This area thread runs a packet for the hands of a player, because nobody seems to listen to anything about them. See {@link weft.lane.Steps#isHands}. */
     public boolean hands;
 

@@ -1,6 +1,13 @@
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-@@ -80,6 +_,11 @@
+@@ -74,12 +_,18 @@
+     private final ConcurrentLong2ReferenceChainedHashTable<SortedArraySet<Ticket<?>>> tickets = new ConcurrentLong2ReferenceChainedHashTable<>();
+     private final ConcurrentLong2ReferenceChainedHashTable<Long2IntOpenHashMap> sectionToChunkToExpireCount = new ConcurrentLong2ReferenceChainedHashTable<>();
+     final ChunkUnloadQueue unloadQueue;
++    private final weft.save.SaveFlow.Queue weft$unloads = new weft.save.SaveFlow.Queue(); // Weft - save flow
+ 
+     private final ConcurrentLong2ReferenceChainedHashTable<NewChunkHolder> chunkHolders = ConcurrentLong2ReferenceChainedHashTable.createWithCapacity(16384, 0.25f);
+     private final ServerLevel world;
      private final ChunkTaskScheduler taskScheduler;
      private long currentTick;
  
@@ -660,7 +667,12 @@
          TickThread.ensureTickThread("Cannot unload chunks off-main");
  
          if (BLOCK_TICKET_UPDATES.get() == Boolean.TRUE) {
-@@ -1086,9 +_,15 @@
+@@ -1082,13 +_,20 @@
+ 
+         if (unloadCountTentative <= 0) {
+             // no work to do
++            this.weft$unloads.empty(); // Weft - save flow
+             return;
          }
  
          // We do need to process updates here so that any addTicket that is synchronised before this call does not go missed.
@@ -669,7 +681,7 @@
  
 -        final int toUnloadCount = Math.max(50, (int)(unloadCountTentative * 0.05));
 +        // Weft start - save flow
-+        final int toUnloadCount = weft.save.SaveFlow.unloads(Math.max(50, (int)(unloadCountTentative * 0.05)));
++        final int toUnloadCount = weft.save.SaveFlow.unloads(this.weft$unloads, unloadCountTentative, Math.max(50, (int)(unloadCountTentative * 0.05)));
 +        if (toUnloadCount == 0) {
 +            return;
 +        }
@@ -743,7 +755,7 @@
                  break;
              }
          }
-+        weft.save.SaveFlow.unloaded(processedCount, System.nanoTime() - weft$start); // Weft - save flow
++        weft.save.SaveFlow.unloaded(this.weft$unloads, processedCount, System.nanoTime() - weft$start); // Weft - save flow
      }
  
      public enum TicketOperationType {

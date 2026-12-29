@@ -227,20 +227,78 @@ public final class SaveFlow {
     }
 
     /**
+     * The chunks of one level that wait for their unload. When players leave they become many at once, and the time for them stays what it is. But if more and more come, for example because a plugin
+     * asks for hundreds of chunks in each tick or goes over a whole world, as many go as come, however long that takes, up to what Paper does: else they would fill the heap in the end.
+     *
+     * <p>They come in bursts, so one tick says nothing about that: with a look at each of them the queue got longer all the time and shorter in every other tick. Main thread only.</p>
+     */
+    public static final class Queue {
+
+        /** So many were left after the last tick. */
+        private int left;
+        /** Since the last look: ticks, and chunks that have come, without those that somebody has taken back. */
+        private int ticks;
+        private int come;
+        /** What had come at the last look, and at the one before. */
+        private int before;
+        private int beforeThat;
+        /** So many have come in a tick in each of the last looks. Nothing if players have left at once. */
+        private double steady;
+        /** So many come in a tick in the long run, also if they come in waves. */
+        private double mean;
+
+        /** Nobody waits. */
+        public void empty() {
+            this.look(0);
+        }
+
+        /** Once in a tick. */
+        private void look(final int waiting) {
+            this.come += waiting - this.left;
+            this.left = waiting;
+            if (++this.ticks < LOOK) {
+                return;
+            }
+            final int now = Math.max(0, this.come);
+            this.steady = (double)Math.min(now, Math.min(this.before, this.beforeThat)) / LOOK;
+            this.mean += ((double)now / LOOK - this.mean) * LOOK / LONG;
+            this.beforeThat = this.before;
+            this.before = now;
+            this.ticks = 0;
+            this.come = 0;
+        }
+
+        /** So many have to go in a tick, or the queue gets longer and longer. */
+        private double needs() {
+            return Math.max(this.steady, this.mean) * MORE;
+        }
+    }
+
+    /** So many ticks lie between two looks at a queue. */
+    private static final int LOOK = 20;
+    /** The long run, in ticks. The land of a hundred players who leave at once is not more in it than what goes in the usual time. */
+    private static final double LONG = 800.0;
+    /** More than come, so that the queue gets shorter again. */
+    private static final double MORE = 1.5;
+
+    /**
      * How many chunks are unloaded in this tick.
      *
+     * @param waiting how many wait
      * @param paper what Paper does: 5 % of those that wait, and at least 50
      */
-    public static int unloads(final int paper) {
+    public static int unloads(final Queue queue, final int waiting, final int paper) {
         if (!GATE.on()) {
             return paper;
         }
+        queue.look(waiting);
         final long bytes = BYTES.get();
         if (bytes < MOST) {
             lastBytes = bytes;
             lastMove = 0L;
-            final int inTime = Math.max(LEAST, (int)Math.min(paper, TICK_NANOS / nanosPerChunk));
-            return (int)Math.min(Math.min(paper, inTime), 1L + (MOST - bytes) / CHUNK);
+            final double times = Math.max(1.0, queue.needs() / Math.min(TICK_NANOS / nanosPerChunk, (double)MOST / CHUNK));
+            final int inTime = Math.max(LEAST, (int)Math.min(paper, TICK_NANOS * times / nanosPerChunk));
+            return (int)Math.min(Math.min(paper, inTime), 1L + (long)((MOST - bytes) / CHUNK * times)); // the bytes are looked at again after each group of chunks, see full()
         }
         // the disk is behind
         final long now = System.nanoTime();
@@ -255,8 +313,9 @@ public final class SaveFlow {
         return 0;
     }
 
-    public static void unloaded(final int chunks, final long nanos) {
+    public static void unloaded(final Queue queue, final int chunks, final long nanos) {
         if (chunks != 0) {
+            queue.left -= chunks;
             nanosPerChunk += ((double)nanos / chunks - nanosPerChunk) * Math.min(0.5, chunks / 200.0);
         }
     }

@@ -1,8 +1,14 @@
 # Status
 
-This is build 6 for Minecraft 1.21.4. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches. How far the long run on Linux with this build is, is in the notes of the release.
+This is build 7 for Minecraft 1.21.4. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches. How far the long run on Linux is, is in the notes of the release.
 
-## New since beta 5
+## New since build 6
+
+- **Chests could lose what was in them, and armor stands and other entities could be gone,** when land was saved and unloaded in the same moment. Build 6 and older builds have this fault, so please update. If you started with `-Dweft.areas.saves=false` because of it, you can take that away. [More about it](compatibility.md#changed-since-build-6)
+- **A plugin that asks for very many chunks without a break,** for example to draw a map of the whole world, no longer fills the memory. [More about it](compatibility.md#changed-since-build-6)
+- Three small repairs, of a chunk that is loaded in just the wrong moment, of the beds and workplaces of villagers, and of things that fly into land that is just unloaded. Nothing else: no new features and no new settings.
+
+## New since beta 5, in build 6
 
 - **TNT cannons** shoot as far as on Paper again, **maps that a plugin draws** no longer kick anybody, and **mobs far from all players** wake up nearly as often as on Paper.
 - **Items that two mobs picked up in the same tick,** and blocks that two endermen took, are no longer there twice.

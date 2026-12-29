@@ -18,6 +18,50 @@ There are three kinds of optimizations.
 
 If even the random numbers have to match Paper, use Paper's code with `-Dweft.all=false`. With this setting, 910 comparisons in the same scenes were all identical too.
 
+## Changed since build 6
+
+Build 7 is build 6 with repairs. There are no new features and no new settings. The first repair is about things that players own, so please do not stay with an older build.
+
+- **Chests could lose what was in them, and armor stands and other entities could be gone.** Build 6 and older builds of Weft for 1.21.4 could do that when the server saved a piece of land in the same moment in which it was unloaded: the land was written once more when it was empty already. It needed several tick threads. In a test made for it, which saves and unloads land all the time, build 6 lost the contents of 50 to 60 of 1,050 chests. Paper and build 7 lost none. We do not know how often it happens with ordinary settings. In tests that were not made for it, nothing was lost. What is lost can only come back from a backup. If you started with `-Dweft.areas.saves=false` to avoid this, you can take that away.
+- **Very many chunks without a break filled the memory,** until the server hardly went on. It took a plugin that goes over a whole world that exists already, for example to draw a map of it, or one that asks for hundreds of chunks in each tick. Weft gave the unloading of chunks a fixed share of each tick, however many waited. Now as many go as come, up to what Paper does. The numbers are [below](#checked-for-build-7). A plugin that generates new land in advance, 50 or 200 chunks at a time, did not fill the memory with build 6 either.
+- **A chunk that has just been loaded** could come into land where another thread was just at work, if the server thread waited for some other chunk in that moment. Weft's own checks found this once in a version for another Minecraft, with a cart in new land. With this version we have seen it only in a test made for it, and we do not know of any harm that it did.
+- **Two smaller things, found by reading the code and never seen:** a bed or a workplace that a villager took while its chunk was being saved could stay free in the file, or the other way round. And something that flew into a chunk from very far away, just while it was unloaded, was gone. A very small gap is left: an arrow, sand or TNT that flies more than about 190 blocks in one step into land that is unloaded in the same moment can still be lost. Never seen.
+
+## Checked for build 7
+
+On a Mac that had other work too, with bots and with plugins made for these tests. These are not measurements of speed.
+
+**Saved and unloaded in the same moment.** A plugin puts chests and armor stands into land that is saved and unloaded again and again, and compares them when the land comes back. After the stop, the chests in the world files are compared as well. "Slow" means that the server got only the slow cores of the processor.
+
+| | Chests wrong in the world files | Chests wrong when their land came back | Armor stands gone |
+|---|---|---|---|
+| Build 6, 3 runs, one of them slow | 50, 56 and 60 of 1,050 | 164 of 21,210 | 28 of 2,863, counted in one run |
+| Build 7, 5 runs, one of them slow | 0 of 1,050 in each | 0 of 38,920 | 0 of 19,460 |
+| Paper, 2 runs, one of them slow | 0 of 1,050 in each | 0 of 15,568 | 0 of 7,784 |
+
+- **The same moments by chance:** a plugin that builds, fills chests, moves and removes things at random in land that comes and goes. Four runs with build 7, 18,323 chests compared in the world files, nothing lost. Build 6 lost nothing in runs like these either, so this fault needs a test that aims at it.
+- **Trades of villagers:** 96 villagers and 12 wandering traders whom nobody asks for their trades, and a plugin that changes every new trade. The plugin heard of all of them, as on Paper: with the default settings, with a save every five seconds, on slow processors, when it forbids the trades, and when it looks at the land around.
+- **Many new trades:** 300 villagers who get new jobs all the time, while every chunk is saved twice per second. 8,700 villagers and 1,392 wandering traders were asked, and all of them had their trades. Plugins heard of as many new trades as on Paper, 25,752.
+
+**Very many chunks,** with 3 GB of memory:
+
+| A plugin that | Chunks that waited for their unload, at most | Memory in use after a cleanup, at most |
+|---|---|---|
+| goes over a world that exists, 50 chunks at a time, 150 seconds | build 6: 89,932. Build 7: 40,160 in the first seconds, then 10,000 to 23,000. Paper, 60 seconds: 2,532 | build 6: 2,965 MB. Build 7: 2,466 MB. Paper: 1,254 MB |
+| asks in each tick for 25 ms whether new places are generated, 70 seconds | build 6: 274,956. Build 7: 13,222. Paper: 2,841 | build 6: 3,046 MB. Build 7: 546 MB. Paper: 321 MB |
+| asks for 500 new places in each tick, 75 seconds | build 6: 270,792. Build 7: 10,019. Paper: 9,534 | build 6: 3,009 MB. Build 7: 542 MB. Paper: 1,044 MB |
+| generates new land, 50 chunks at a time | build 6, 150 seconds: 6,017. Build 7, 90 seconds: 4,415. Paper, 90 seconds: 1,132 | build 6: 1,387 MB. Build 7: 974 MB. Paper: 831 MB |
+
+The numbers of build 6 are from a run of their own. Those of build 7 in this table, and under "Few chunks" below, were made before the repair of the chests and not repeated since. In the first row build 7 loaded 7,280 chunks per second, build 6 3,315 and Paper 643, so more of them wait than on Paper. One run each. The first row was repeated six times: at most 2,567 MB after a cleanup, never out of memory, 19.8 ticks per second or more.
+
+- **Chunks that go and come back:** six fields of 64 chunks with 1,536 items, 768 cows, 768 armor stands and 384 chests, many of them on the border of a chunk. Parts of the fields were unloaded and loaded again 60 times, 12,418 chunks in all, while items flew over the borders and up to 50 other chunks were on the way. Then the server was stopped in the middle of it and started again. Everything was there once, before and after the stop, as on Paper. It was the same with the world split into many areas and all of Weft's own checks on, while every chunk was saved every two seconds (774 million comparisons, no difference).
+- **40 bots with plugins, scripts and all of Weft's own checks on,** three to four minutes each: a town, bots spread far apart, half of them in the Nether and half in the End, and a fight. 10.36 billion comparisons with the original code, no difference, and always on several threads.
+- **Weft's own tests:** of 468 tests, 451 ran to the end with the default settings, 442 with all comparisons switched on, and 399 with one thread. The others were left out in that mode. None failed. With everything switched off 65 fail, the same ones as before these repairs. We have not looked into each of them.
+- **Few chunks:** with 100 and 1,000 chunks per second that come and go, a tick took 0.6 and 0.8 ms on average, as with build 6 (0.6 and 0.9 ms). On Paper it was 0.3 and 0.6 ms.
+- **Starts:** a new world, the same world again, and a world made by build 6: a chest with items and an armor stand were still there. Also `one-thread=true` and everything switched off. No errors.
+
+**Not repeated:** everything below, and the run of 24 hours on Linux, which was started with build 6.
+
 ## Changed since beta 5
 
 Build 6 is beta 5 with repairs of small faults. There are no new features and no new settings.
@@ -87,7 +131,7 @@ Nearly all of these faults need several tick threads. Most of them also need a p
 
 - **About 200 small scenes with blocks, beside Paper:** pistons, water, lava, plants, redstone, falling sand, explosions and more, on several threads, with a plugin that writes down every event. Of 93,000 lists of events and results, 71 were not known from a run of Paper. In a second run of Paper it was 80. In a mixed scene, 10 of 13,426 gold blocks set by a plugin were missing at the end, with Paper 9 and 15.
 
-**On Linux:** how far the long run with this build is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
+**On Linux:** how far the long run with build 6 is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
 
 **Not repeated:** the tests of beta 5 with every release of Skript, and with 100 bots. What stands below was checked with beta 5 and beta 4.
 
@@ -153,6 +197,10 @@ With bots, like everything here.
 
 ## Known and open
 
+**Repaired in build 7:** chests could lose what was in them, and armor stands and other entities could be gone, when land was saved and unloaded in the same moment. Build 6 and older builds have this fault. [More about it](#changed-since-build-6)
+
+**Also repaired in build 7:** a plugin that asked for very many chunks without a break, for example to draw a map of the whole world, could fill the memory until the server hardly went on.
+
 All of these are rare or hard to notice. All but the last three are only possible with several tick threads, and `one-thread=true` avoids them.
 
 - **A player who is moved in the middle of a tick** by a plugin counts for sounds, mobs and distances at his new place one tick later than on Paper.
@@ -164,6 +212,8 @@ All of these are rare or hard to notice. All but the last three are only possibl
 - **Very big fights with thousands of items on the ground:** with about 160 players in one fight on 8 processors and 5,000 to 9,000 items lying there, the network threads are full. The ticks go on at nearly full speed, but packets wait, up to 25 seconds in a test, and some players lose the connection, cannot join or are still kicked for flying. This happened in all four fights of about 160 bots with this version (they shared the 8 processors with the server), and with Weft for 1.21.11. It got better within half a minute when the items were cleared. What counts is players times items: by default Paper 1.21.4 shows an item to everybody within 96 blocks, Paper 1.20.1 within 32. Lower values under `entity-tracking-range` in `spigot.yml` help, for example `misc: 32` and 48 for players, animals and monsters, and so does a larger `merge-radius` for items, such as 2.5. In a test with 60 bots the server then sent 44,247 packets per second instead of 240,665. Things and players are seen from less far away then. Not tried with 160 bots yet, and not compared with Paper 1.21.4 at that size. Paper 1.21.11 lost 80 of 160 bots in the same fight, at 3 ticks per second.
 - **`save-all flush` can stand still,** and after 60 seconds the watchdog stops the server. Seen once, with beta 5 on a very busy computer, seconds after the start of a new world; the server still saved and stopped in order. It did not happen again in 823 such saves, 536 of them with this version. The likely cause is in a library that Paper uses too: a task that gets another place in the queue can be overlooked until the next task comes. A small test with that library alone shows it.
 - **A plugin that unloads a world inside an event** can hang the server if that event came in the middle of unloading a chunk. Plain Paper hangs in the same way, also with one thread.
+- **Found by reading the code, never seen:** if a plugin writes its own data onto an entity in another place in the very moment in which that entity is saved, this one autosave can leave the entity out. The next save has it, so only a crash in between would show it. And an arrow, sand or TNT that flies more than about 190 blocks in one step into land that is taken out of the memory in the same moment can be lost.
+- **A line of Skript in the log:** "a trigger of Skript stays as it is" with an error below it. That part of a script then runs as on Paper, only not faster. Seen once, with Weft for 1.21.11, whose code is the same there.
 - **The cooldown of a Skript command:** if the variable that stores it has a local variable in its name, for example `cooldown storage: {cool::%{_x}%}`, a script can read a wrong elapsed or remaining time. `-Dweft.skript.code=false` avoids it. Found with Weft for 1.21.11 (60 of 1,416 lines of a test made for it), read in the code of this version.
 
 ## Checked for beta 4
