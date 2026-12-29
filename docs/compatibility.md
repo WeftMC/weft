@@ -89,7 +89,7 @@ What the clients showed in the end was compared with the server too: of 10,240 p
 
 What was run on Linux with the code of this release is in the notes of the release.
 
-**Weft's own tests:** 509 tests with the default settings, with all comparisons, with one thread and with everything switched off. None failed, but for one about how long two threads wait for each other: it fails now and then when the computer is busy, also without the last repairs. Tests of something that is switched off stand aside: 1 with the default settings, 7 with all comparisons, 53 with one thread and 179 with everything off.
+**Weft's own tests:** 509 tests with the default settings, with all comparisons, with one thread and with everything switched off. None failed, but for two about how long threads wait for each other: one fails now and then when the computer is busy, also without the last repairs, and the other failed once and passed when it was repeated. Tests of something that is switched off stand aside: 1 with the default settings, 7 with all comparisons, 53 with one thread and 179 with everything off.
 
 ### Which build
 
@@ -152,6 +152,7 @@ Other files, also newer ones of the same plugins, get no shortcuts and are left 
 - **An error of GrimAC with a shield:** once in an hour on Linux the log had a `NullPointerException` in `resolveBlockedDamage`. Probably GrimAC takes the shield down on another thread in the middle of a hit. The lines are Paper's, but it was not seen on Paper.
 - **Who gets on a boat, a cart or an animal** can miss his own turn in that one tick: 34 and 53 times in two minutes of a test that did such things without a break, on Paper twice.
 - **Found by reading the code, never seen:** if a plugin writes its own data onto an entity in another place in the very moment in which that entity is saved, this one autosave can leave the entity out. The next save has it, so only a crash in between would show it. And an arrow, sand or TNT that flies more than about 190 blocks in one step into land that is taken out of the memory in the same moment can be lost.
+- With Skript the log can say "a trigger of Skript stays as it is" with an error below it. That part of a script then runs as on Paper, only not faster. Seen once, with 1.21.11, whose code is the same there.
 - **Seen, not explained:** in long runs trial spawners in the End made 2,664 and 2,658 mobs, on Paper 1,580 and 2,060, in all short runs 267 on both. One of two spawners stops at some time. That was seen on Paper twice and with an earlier build of Weft once, and two runs a side say little.
 
 ## What plugins can notice
