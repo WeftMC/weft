@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.event.Cancellable;
@@ -194,21 +195,101 @@ public final class Steps {
     /**
      * A hit, from the question whether somebody can be hurt to his death: what it asks first (is he alive, has he been hit just now, what does he wear) has to be true still when his health is written.
      * It costs the area the one call that the event needs anyway, and those of his exhaustion and his death are part of it. All that it touches has gates: without listeners an area thread does the same itself.
-     * Who hits with his own hands and dies or leaves while his thread waits, by a listener for somebody else, hits nobody any more. An arrow does.
+     * What a listener for somebody else does while the thread waits counts: whoever hits and dies or is taken away meanwhile hits nobody any more, and nobody is hit who has been sent to another place, or by somebody who
+     * has. In Paper the hit would have come before that, or not at all. The end of a round is such an event: all fighters go back to the lobby, where a hit out of their arena would kill them once more.
      */
-    public static boolean hit(final DamageSource source, final BooleanSupplier step) {
+    public static boolean hit(final DamageSource source, final Entity target, final BooleanSupplier step) {
         final boolean[] result = new boolean[1];
-        final LivingEntity attacker = source.getDirectEntity() instanceof final LivingEntity living && living.isAlive() ? living : null; // a creeper that explodes counts as dead before
+        final Entity by = source.getDirectEntity();
+        final Stood attacker = by == null || by == target || !isThere(by) ? null : Stood.of(by); // TNT and a creeper have gone before they explode, an arrow if its own listener has removed it: they hit all the same
+        final Stood hurt = Stood.of(target);
         Lane.call(Here.now(), () -> {
-            if (attacker != null) {
-                Lane.reach(attacker);
-                if (!attacker.isAlive()) {
-                    return;
-                }
+            if ((attacker == null || attacker.isStill() && isThere(by)) && hurt.isStill()) {
+                result[0] = step.getAsBoolean();
             }
-            result[0] = step.getAsBoolean();
         }, source);
         return result[0];
+    }
+
+    /**
+     * A player takes something that lies there. If somebody else has killed him or sent him away while his thread waited, he takes nothing: at the end of a round all fighters are cleared and go back to the lobby, and what
+     * they were standing on in the arena stays there. The rest of what he has touched in this turn stays there too, see {@code Player.aiStep}. In Paper he would have taken it before that, or not at all.
+     * What his own listeners do with him changes nothing, as in Paper.
+     */
+    public static void touch(final Player player, final Entity thing, final Runnable step) {
+        final Stood stood = Stood.of(player);
+        final boolean alive = player.isAlive();
+        Lane.call(() -> {
+            if (player.isRemoved() || alive && !player.isAlive() || !stood.isStill()) {
+                player.weft$isSentAway = true;
+            } else if (!thing.isRemoved()) {
+                step.run();
+            }
+        });
+    }
+
+    private static boolean isThere(final Entity entity) {
+        return entity instanceof final LivingEntity living ? living.isAlive() : !entity.isRemoved();
+    }
+
+    /** Where somebody stood when the thread began to wait. */
+    private record Stood(Entity entity, Level level, Vec3 at) {
+
+        /** Nobody goes that far while a thread waits, in a team neither: he was sent there. */
+        private static final double FAR = 8.0 * 8.0;
+
+        static Stood of(final Entity entity) {
+            return new Stood(entity, entity.level(), entity.position());
+        }
+
+        /** Main thread: whether he is there still, or not far from it. */
+        boolean isStill() {
+            Lane.reach(this.entity);
+            return this.entity.level() == this.level && this.entity.position().distanceToSqr(this.at) <= FAR;
+        }
+    }
+
+    /** What is called while a mob takes an item: its event, for what it drops for that, and for whoever has thrown it. In the middle of all of them the item is in its hand and still in the world. */
+    private static final HandlerList[] OF_A_PICK_UP = {
+        org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList(), org.bukkit.event.entity.EntityDropItemEvent.getHandlerList(), org.bukkit.event.entity.EntitySpawnEvent.getHandlerList(),
+        com.destroystokyo.paper.event.entity.EntityAddToWorldEvent.getHandlerList(), org.bukkit.event.world.GenericGameEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList(),
+        com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent.getHandlerList(), org.bukkit.event.player.PlayerAdvancementDoneEvent.getHandlerList()
+    };
+
+    /** What is called for two animals or villagers that get a child, before both have an age again. */
+    private static final HandlerList[] OF_A_BIRTH = {
+        org.bukkit.event.entity.EntityBreedEvent.getHandlerList(), io.papermc.paper.event.entity.EntityFertilizeEggEvent.getHandlerList(), org.bukkit.event.player.PlayerStatisticIncrementEvent.getHandlerList(),
+        com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent.getHandlerList(), org.bukkit.event.player.PlayerAdvancementDoneEvent.getHandlerList()
+    };
+
+    /** What is called while a thing breaks that is no living entity, besides those of a hit: a frame, a painting, a cushion, a cart, a boat, an item. Between the first and the last of them it still has what falls out of it. */
+    private static final HandlerList[] OF_A_BREAK = {
+        org.bukkit.event.hanging.HangingBreakEvent.getHandlerList(), io.papermc.paper.event.entity.EntityBreakEvent.getHandlerList(), io.papermc.paper.event.player.PlayerItemFrameChangeEvent.getHandlerList(),
+        org.bukkit.event.vehicle.VehicleDamageEvent.getHandlerList(), org.bukkit.event.vehicle.VehicleDestroyEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList()
+    };
+
+    /** Whether the main thread has to do a hit on such a thing as a whole: two arrows, or two explosions, can come to it in the same tick. In front of the lambda. */
+    public static boolean isBroken() {
+        return isHit() || Lane.isCall() && isAnyHeard(OF_A_BREAK);
+    }
+
+    /** Whether the main thread has to let a mob take an item as a whole, because somebody listens to something in the middle of it. In front of the lambda. */
+    public static boolean isPickUp() {
+        return Lane.isCall() && isAnyHeard(OF_A_PICK_UP);
+    }
+
+    /** The same for a birth: somebody else could get a child with the same partner while the listeners run. */
+    public static boolean isBirth() {
+        return Lane.isCall() && isAnyHeard(OF_A_BIRTH);
+    }
+
+    private static boolean isAnyHeard(final HandlerList[] lists) {
+        for (final HandlerList listeners : lists) {
+            if (listeners.getRegisteredListeners().length != 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -269,7 +350,17 @@ public final class Steps {
         return entity == null || entity instanceof Player || !entity.valid || entity.isRemoved() ? null : entity;
     }
 
-    /** A place that an event is about, and what the area thread has seen there; what a piston moves beside it. */
+    /** Whether no listener has cancelled this event, but the place that it is about has changed while the area waited. For those who have to look at it once more, because nobody else will: a piston that does not move stands still. */
+    public static boolean isRefused(final Event event) {
+        final Here here = Lane.isCall() ? Here.orNull() : null;
+        if (here == null || here.refused != event) {
+            return false;
+        }
+        here.refused = null;
+        return true;
+    }
+
+    /** A place that an event is about, and what the area thread has seen there; what a piston moves, a tree or a sponge writes beside it. */
     record Ground(Level level, BlockPos pos, BlockState state, List<Ground> moved) {
 
         /** Main thread, when the turn of the event has come: whether somebody else has changed it while the area waited. */
@@ -285,7 +376,7 @@ public final class Steps {
             return false;
         }
 
-        /** What this event announces does not happen. */
+        /** What this event announces does not happen. See {@link #isRefused}. */
         void refuse(final Event event) {
             if (event instanceof final org.bukkit.event.block.BlockRedstoneEvent current) { // it can not be cancelled, and who calls it writes only if he gets what he has asked for
                 current.setNewCurrent(current.getOldCurrent());
@@ -304,14 +395,20 @@ public final class Steps {
     static @Nullable Ground ground(final Event event) {
         final org.bukkit.block.Block about;
         List<org.bukkit.block.Block> moved = List.of();
+        List<org.bukkit.block.BlockState> written = List.of();
         if (event instanceof final org.bukkit.event.block.BlockEvent of) { // what forms and what spreads are growing too
             about = event instanceof org.bukkit.event.block.BlockGrowEvent || event instanceof org.bukkit.event.block.BlockFadeEvent || event instanceof org.bukkit.event.block.BlockRedstoneEvent
                 || event instanceof org.bukkit.event.block.BlockIgniteEvent || event instanceof org.bukkit.event.block.BlockBurnEvent || event instanceof org.bukkit.event.block.BlockPistonEvent
-                || event instanceof org.bukkit.event.block.MoistureChangeEvent || event instanceof org.bukkit.event.block.FluidLevelChangeEvent || event instanceof org.bukkit.event.block.CauldronLevelChangeEvent || event instanceof org.bukkit.event.block.SpongeAbsorbEvent ? of.getBlock() : null;
+                || event instanceof org.bukkit.event.block.MoistureChangeEvent || event instanceof org.bukkit.event.block.FluidLevelChangeEvent || event instanceof org.bukkit.event.block.CauldronLevelChangeEvent || event instanceof org.bukkit.event.block.SpongeAbsorbEvent
+                || event instanceof io.papermc.paper.event.block.VaultChangeStateEvent ? of.getBlock() : null;
             if (event instanceof final org.bukkit.event.block.BlockPistonExtendEvent piston) {
                 moved = piston.getBlocks();
             } else if (event instanceof final org.bukkit.event.block.BlockPistonRetractEvent piston) {
                 moved = piston.getBlocks();
+            } else if (event instanceof final org.bukkit.event.block.SpongeAbsorbEvent sponge) {
+                written = sponge.getBlocks();
+            } else if (event instanceof final org.bukkit.event.block.BlockSpreadEvent spread) {
+                moved = List.of(spread.getSource()); // nothing grows from what has gone
             }
         } else if (event instanceof final org.bukkit.event.entity.EntityChangeBlockEvent of) {
             about = of.getBlock();
@@ -323,21 +420,42 @@ public final class Steps {
             about = of.getBlock();
         } else if (event instanceof final org.bukkit.event.world.StructureGrowEvent of) {
             about = of.getLocation().getBlock();
+            written = of.getBlocks();
         } else {
             about = null;
         }
         if (!(about instanceof final CraftBlock block) || !(block.getLevel() instanceof final Level level)) {
             return null;
         }
-        final List<Ground> also = moved.isEmpty() ? List.of() : new ArrayList<>(moved.size());
+        final org.bukkit.block.BlockFace to = event instanceof final org.bukkit.event.block.BlockPistonEvent piston && (!moved.isEmpty() || piston instanceof org.bukkit.event.block.BlockPistonExtendEvent) ? piston.getDirection() : null;
+        final List<Ground> also = to == null && moved.isEmpty() && written.isEmpty() ? List.of() : new ArrayList<>(2 * moved.size() + written.size() + 1);
+        if (event instanceof org.bukkit.event.block.BlockPistonExtendEvent) {
+            goes(also, level, block.getPosition(), to); // the head
+        }
         for (int i = 0; i < moved.size(); ++i) {
             final BlockPos pos = ((CraftBlock)moved.get(i)).getPosition();
             final BlockState state = level.getBlockState(pos);
-            if (state.getPistonPushReaction() != PushReaction.POPPED) { // those are looked at once more when they break
+            if (!(event instanceof org.bukkit.event.block.BlockPistonEvent) || state.getPistonPushReaction() != PushReaction.POPPED) { // those are looked at once more when they break
                 also.add(new Ground(level, pos, state, List.of()));
+                if (to != null) {
+                    goes(also, level, pos, to);
+                }
             }
         }
+        for (int i = 0; i < written.size(); ++i) { // the leaves of a tree, the water around a sponge: a chest that somebody else has put there meanwhile would be lost
+            final BlockPos pos = ((org.bukkit.craftbukkit.block.CraftBlockState)written.get(i)).getPosition();
+            also.add(new Ground(level, pos, level.getBlockState(pos), List.of()));
+        }
         return new Ground(level, block.getPosition(), level.getBlockState(block.getPosition()), also);
+    }
+
+    /** What a piston moves is written where it goes to, whatever stands there by then. What breaks there is looked at once more when it breaks. */
+    private static void goes(final List<Ground> also, final Level level, final BlockPos from, final org.bukkit.block.BlockFace to) {
+        final BlockPos pos = from.offset(to.getModX(), to.getModY(), to.getModZ());
+        final BlockState state = level.getBlockState(pos);
+        if (state.getPistonPushReaction() != PushReaction.POPPED) {
+            also.add(new Ground(level, pos, state, List.of()));
+        }
     }
 
     private static boolean isGone(final Container container) {

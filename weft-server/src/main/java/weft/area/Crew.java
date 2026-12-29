@@ -662,9 +662,9 @@ public final class Crew {
         final boolean parked = thread.parked;
         if (parked) {
             final long start = Picture.start();
+            if (WOKEN != null) WOKEN.increment(); // before it: whoever is woken may be done with everything before this thread goes on
             LockSupport.unpark(thread);
             Picture.end(Picture.Piece.WAKE, thread.index + 1, start);
-            if (WOKEN != null) WOKEN.increment();
         }
         return parked;
     }

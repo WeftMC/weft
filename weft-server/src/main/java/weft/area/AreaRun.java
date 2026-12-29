@@ -122,7 +122,7 @@ public final class AreaRun {
         final List<ServerLevel> whole = new ArrayList<>(0);
         ticked = 0;
         tickedAt = MinecraftServer.currentTick;
-        if (weft.Weft.VERIFY && Crew.areAway()) { // from the front of the last tick until here, with everything between the ticks
+        if (weft.Weft.VERIFY && Crew.areAway() && wokenBefore >= 0L) { // from the front of the last tick until here, with everything between the ticks
             weft.Verify.check("kinds.route.quiet", Crew.woken() == wokenBefore && Crew.parallelism() == 1 && !Crew.isHolding(), () -> "somebody was woken although there was nothing to share");
         }
         if (several && shared) {
@@ -160,12 +160,13 @@ public final class AreaRun {
             if (quiet && heard != null) {
                 others.addFirst(heard);
             }
+            final boolean firstQuiet = quiet && !Crew.areAway();
             if (quiet != Crew.areAway()) {
                 weft.world.TicketTurn.over(); // one of them can still be at those that run out
                 Crew.sendAway(quiet);
             }
             final boolean parallel = several && !quiet;
-            wokenBefore = quiet && weft.Weft.VERIFY ? Crew.woken() : 0L;
+            wokenBefore = !quiet || !weft.Weft.VERIFY ? 0L : firstQuiet ? -1L : Crew.woken(); // in the first one a helper may still be waking the next one for what it was woken for itself
             final List<Area> ofServerThread = Slate.isAnyLoud(levels) ? new ArrayList<>(Allot.takeLoud(others, Crew.parallelism())) : new ArrayList<>(0); // else the areas themselves are not looked at
             if (heard != null && !quiet) {
                 ofServerThread.addFirst(heard); // the others sleep when they are done with theirs
@@ -390,7 +391,7 @@ public final class AreaRun {
     /** The one in which nothing is left to share, from {@link #takeRouted} to the areas. Main thread. */
     @Nullable
     private static Area heard;
-    /** {@link Crew#woken} when they were sent away. */
+    /** {@link Crew#woken} at the front of a quiet tick, -1 in the first one of several: that one is not compared. */
     private static long wokenBefore;
     /** So many of the dearest areas are looked at. */
     private static final int MOST_ROUTED = 8;
@@ -968,7 +969,7 @@ public final class AreaRun {
         here.enter(area);
         final Tape tape = Tape.here();
         if (area.tape != tape) { // another thread has had it before
-            if (area.tape != null && !area.players.isEmpty()) {
+            if (area.tape != null) { // also without players of its own: somebody who has come in the middle of the tick is not in its list yet, and hears what happens here
                 Tape.handOver(area.tape);
             }
             area.tape = tape;

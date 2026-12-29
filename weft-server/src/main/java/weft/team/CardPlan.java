@@ -6,6 +6,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ReputationEventHandler;
@@ -146,8 +147,8 @@ final class CardPlan extends Plan {
                 }
                 final int state = this.stateOf(who);
                 this.known.add(target);
-                if (mob.isLeashed()) {
-                    this.known.add(mob.getLeashHolder());
+                if (leashHolder(mob) instanceof final Entity holder) {
+                    this.known.add(holder);
                 }
                 if ((kind.links >>> state & 1) != 0) {
                     Links.of(mob, this.known);
@@ -475,9 +476,9 @@ final class CardPlan extends Plan {
                     if (owned instanceof final Mob evoker) this.refer(turn, this.kinds[owner].targetOf(evoker), READ, own, member);
                 }
             }
-            if (mob.isLeashed()) {
+            if (leashHolder(mob) instanceof final Entity holder) {
                 Record.because(Record.LEASH);
-                this.refer(turn, mob.getLeashHolder(), READ, own, member);
+                this.refer(turn, holder, READ, own, member);
             }
             if ((kind.links >>> state & 1) != 0) {
                 Links.of(mob, member.known);
@@ -495,6 +496,13 @@ final class CardPlan extends Plan {
             this.refer(turn, Links.known(projectile.owner), WRITE, own, member); // an ender pearl keeps the chunks of its owner's list
             this.hitVillagers(turn, who, own, present, member);
         }
+    }
+
+    /** Not {@code getLeashHolder()}: since 26.x that asks the level for a client's holder first, on a server too, and a thread that makes a plan ahead must not ask the level for anything. */
+    @Nullable
+    private static Entity leashHolder(final Mob mob) {
+        final Leashable.LeashData lead = mob.getLeashData();
+        return lead == null ? null : lead.leashHolder;
     }
 
     /** If a villager dies the others that it sees hear of it, in the turn of whoever has killed it. */

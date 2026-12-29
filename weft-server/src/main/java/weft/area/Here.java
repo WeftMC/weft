@@ -84,6 +84,9 @@ public final class Here {
     /** Listeners have run for the turn that this area thread is at, see {@link weft.lane.Lane#endAction}. Written by the main thread while this one stands at the call, and by this one. */
     public volatile boolean speaks;
 
+    /** The event that was refused at the last call because its place had changed, see {@link weft.lane.Steps#isRefused}. Written by the main thread while this one stands at the call. */
+    public org.bukkit.event.@Nullable Event refused;
+
     /** This area thread runs a packet for the hands of a player, because nobody seems to listen to anything about them. See {@link weft.lane.Steps#isHands}. */
     public boolean hands;
 

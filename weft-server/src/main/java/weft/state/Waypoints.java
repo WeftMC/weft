@@ -90,7 +90,7 @@ public final class Waypoints {
         }
         this.catchUp();
         for (final Move move : moves) {
-            final String stale = move.manager.weft$stale(move.who);
+            final String stale = move.manager.weft$stale(move.who, move.receives);
             Verify.check("waypoints.once", stale == null, () -> stale);
         }
     }

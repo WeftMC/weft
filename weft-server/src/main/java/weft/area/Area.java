@@ -561,6 +561,20 @@ public final class Area {
         this.state = State.RUN;
     }
 
+    /**
+     * Main thread, when it answers the call of a turn: from now on that runs, and not only when its thread has noticed it. That can take long if the system has taken its core away, and what the listeners have answered
+     * holds until the turn has written it: if they came here for somebody else before that, he could take a block that is written back then. So the main thread gets the area at the next call or when the turn is over.
+     *
+     * @return false if the thread has to {@link #resume} by itself: in a team, where {@link Team#returned} does the same, and if the main thread keeps the area at rest for something else that it is in the middle of
+     */
+    public boolean answered() {
+        if (this.team != null || this.wanted) {
+            return false;
+        }
+        this.state = State.RUN;
+        return true;
+    }
+
     /** Whether the main thread may write here now, and may go on to do so if it {@link #want wants} the area. */
     public boolean isAtRest() {
         final State state = this.state;
@@ -767,6 +781,9 @@ public final class Area {
             this.unsorted = true;
             this.countFrom(from); // who comes after it gets a greater number, also if somebody has set the tick back
             this.level.weft$areas.disordered = true;
+            if (entity instanceof net.minecraft.world.entity.item.PrimedTnt && !AreaRun.isBeside()) {
+                this.level.weft$areas.slate.moveTnt(from, this, entity.tickCount);
+            }
         }
         if (from.tracked.remove(entity)) {
             this.tracked.add(entity);

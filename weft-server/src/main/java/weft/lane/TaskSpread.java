@@ -194,11 +194,24 @@ public final class TaskSpread {
     // ---- the script behind a task
 
     private static final String PERIODICAL = "ch.njol.skript.events.EvtPeriodical";
-    /** Of Skript 2.14.3 to 2.16.2: these classes are the same there. */
-    private static final Map<String, String> SKRIPT = Map.of(
-        "ch.njol.skript.events.EvtPeriodical", "c84df7bcfceeff66", "ch.njol.skript.lang.SkriptEvent", "162258ea05d9bec2",
-        "ch.njol.skript.lang.Trigger", "828e690378b7d9b4", "org.skriptlang.skript.lang.script.Script", "eb2608ae2c40b386",
-        "ch.njol.skript.config.Config", "0e9c221456602968"
+    /** The classes that are read here, by release. What is used of them is the same in all; only the reading of a script differs, in SkriptEvent. */
+    private static final List<Map<String, String>> SKRIPTS = List.of(
+        Map.of( // 2.10.0 to 2.11.0
+            "ch.njol.skript.events.EvtPeriodical", "b62d9fd25f3dc730", "ch.njol.skript.lang.SkriptEvent", "ca87c1f46a7b4350",
+            "ch.njol.skript.lang.Trigger", "3f0286423c7784cc", "org.skriptlang.skript.lang.script.Script", "4650511d1c957ad2",
+            "ch.njol.skript.config.Config", "8de41a3abdc8f0bc"),
+        Map.of( // 2.11.1 and 2.11.2
+            "ch.njol.skript.events.EvtPeriodical", "b62d9fd25f3dc730", "ch.njol.skript.lang.SkriptEvent", "ca87c1f46a7b4350",
+            "ch.njol.skript.lang.Trigger", "3f0286423c7784cc", "org.skriptlang.skript.lang.script.Script", "4650511d1c957ad2",
+            "ch.njol.skript.config.Config", "24837f18b01f5aac"),
+        Map.of( // 2.12.0 to 2.13.2
+            "ch.njol.skript.events.EvtPeriodical", "b62d9fd25f3dc730", "ch.njol.skript.lang.SkriptEvent", "96c1f30b82641e60",
+            "ch.njol.skript.lang.Trigger", "3f0286423c7784cc", "org.skriptlang.skript.lang.script.Script", "4650511d1c957ad2",
+            "ch.njol.skript.config.Config", "24837f18b01f5aac"),
+        Map.of( // 2.14.0 to 2.17.2
+            "ch.njol.skript.events.EvtPeriodical", "c84df7bcfceeff66", "ch.njol.skript.lang.SkriptEvent", "162258ea05d9bec2",
+            "ch.njol.skript.lang.Trigger", "828e690378b7d9b4", "org.skriptlang.skript.lang.script.Script", "eb2608ae2c40b386",
+            "ch.njol.skript.config.Config", "0e9c221456602968")
     );
 
     /** @param name the file, with its folder */
@@ -244,18 +257,21 @@ public final class TaskSpread {
     private static boolean isKnown(final ClassLoader loader) {
         if (knownSkript == null) {
             knownSkript = true;
-            for (final Map.Entry<String, String> known : SKRIPT.entrySet()) {
+            final List<Map<String, String>> left = new ArrayList<>(SKRIPTS);
+            for (final String name : SKRIPTS.get(0).keySet()) {
                 String sum = "missing";
-                try (InputStream in = loader.getResourceAsStream(known.getKey().replace('.', '/') + ".class")) {
+                try (InputStream in = loader.getResourceAsStream(name.replace('.', '/') + ".class")) {
                     if (in != null) {
                         sum = ClassSum.of(in.readAllBytes());
                     }
                 } catch (final java.io.IOException | RuntimeException e) {
                     sum = e.toString();
                 }
-                if (!sum.equals(known.getValue())) {
+                final String found = sum;
+                left.removeIf(known -> !found.equals(known.get(name)));
+                if (left.isEmpty()) {
                     knownSkript = false;
-                    LOGGER.warn("weft.tasks.spread does not know this Skript ({} {}), so it cannot tell which script a task belongs to.{}", known.getKey(), sum,
+                    LOGGER.warn("weft.tasks.spread does not know this Skript ({} {}), so it cannot tell which script a task belongs to.{}", name, sum,
                         EXCEPT.isEmpty() ? "" : " weft.tasks.spread.except does not work: all scripts stay where they are.");
                     break;
                 }

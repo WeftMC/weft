@@ -506,6 +506,7 @@ public final class PacketRound {
     /** The packets of an area, in the order in which they came. Whoever calls this runs it meanwhile. */
     private static void handle(final Here here, final Area area) {
         here.enter(area);
+        area.tape = Tape.here(); // the server thread notes it when it reaches the area. All tapes were noted before the round
         final TurnState state = TurnState.now();
         state.area = area.areaState();
         area.subTicks = Math.max(area.subTicks, area.level.weft$subTicks());

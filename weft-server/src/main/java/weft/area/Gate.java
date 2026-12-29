@@ -76,6 +76,17 @@ public final class Gate {
     }
 
     /**
+     * Before something is taken from an entity that somebody else can reach for in the same tick: an item, the value of an orb, what is in a frame, a child with a partner. {@link #writes} is enough where the
+     * order between two turns is known; here the turn also gets the write right first, for two that do not look at each other. Whoever calls this looks behind it whether it is still there.
+     */
+    public static void takes(final Entity entity, final Cause cause) {
+        if (Areas.isAsking()) {
+            outsideNow(Cause.ENTITY_LISTS);
+        }
+        writes(entity, cause);
+    }
+
+    /**
      * Before something happens to an entity, the turn's own or another one, that others notice: damage, a rider, a teleport, its death. In an area the same as {@link #writes}. In
      * a team it can end the plan for this entity.
      */
