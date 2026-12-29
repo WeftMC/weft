@@ -1,0 +1,137 @@
+package weft.net;
+
+import io.netty.channel.Channel;
+import io.netty.channel.EventLoop;
+import io.netty.util.concurrent.SingleThreadEventExecutor;
+import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.Nullable;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import weft.Switch;
+import weft.Verify;
+
+/**
+ * Hands packets that are not flushed yet to the event loop without waking it up. During a tick the server suspends
+ * flushing, so nothing sent then can reach the socket before the flush at the end of the tick, and that flush does wake
+ * the loop. Waking it for every packet costs the main thread about a microsecond each time.
+ *
+ * <p>One per {@link net.minecraft.network.Connection}. The tasks, their queue and their order stay the same.</p>
+ */
+public final class LazySend {
+
+    public static final Switch SWITCH = Switch.of("lazysend", true);
+
+    /**
+     * After this many packets the loop is woken up anyway: with many viewers a tick produces thousands of packets, and
+     * the network threads should encode them while the tick is still running.
+     */
+    private static final int WAKE_EVERY = 48;
+
+    // Only the thread that ticks the player sends without flushing, so only that one uses these.
+    private Channel channel;
+    private SingleThreadEventExecutor loop; // null if the channel is not Netty's own
+    private int sinceWake;
+
+    // verify only
+    private int sent; // main thread
+    private int written; // event loop
+    private final BooleanSupplier isOpen;
+
+    /** @param isOpen whether what is written reaches somebody. Asked on the event loop, and once it is false it stays so */
+    public LazySend(final BooleanSupplier isOpen) {
+        this.isOpen = isOpen;
+    }
+
+    /**
+     * Runs the task on the event loop, after everything that was handed over before.
+     *
+     * @param packet what the task writes, null for a batch of small packets
+     * @param wake   whether the loop has to start on it now. Always if the calling thread is not the one that ticks the player
+     */
+    public void execute(final Channel channel, @Nullable final Packet<?> packet, final boolean wake, final Runnable task) {
+        if (wake || !SWITCH.on() || !this.mayDelay(channel, packet)) {
+            if (weft.lane.PluginCount.ON) weft.lane.PluginCount.hand(channel, task); else // Weft - lane - count what plugins do
+            channel.eventLoop().execute(task);
+        } else {
+            this.loop.lazyExecute(task);
+        }
+    }
+
+    /**
+     * Main thread: hands over a flush.
+     *
+     * @return the event loop if it has to be woken up
+     */
+    @Nullable
+    public EventLoop flush(final Channel channel, final Runnable flush) {
+        final Runnable task = weft.Weft.VERIFY ? this.verifyFlush(flush) : flush;
+        if (!SWITCH.on() || !this.isLazy(channel)) {
+            channel.eventLoop().execute(task);
+            return null;
+        }
+        this.loop.lazyExecute(task);
+        return (EventLoop) this.loop;
+    }
+
+    private boolean isLazy(final Channel channel) {
+        if (channel != this.channel) {
+            this.loop = StockPipeline.isStockChannel(channel) ? (SingleThreadEventExecutor) channel.eventLoop() : null;
+            this.channel = channel;
+        }
+        return this.loop != null;
+    }
+
+    private boolean mayDelay(final Channel channel, @Nullable final Packet<?> packet) {
+        final boolean lazy = this.isLazy(channel);
+        // Chunks are expensive to encode and compress, start on them at once.
+        if (++this.sinceWake >= WAKE_EVERY || packet instanceof ClientboundLevelChunkWithLightPacket) {
+            this.sinceWake = 0;
+            return false;
+        }
+        return lazy;
+    }
+
+    /** Verify mode, main thread: the number of the packet that is being sent. */
+    int number() {
+        return ++this.sent;
+    }
+
+    // Weft start - heavy
+    private boolean gaps; // a plugin may drop packets on the way to the event loop
+
+    /** Verify mode, the thread that ticks the player: the same for {@link #writtenIfNumbered}. */
+    public int numberFor(final boolean gaps) {
+        this.gaps |= gaps;
+        weft.compat.protocollib.Round.interrupt(); // what is on its way there comes first and has the smaller number
+        return this.number();
+    }
+
+    public void writtenIfNumbered(final int number) {
+        if (number != 0) {
+            this.written(number);
+        }
+    }
+    // Weft end - heavy
+
+    /** Verify mode, event loop: this packet is written now, which must happen in the order in which they were sent. */
+    void written(final int number) {
+        final int before = this.written;
+        if (!this.isOpen.getAsBoolean()) {
+            // Nobody gets it. An event loop that has no connection left is not told of the tape of an area when the server thread reaches that one (TapeReader.mayHaveConnections), and reads it after
+            // the server's own: the packets for somebody who has just been kicked come in another order then, and are dropped
+            this.written = Math.max(number, before);
+            return;
+        }
+        this.written = this.gaps ? Math.max(number, before) : before + 1; // Weft - heavy: gaps
+        Verify.check("lazysend.order", this.gaps ? number > before : number == before + 1, () -> "packet " + number + " is written after number " + before);
+    }
+
+    /** Verify mode, main thread: a flush must find every packet sent before it already written. */
+    public Runnable verifyFlush(final Runnable flush) {
+        final int expected = this.sent;
+        return () -> {
+            Verify.check("lazysend.flush", this.gaps || !this.isOpen.getAsBoolean() || this.written - expected >= 0, () -> (expected - this.written) + " packets missing at the flush");
+            flush.run();
+        };
+    }
+}
