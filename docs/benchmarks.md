@@ -81,7 +81,7 @@ On by default since beta 4 with 4 or more processors.
 | 250 players in a town and a plugin that sees every packet, network threads (earlier build) | 1.64 / 1.57 cores | **0.68 / 0.68 cores** |
 | 100 players join the PvP field, longest tick (six runs) | 212 to 391 ms | 199 to 351 ms |
 
-- **PvP: 170 fighters were held in all 16 runs, 200 in 11 of 16.** "Held" means 20 ticks per second and 95% of the answers within 0.25 seconds. In the other five runs it was 0.26 to 0.43 seconds, still at 20 ticks per second. All 4 processors are full then, and the bots run on them too.
+- **PvP: 170 fighters were held in all 16 runs, 200 in 11 of 16.** "Held" means 20 ticks per second and 95% of the answers within 0.25 seconds. In the other five runs it was 0.26 to 0.43 seconds, still at 20 ticks per second. All 4 processors are full then, and the bots run on them too. Only 90 to 570 items lay on the ground. With thousands of them the network threads are full earlier, see [Known and open](compatibility.md#known-and-open).
 - **400 players in a town and a plugin that sees every packet** (Mac, one run each): the network threads took 0.66 cores, beta 3 and Paper's code 1.42.
 
 ## Beta 3 against beta 2
