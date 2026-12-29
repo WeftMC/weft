@@ -32,7 +32,7 @@ Repairs only. There are no new features and no new settings. Most of these fault
 
 All of these are rare or hard to notice. Most of them need several tick threads, and `one-thread=true` avoids those.
 
-- **Zombies far from all players** wake up about a tenth less often than on Paper. For cows it is about 5 percent.
+- **Zombies far from all players** wake up about a tenth less often than on Paper. For cows it is 5 to 12 percent.
 - **Somebody who really flies** and also fills his network thread is thrown out up to 30 seconds later than on Paper.
 - **Fights with about 130 or more real players,** with network threads that are full, were not tried. The kick for flying was tested with threads that were filled on purpose.
 - **Two silverfish** that go into the same stone in the same tick: one of them is gone. **A villager** can use up a second seed if another one has just planted the same field.
