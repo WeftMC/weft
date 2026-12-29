@@ -1,0 +1,52 @@
+--- a/net/minecraft/world/level/storage/DimensionDataStorage.java
++++ b/net/minecraft/world/level/storage/DimensionDataStorage.java
+@@ -12,7 +_,6 @@
+ import java.nio.file.Files;
+ import java.nio.file.Path;
+ import java.util.ArrayList;
+-import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Optional;
+@@ -38,7 +_,7 @@
+ 
+ public class DimensionDataStorage implements AutoCloseable {
+     private static final Logger LOGGER = LogUtils.getLogger();
+-    public final Map<SavedDataType<?>, Optional<SavedData>> cache = new HashMap<>();
++    public final Map<SavedDataType<?>, Optional<SavedData>> cache = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state - maps of all levels are here. Only one thread reads or makes a file's data
+     private final DataFixer fixerUpper;
+     private final HolderLookup.Provider registries;
+     private final Path dataFolder;
+@@ -58,7 +_,9 @@
+         T savedData = this.get(type);
+         if (savedData != null) {
+             return savedData;
+-        } else {
++        } else synchronized (this) { // Weft - state
++            savedData = this.get(type); // Weft - state
++            if (savedData != null) return savedData; // Weft - state
+             T savedData1 = (T)type.constructor().get();
+             this.set(type, savedData1);
+             return savedData1;
+@@ -67,7 +_,9 @@
+ 
+     public <T extends SavedData> @Nullable T get(SavedDataType<T> type) {
+         Optional<SavedData> optional = this.cache.get(type);
+-        if (optional == null) {
++        if (optional == null) synchronized (this) { // Weft - state
++            optional = this.cache.get(type); // Weft - state
++            if (optional != null) return (T)optional.orElse(null); // Weft - state
+             optional = Optional.ofNullable(this.readSavedData(type));
+             this.cache.put(type, optional);
+         }
+@@ -180,8 +_,10 @@
+         Map<SavedDataType<?>, CompoundTag> map = new Object2ObjectArrayMap<>();
+         RegistryOps<Tag> registryOps = this.registries.createSerializationContext(NbtOps.INSTANCE);
+         this.cache.forEach((savedDataType, optional) -> optional.filter(SavedData::isDirty).ifPresent(savedData -> {
++            synchronized (savedData) { // Weft - state - the areas may write into it, and what is written after this has to be dirty again
+             map.put(savedDataType, this.encodeUnchecked(savedDataType, savedData, registryOps));
+             savedData.setDirty(false);
++            } // Weft - state
+         }));
+         return map;
+     }

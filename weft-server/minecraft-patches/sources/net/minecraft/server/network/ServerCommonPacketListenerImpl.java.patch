@@ -1,0 +1,121 @@
+--- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
+@@ -260,6 +_,22 @@
+         this.disconnect(DISCONNECT_UNEXPECTED_QUERY, io.papermc.paper.connection.DisconnectionReason.INVALID_COOKIE); // Paper - kick event cause
+     }
+ 
++    // Weft start - team
++    /** Whether {@link #keepConnectionAlive} would do nothing now. */
++    protected final boolean weft$isAliveAtRest() {
++        if (this.closed) {
++            return Util.getMillis() - this.closedListenerTime < 15000L;
++        }
++        if (this.processedDisconnect) {
++            return true;
++        }
++        final long now = System.nanoTime();
++        final io.papermc.paper.util.KeepAlive.PendingKeepAlive oldest = this.keepAlive.pendingKeepAlives.peek();
++        return now - this.keepAlive.lastKeepAliveTx < java.util.concurrent.TimeUnit.SECONDS.toNanos(1L)
++            && (oldest == null || now - oldest.txTimeNS() <= java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(KEEPALIVE_LIMIT));
++    }
++    // Weft end - team
++
+     protected void keepConnectionAlive() {
+         Profiler.get().push("keepAlive");
+         long millis = Util.getMillis();
+@@ -298,12 +_,61 @@
+         }
+     }
+ 
++    // Weft start - one task per player for tracker packets
++    /** Main thread: whether {@link #send} passes a packet on, but does not flush it. */
++    public final boolean weft$sendsWithoutFlush() {
++        return this.weft$isSuspended() && !this.processedDisconnect;
++    }
++
++    // Weft - areas - to suspend everybody without going to everybody: a number that grows with each tick, or 0. Who has resumed since then has the same
++    private static volatile int weft$suspendedAt;
++    private static int weft$suspensions;
++    private volatile int weft$resumedAt;
++
++    /** {@link #suspendFlushing} for all players. Each of them needs {@link #resumeFlushing} before {@link #weft$endSuspension}. Main thread. */
++    public static void weft$suspendAll() {
++        weft$suspendedAt = ++weft$suspensions == 0 ? ++weft$suspensions : weft$suspensions;
++    }
++
++    public static void weft$endSuspension() {
++        weft$suspendedAt = 0;
++    }
++
++    private boolean weft$isSuspended() {
++        final int since = weft$suspendedAt;
++        return this.suspendFlushingOnServerThread || since != 0 && since != this.weft$resumedAt && this instanceof ServerGamePacketListenerImpl;
++    }
++    // Weft end - one task per player for tracker packets
++
++    // Weft start - tape
++    /** {@link #resumeFlushing} without the flush. False if nobody else will do that. */
++    public final boolean weft$resumesWithTape() {
++        if (this.getClass() != ServerGamePacketListenerImpl.class || !weft.net.Tape.flushes(this.connection)) {
++            return false;
++        }
++        this.suspendFlushingOnServerThread = false;
++        this.weft$resumedAt = weft$suspendedAt; // Weft - areas
++        return true;
++    }
++
++    /** Any thread: whether {@link #weft$endSuspension} is enough for him, because he is flushed with all others when the tick is over. */
++    protected final boolean weft$isFlushedWithTape() {
++        return !this.suspendFlushingOnServerThread && weft.net.Tape.flushes(this.connection);
++    }
++    // Weft end - tape
++
++    /** Null for somebody who is in no level yet. */
++    private net.minecraft.server.level.@Nullable ServerPlayer weft$player() { // Weft - areas
++        return this instanceof final ServerGamePacketListenerImpl game ? game.player : null;
++    }
++
+     public void suspendFlushing() {
+         this.suspendFlushingOnServerThread = true;
+     }
+ 
+     public void resumeFlushing() {
+         this.suspendFlushingOnServerThread = false;
++        this.weft$resumedAt = weft$suspendedAt; // Weft - areas
+         this.connection.flushChannel();
+     }
+ 
+@@ -312,6 +_,7 @@
+     }
+ 
+     public void send(Packet<?> packet, @Nullable ChannelFutureListener sendListener) {
++        if (weft.Weft.VERIFY) weft.kinds.KindThread.verifyNotHere("a packet"); // Weft - chunk loaders ahead of the tick
+         // CraftBukkit start
+         if (packet == null || this.processedDisconnect) { // Spigot
+             return;
+@@ -323,9 +_,16 @@
+             this.close();
+         }
+ 
+-        boolean flag = !this.suspendFlushingOnServerThread || !this.server.isSameThread();
++        boolean flag = !this.weft$isSuspended() || !weft.area.Here.owns(this.weft$player()); // Weft - areas
+ 
+         try {
++            // Weft start - flush rule between ticks
++            if (flag && sendListener == null && !this.weft$isSuspended() && weft.net.News.SWITCH.on() && weft.area.Here.onServerThread() && !packet.isTerminal() && weft.net.News.mayWait(this)) {
++                this.connection.send(packet, weft.net.News.WAITS, false);
++                weft.net.News.add(this.connection, packet);
++                return;
++            }
++            // Weft end - flush rule between ticks
+             this.connection.send(packet, sendListener, flag);
+         } catch (Throwable var7) {
+             CrashReport crashReport = CrashReport.forThrowable(var7, "Sending packet");
+@@ -351,6 +_,7 @@
+         if (this.processedDisconnect) {
+             return;
+         }
++        if (weft.area.Here.onAreaThread()) { weft.lane.Lane.call(weft.area.Here.now(), () -> this.disconnect(disconnectionDetails)); return; } // Weft - lane - Waitable would wait for a queue that nobody reads now
+         if (!this.cserver.isPrimaryThread()) {
+             org.bukkit.craftbukkit.util.Waitable waitable = new org.bukkit.craftbukkit.util.Waitable() {
+                 @Override

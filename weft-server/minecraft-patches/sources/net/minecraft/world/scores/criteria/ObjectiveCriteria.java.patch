@@ -1,0 +1,26 @@
+--- a/net/minecraft/world/scores/criteria/ObjectiveCriteria.java
++++ b/net/minecraft/world/scores/criteria/ObjectiveCriteria.java
+@@ -12,10 +_,11 @@
+ import net.minecraft.resources.Identifier;
+ import net.minecraft.stats.StatType;
+ import net.minecraft.util.StringRepresentable;
++import org.jspecify.annotations.Nullable;
+ 
+ public class ObjectiveCriteria {
+     private static final Map<String, ObjectiveCriteria> CUSTOM_CRITERIA = Maps.newHashMap();
+-    public static final Map<String, ObjectiveCriteria> CRITERIA_CACHE = Maps.newHashMap();
++    public static final Map<String, ObjectiveCriteria> CRITERIA_CACHE = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state - each new statistic adds itself, see StatType
+     public static final Codec<ObjectiveCriteria> CODEC = Codec.STRING
+         .comapFlatMap(
+             string -> byName(string).map(DataResult::success).orElse(DataResult.error(() -> "No scoreboard criteria with name: " + string)),
+@@ -68,6 +_,10 @@
+         registerCustom("killedByTeam." + ChatFormatting.YELLOW.getName()),
+         registerCustom("killedByTeam." + ChatFormatting.WHITE.getName())
+     };
++    // Weft start - boards by criterion
++    /** The boards that count this, null for none. Replaced as a whole. */
++    public volatile weft.player.BoardIndex.@Nullable Entry[] weft$boards;
++    // Weft end - boards by criterion
+     private final String name;
+     private final boolean readOnly;
+     private final ObjectiveCriteria.RenderType renderType;

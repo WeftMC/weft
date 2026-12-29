@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/ChorusFlowerBlock.java
++++ b/net/minecraft/world/level/block/ChorusFlowerBlock.java
+@@ -68,6 +_,7 @@
+         if (level.isEmptyBlock(blockPos) && blockPos.getY() <= level.getMaxY()) {
+             int ageValue = state.getValue(AGE);
+             if (ageValue < 5) {
++                if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockSpreadEvent.getHandlerList(), org.bukkit.event.block.BlockGrowEvent.getHandlerList())) { weft.lane.Steps.atBlock(level, pos, this, () -> { this.randomTick(level.getBlockState(pos), level, pos, random); return true; }); return; } // Weft - lane - nobody else may take it between the event of the place beside it and its own end
+                 boolean flag = false;
+                 boolean flag1 = false;
+                 BlockState blockState = level.getBlockState(pos.below());

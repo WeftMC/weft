@@ -1,0 +1,38 @@
+--- a/net/minecraft/world/level/block/SaplingBlock.java
++++ b/net/minecraft/world/level/block/SaplingBlock.java
+@@ -25,7 +_,7 @@
+     public static final IntegerProperty STAGE = BlockStateProperties.STAGE;
+     private static final VoxelShape SHAPE = Block.column(12.0, 0.0, 12.0);
+     protected final TreeGrower treeGrower;
+-    public static @javax.annotation.Nullable org.bukkit.TreeType treeType; // CraftBukkit
++    public static @javax.annotation.Nullable org.bukkit.TreeType treeType; // CraftBukkit // Weft - state - no longer used, see TurnState
+ 
+     @Override
+     public MapCodec<? extends SaplingBlock> codec() {
+@@ -55,18 +_,18 @@
+             level.setBlock(pos, state.cycle(STAGE), Block.UPDATE_NONE);
+         } else {
+             // CraftBukkit start
+-            if (level.captureTreeGeneration) {
++            if (level.weft$capturesTree()) { // Weft - state
+                 this.treeGrower.growTree(level, level.getChunkSource().getGenerator(), pos, state, random);
+             } else {
+-                level.captureTreeGeneration = true;
++                level.weft$captureTree(true); // Weft - state
+                 this.treeGrower.growTree(level, level.getChunkSource().getGenerator(), pos, state, random);
+-                level.captureTreeGeneration = false;
+-                if (!level.capturedBlockStates.isEmpty()) {
+-                    org.bukkit.TreeType treeType = SaplingBlock.treeType;
+-                    SaplingBlock.treeType = null;
++                level.weft$captureTree(false); // Weft - state
++                if (!level.weft$capturedStates().isEmpty()) { // Weft - state
++                    org.bukkit.TreeType treeType = weft.state.TurnState.now().treeType;
++                    weft.state.TurnState.now().treeType = null;
+                     org.bukkit.Location location = org.bukkit.craftbukkit.util.CraftLocation.toBukkit(pos, level);
+-                    java.util.List<org.bukkit.block.BlockState> blocks = new java.util.ArrayList<>(level.capturedBlockStates.values());
+-                    level.capturedBlockStates.clear();
++                    java.util.List<org.bukkit.block.BlockState> blocks = new java.util.ArrayList<>(level.weft$capturedStates().values()); // Weft - state
++                    level.weft$capturedStates().clear(); // Weft - state
+                     org.bukkit.event.world.StructureGrowEvent event = null;
+                     if (treeType != null) {
+                         event = new org.bukkit.event.world.StructureGrowEvent(location, treeType, false, null, blocks);

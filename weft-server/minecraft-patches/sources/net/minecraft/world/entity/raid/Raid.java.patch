@@ -1,0 +1,118 @@
+--- a/net/minecraft/world/entity/raid/Raid.java
++++ b/net/minecraft/world/entity/raid/Raid.java
+@@ -202,7 +_,8 @@
+         return this.totalHealth;
+     }
+ 
+-    public Set<Raider> getAllRaiders() {
++    // Weft - state - synchronized
++    public synchronized Set<Raider> getAllRaiders() {
+         Set<Raider> set = Sets.newHashSet();
+ 
+         for (Set<Raider> set1 : this.groupRaiderMap.values()) {
+@@ -418,7 +_,7 @@
+                         for (UUID uuid : this.heroesOfTheVillage) {
+                             Entity entity = level.getEntity(uuid);
+                             if (entity instanceof LivingEntity livingEntity && !entity.isSpectator()) {
+-                                livingEntity.addEffect(new MobEffectInstance(MobEffects.HERO_OF_THE_VILLAGE, 48000, this.raidOmenLevel - 1, false, false, true));
++                                weft.lane.PluginTurns.on(livingEntity, () -> livingEntity.addEffect(new MobEffectInstance(MobEffects.HERO_OF_THE_VILLAGE, 48000, this.raidOmenLevel - 1, false, false, true))); // Weft - lane
+                                 if (livingEntity instanceof ServerPlayer serverPlayer) {
+                                     serverPlayer.awardStat(Stats.RAID_WIN);
+                                     CriteriaTriggers.RAID_WIN.trigger(serverPlayer);
+@@ -609,10 +_,12 @@
+     }
+ 
+     public void updateBossbar() {
++        weft.area.Gate.outside(weft.area.Cause.RAID); // Weft - areas
+         this.raidEvent.setProgress(Mth.clamp(this.getHealthOfLivingRaiders() / this.totalHealth, 0.0F, 1.0F));
+     }
+ 
+-    public float getHealthOfLivingRaiders() {
++    // Weft - state - synchronized
++    public synchronized float getHealthOfLivingRaiders() {
+         float f = 0.0F;
+ 
+         for (Set<Raider> set : this.groupRaiderMap.values()) {
+@@ -628,11 +_,14 @@
+         return this.raidCooldownTicks == 0 && (this.groupsSpawned < this.numGroups || this.shouldSpawnBonusGroup()) && this.getTotalRaidersAlive() == 0;
+     }
+ 
+-    public int getTotalRaidersAlive() {
++    // Weft - state - synchronized
++    public synchronized int getTotalRaidersAlive() {
+         return this.groupRaiderMap.values().stream().mapToInt(Set::size).sum();
+     }
+ 
+     public void removeFromRaid(ServerLevel level, Raider raider, boolean wanderedOutOfRaid) {
++        weft.area.Gate.outside(weft.area.Cause.RAID); // Weft - areas
++        synchronized (this) { // Weft - state - after the gate, which may wait
+         Set<Raider> set = this.groupRaiderMap.get(raider.getWave());
+         if (set != null) {
+             boolean flag = set.remove(raider);
+@@ -646,6 +_,7 @@
+                 this.setDirty(level);
+             }
+         }
++        } // Weft - state
+     }
+ 
+     private void setDirty(ServerLevel level) {
+@@ -671,7 +_,8 @@
+         return itemStack;
+     }
+ 
+-    public @Nullable Raider getLeader(int wave) {
++    // Weft - state - synchronized
++    public synchronized @Nullable Raider getLeader(int wave) {
+         return this.groupToLeaderMap.get(wave);
+     }
+ 
+@@ -710,6 +_,8 @@
+     }
+ 
+     public boolean addWaveMob(ServerLevel level, int wave, Raider raider, boolean isRecruited) {
++        weft.area.Gate.outside(weft.area.Cause.RAID); // Weft - areas
++        synchronized (this) { // Weft - state
+         this.groupRaiderMap.computeIfAbsent(wave, integer -> Sets.newHashSet());
+         Set<Raider> set = this.groupRaiderMap.get(wave);
+         Raider raider1 = null;
+@@ -733,17 +_,22 @@
+ 
+         this.updateBossbar();
+         this.setDirty(level);
++        } // Weft - state
+         return true;
+     }
+ 
+     public void setLeader(int wave, Raider raider) {
++        weft.area.Gate.outside(weft.area.Cause.RAID); // Weft - areas
++        synchronized (this) { // Weft - state
+         this.groupToLeaderMap.put(wave, raider);
++        } // Weft - state
+         raider.setItemSlot(EquipmentSlot.HEAD, getOminousBannerInstance(raider.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN)));
+         raider.setDropChance(EquipmentSlot.HEAD, 2.0F);
+     }
+ 
+     public void removeLeader(int wave) {
+-        this.groupToLeaderMap.remove(wave);
++        weft.area.Gate.outside(weft.area.Cause.RAID); // Weft - areas
++        synchronized (this) { this.groupToLeaderMap.remove(wave); } // Weft - state
+     }
+ 
+     public BlockPos getCenter() {
+@@ -818,11 +_,13 @@
+     }
+ 
+     public void addHeroOfTheVillage(Entity player) {
+-        this.heroesOfTheVillage.add(player.getUUID());
++        weft.area.Gate.outside(weft.area.Cause.RAID); // Weft - areas
++        synchronized (this) { this.heroesOfTheVillage.add(player.getUUID()); } // Weft - state
+     }
+ 
+     // CraftBukkit start - a method to get all raiders
+-    public java.util.Collection<Raider> getRaiders() {
++    // Weft - state - synchronized
++    public synchronized java.util.Collection<Raider> getRaiders() {
+         return this.groupRaiderMap.values().stream().flatMap(Set::stream).collect(java.util.stream.Collectors.toSet());
+     }
+     // CraftBukkit end

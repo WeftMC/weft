@@ -1,0 +1,173 @@
+--- a/net/minecraft/world/level/block/state/BlockBehaviour.java
++++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
+@@ -451,6 +_,56 @@
+         private VoxelShape[] occlusionShapesByFace;
+         private boolean propagatesSkylightDown;
+         private int lightBlock;
++        // Weft start - block state flags
++        /**
++         * True proves that {@link #isRedstoneConductor} and {@link #isCollisionShapeFullBlock} are true in every level and at
++         * every position. False for soul sand and mud: they conduct, but are not a full cube.
++         */
++        public boolean weft$alwaysConductor;
++        /** An entity inside this block has no effect. Not lava; but the fire tag has to be checked too, it can change. */
++        public boolean weft$passiveInside;
++        /** The collision shape is the whole block, for everybody and everywhere. */
++        public boolean weft$fullCube;
++        // Weft end - block state flags
++        public weft.ai.@Nullable StateFacts weft$facts; // Weft - block state facts - read it with StateFacts.of
++        public int weft$growth = -1; // Weft - live ticks - what this state means for ticking blocks around it, only for LiveTicks
++        public int weft$light; // Weft - light of new chunks - what light does here, 0 not asked yet, only for LightRows
++        public int weft$surroundings = -1; // Weft - surroundings - the kind of this state, only for the class of that name
++        // Weft start - spawn walk
++        private byte weft$floor; // 0 not asked yet, 1 for no entity type, 2 maybe for some
++
++        /** False proves that {@link #isValidSpawn} is false for every entity type, in every level and at every position. Any thread: all find the same. */
++        public final boolean weft$maybeFloor() {
++            if (this.weft$floor == 0) {
++                // the server's own predicates ask for the entity type, the light emission and the top face, which is constant if there is a cache
++                final boolean maybe = this.cache == null || !weft.entity.ClassInfo.isVanilla(this.getBlock().properties.isValidSpawn.getClass())
++                    || net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.stream().anyMatch(type -> this.isValidSpawn(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, type));
++                this.weft$floor = (byte)(maybe ? 2 : 1);
++            }
++            return this.weft$floor == 2;
++        }
++        // Weft end - spawn walk
++        // Weft start - faces of veins and lichen
++        private int weft$faces; // 0 not asked yet
++
++        /** See {@link weft.worldgen.Faces}. */
++        public final int weft$faces() {
++            final int faces = this.weft$faces;
++            return faces != 0 ? faces : (this.weft$faces = weft.worldgen.Faces.describe(this.asState(), this.cache != null));
++        }
++        // Weft end - faces of veins and lichen
++
++        // Weft start - points of interest
++        private byte weft$poi; // 0 not asked yet, 1 no, 2 yes; the types are registered before there is a world
++
++        public final boolean weft$hasPoi() {
++            byte poi = this.weft$poi; // read once: several generation threads ask
++            if (poi == 0) {
++                this.weft$poi = poi = (byte)(net.minecraft.world.entity.ai.village.poi.PoiTypes.hasPoi(this.asState()) ? 2 : 1);
++            }
++            return poi == 2;
++        }
++        // Weft end - points of interest
+ 
+         // Paper start - rewrite chunk system
+         private boolean isConditionallyFullOpaque;
+@@ -472,6 +_,12 @@
+         private VoxelShape constantCollisionShape;
+ 
+         private static void initCaches(final VoxelShape shape, final boolean neighbours) {
++            // Weft start - shared shapes
++            if (weft.state.SharedShapes.SWITCH.enabled()) {
++                weft.state.SharedShapes.fill(shape, neighbours);
++                return;
++            }
++            // Weft end - shared shapes
+             ((ca.spottedleaf.moonrise.patches.collisions.shape.CollisionVoxelShape)shape).moonrise$isFullBlock();
+             ((ca.spottedleaf.moonrise.patches.collisions.shape.CollisionVoxelShape)shape).moonrise$occludesFullBlock();
+             shape.toAabbs();
+@@ -549,8 +_,15 @@
+         private org.bukkit.craftbukkit.block.data.@Nullable CraftBlockData cachedCraftBlockData;
+ 
+         public org.bukkit.craftbukkit.block.data.CraftBlockData createCraftBlockData() {
+-            if (this.cachedCraftBlockData == null) this.cachedCraftBlockData = org.bukkit.craftbukkit.block.data.CraftBlockData.createData(this.asState());
+-            return (org.bukkit.craftbukkit.block.data.CraftBlockData) this.cachedCraftBlockData.clone();
++            // Weft start - state - several threads may ask first, and whoever sees the data has to see what is in it
++            org.bukkit.craftbukkit.block.data.CraftBlockData data = this.cachedCraftBlockData;
++            if (data == null) {
++                data = org.bukkit.craftbukkit.block.data.CraftBlockData.createData(this.asState());
++                java.lang.invoke.VarHandle.releaseFence();
++                this.cachedCraftBlockData = data;
++            }
++            return (org.bukkit.craftbukkit.block.data.CraftBlockData) data.clone();
++            // Weft end - state
+         }
+         // Paper end - Perf: impl cached craft block data, lazy load to fix issue with loading at the wrong time
+ 
+@@ -634,6 +_,19 @@
+                 }
+             }
+             // Paper end - optimise collisions
++            // Weft start - block state flags
++            // Without a cache the shape depends on the position. The server's own predicates are "never", "always" and the default,
++            // which returns a constant from the cache; one from a plugin may look at the position.
++            this.weft$alwaysConductor = this.cache != null && weft.entity.ClassInfo.isVanilla(this.isRedstoneConductor.getClass())
++                && this.isRedstoneConductor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && this.cache.isCollisionShapeFullBlock;
++            // only fluids and blocks with a dynamicShape (no cache) have a shape that depends on more than the state
++            this.weft$fullCube = this.cache != null && this.cache.isCollisionShapeFullBlock && weft.entity.ClassInfo.isVanilla(this.owner.getClass());
++            this.weft$passiveInside = weft.entity.InsideBlocks.isPassive(this.owner) && !(this.fluidState.getType() instanceof net.minecraft.world.level.material.LavaFluid);
++            // Weft end - block state flags
++            this.weft$floor = 0; // Weft - spawn walk
++            this.weft$faces = 0; // Weft - faces of veins and lichen
++            this.weft$light = 0; // Weft - light of new chunks
++            weft.ai.StateFacts.stateChanged(); // Weft - block state facts - last, whoever sees the new generation sees the new state
+         }
+ 
+         public Block getBlock() {
+@@ -827,10 +_,12 @@
+         }
+ 
+         public boolean triggerEvent(Level level, BlockPos pos, int id, int param) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) return weft.lane.Lane.ask(() -> this.triggerEvent(level, pos, id, param)); // Weft - lane
+             return this.getBlock().triggerEvent(this.asState(), level, pos, id, param);
+         }
+ 
+         public void handleNeighborChanged(Level level, BlockPos pos, Block neighborBlock, @Nullable Orientation orientation, boolean movedByPiston) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.handleNeighborChanged(level, pos, neighborBlock, orientation, movedByPiston)); return; } // Weft - lane
+             this.getBlock().neighborChanged(this.asState(), level, pos, neighborBlock, orientation, movedByPiston);
+         }
+ 
+@@ -861,27 +_,33 @@
+         }
+ 
+         public void onPlace(Level level, BlockPos pos, BlockState oldState, boolean movedByPiston, net.minecraft.world.item.context.@Nullable UseOnContext context) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.onPlace(level, pos, oldState, movedByPiston, context)); return; } // Weft - lane
+             this.getBlock().onPlace(this.asState(), level, pos, oldState, movedByPiston, context);
+             // CraftBukkit end
+         }
+ 
+         public void affectNeighborsAfterRemoval(ServerLevel level, BlockPos pos, boolean movedByPiston) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.affectNeighborsAfterRemoval(level, pos, movedByPiston)); return; } // Weft - lane
+             this.getBlock().affectNeighborsAfterRemoval(this.asState(), level, pos, movedByPiston);
+         }
+ 
+         public void onExplosionHit(ServerLevel level, BlockPos pos, Explosion explosion, BiConsumer<ItemStack, BlockPos> dropConsumer) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.onExplosionHit(level, pos, explosion, dropConsumer)); return; } // Weft - lane
+             this.getBlock().onExplosionHit(this.asState(), level, pos, explosion, dropConsumer);
+         }
+ 
+         public void tick(ServerLevel level, BlockPos pos, RandomSource random) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.tick(level, pos, random)); return; } // Weft - lane
+             this.getBlock().tick(this.asState(), level, pos, random);
+         }
+ 
+         public void randomTick(ServerLevel level, BlockPos pos, RandomSource random) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.randomTick(level, pos, random)); return; } // Weft - lane
+             this.getBlock().randomTick(this.asState(), level, pos, random);
+         }
+ 
+         public void entityInside(Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier, boolean pastEdges) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.entityInside(level, pos, entity, effectApplier, pastEdges)); return; } // Weft - lane
+             this.getBlock().entityInside(this.asState(), level, pos, entity, effectApplier, pastEdges);
+         }
+ 
+@@ -923,6 +_,7 @@
+             BlockState neighborState,
+             RandomSource random
+         ) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) return weft.lane.Lane.ask(() -> this.updateShape(level, scheduledTickAccess, pos, direction, neighborPos, neighborState, random)); // Weft - lane
+             return this.getBlock().updateShape(this.asState(), level, scheduledTickAccess, pos, direction, neighborPos, neighborState, random);
+         }
+ 
+@@ -1011,6 +_,7 @@
+         }
+ 
+         public void onProjectileHit(Level level, BlockState state, BlockHitResult hit, Projectile projectile) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getBlock())) { weft.lane.Lane.call(() -> this.onProjectileHit(level, state, hit, projectile)); return; } // Weft - lane
+             this.getBlock().onProjectileHit(level, state, hit, projectile);
+         }
+ 

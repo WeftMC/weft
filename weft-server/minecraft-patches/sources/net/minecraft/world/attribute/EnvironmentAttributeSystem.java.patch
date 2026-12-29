@@ -1,0 +1,14 @@
+--- a/net/minecraft/world/attribute/EnvironmentAttributeSystem.java
++++ b/net/minecraft/world/attribute/EnvironmentAttributeSystem.java
+@@ -218,8 +_,9 @@
+         }
+ 
+         public Value getDimensionValue() {
+-            if (this.cachedTickValue != null) {
+-                return this.cachedTickValue;
++            final Value cached = this.cachedTickValue; // Weft - areas - read once, other threads ask too
++            if (cached != null) {
++                return cached;
+             } else {
+                 Value object = this.computeValueNotPositional();
+                 this.cachedTickValue = object;

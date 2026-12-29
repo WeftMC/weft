@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/block/entity/BrushableBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BrushableBlockEntity.java
+@@ -84,6 +_,7 @@
+             }
+             // Paper end - EntityChangeBlockEvent
+             this.unpackLootTable(level, brusher, stack);
++            if (weft.lane.Lane.isCall() && this.isRemoved()) return false; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             int completionState = currentCompletionStage; // Paper - EntityChangeBlockEvent - use precomputed - diff on change
+             if (enoughBrushesToBreak) { // Paper - EntityChangeBlockEvent - use precomputed - diff on change
+                 this.brushingCompleted(level, brusher, stack);
+@@ -131,6 +_,7 @@
+     }
+ 
+     private void brushingCompleted(ServerLevel level, LivingEntity brusher, ItemStack stack) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.block.BlockDropItemEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.brushingCompleted(level, brusher, stack); }); return; } // Weft - lane - nobody else may take it once more between its item and its end
+         this.dropContent(level, brusher, stack);
+         BlockState blockState = this.getBlockState();
+         level.levelEvent(LevelEvent.PARTICLES_AND_SOUND_BRUSH_BLOCK_COMPLETE, this.getBlockPos(), Block.getId(blockState));

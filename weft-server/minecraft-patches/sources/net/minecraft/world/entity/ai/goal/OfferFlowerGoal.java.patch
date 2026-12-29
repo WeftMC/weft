@@ -1,0 +1,38 @@
+--- a/net/minecraft/world/entity/ai/goal/OfferFlowerGoal.java
++++ b/net/minecraft/world/entity/ai/goal/OfferFlowerGoal.java
+@@ -32,6 +_,16 @@
+         } else if (this.golem.getRandom().nextInt(8000) != 0) {
+             return false;
+         } else {
++            return this.weft$canUseAfterDraw(); // Weft - goal draws
++        }
++    }
++
++    // Weft start - goal draws
++    @Override
++    public boolean weft$canUseAfterDraw() {
++        if (weft.Weft.VERIFY) weft.ai.GoalCheck.reached(this);
++        {
++            // Weft end - goal draws
+             this.entity = getServerLevel(this.golem)
+                 .getNearestEntity(
+                     EntityTypeTags.CANDIDATE_FOR_IRON_GOLEM_GIFT,
+@@ -65,6 +_,7 @@
+             && mob.getType().is(EntityTypeTags.ACCEPTS_IRON_GOLEM_GIFT)
+             && mob.getItemBySlot(CopperGolem.EQUIPMENT_SLOT_ANTENNA).isEmpty()
+             && this.getGolemBoundingBox().intersects(mob.getBoundingBox())) {
++            weft.area.Gate.writes(mob, weft.area.Cause.OTHER_ENTITY); // Weft - areas
+             mob.setItemSlot(CopperGolem.EQUIPMENT_SLOT_ANTENNA, OFFER_ITEM.getDefaultInstance());
+             mob.setGuaranteedDrop(CopperGolem.EQUIPMENT_SLOT_ANTENNA);
+         }
+@@ -75,9 +_,9 @@
+     @Override
+     public void tick() {
+         if (this.entity != null) {
++            weft.area.Gate.looksAt(this.entity); // Weft - areas - found in an earlier turn, and what the mob is up to can have changed since
+             this.golem.getLookControl().setLookAt(this.entity, 30.0F, 30.0F);
+         }
+-
+         this.tick--;
+     }
+ 

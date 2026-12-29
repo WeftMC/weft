@@ -1,0 +1,19 @@
+--- a/net/minecraft/server/network/config/PrepareSpawnTask.java
++++ b/net/minecraft/server/network/config/PrepareSpawnTask.java
+@@ -228,6 +_,7 @@
+                         this.spawnAngle = new Vec2(location.getYaw(), location.getPitch());
+                     }
+                     // Paper end - PlayerSpawnLocationEvent
++                    weft.player.JoinChunks.placed(PrepareSpawnTask.this.nameAndId.id(), this.spawnLevel, vec3.x, vec3.z); // Weft - chunks for who joins
+                     ChunkPos chunkPos = new ChunkPos(BlockPos.containing(vec3));
+                     this.chunkLoadFuture = ((ca.spottedleaf.moonrise.patches.chunk_system.MoonriseChunkLoadCounter)this.chunkLoadCounter).trackLoadWithRadius(this.spawnLevel, chunkPos, 3, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, ca.spottedleaf.concurrentutil.util.Priority.HIGH, () -> { Preparing.this.spawnLevel.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN, chunkPos, 3); });
+                     PrepareSpawnTask.this.loadListener.start(LevelLoadListener.Stage.LOAD_PLAYER_CHUNKS, this.chunkLoadCounter.totalChunks());
+@@ -287,7 +_,7 @@
+                     .map(tag -> {
+                         org.bukkit.craftbukkit.entity.CraftPlayer craftPlayer = serverPlayer.getBukkitEntity();
+                         // Only update first played if it is older than the one we have
+-                        long modified = new java.io.File(net.minecraft.server.network.config.PrepareSpawnTask.this.server.playerDataStorage.getPlayerDir(), serverPlayer.getStringUUID() + ".dat").lastModified();
++                        long modified = PrepareSpawnTask.this.server.playerDataStorage.weft$file(serverPlayer.getUUID()).toFile().lastModified(); // Weft - files of players on a thread of their own - this one was waited for, not the others
+                         if (modified < craftPlayer.getFirstPlayed()) {
+                             craftPlayer.setFirstPlayed(modified);
+                         }

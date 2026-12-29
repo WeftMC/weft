@@ -1,0 +1,30 @@
+--- a/net/minecraft/world/level/gameevent/GameEventDispatcher.java
++++ b/net/minecraft/world/level/gameevent/GameEventDispatcher.java
+@@ -21,11 +_,18 @@
+ 
+     public void post(Holder<GameEvent> gameEvent, Vec3 pos, GameEvent.Context context) {
+         int notificationRadius = gameEvent.value().notificationRadius();
++        // Weft start - unheard game events
++        final boolean weftUnheard = weft.entity.GameEvents.isUnheard(this.level, pos, notificationRadius);
++        if (weftUnheard && !weft.Weft.VERIFY) {
++            return;
++        }
++        // Weft end - unheard game events
+         BlockPos blockPos = BlockPos.containing(pos);
++        if (!weftUnheard) weft.area.Gate.outside(weft.area.Cause.GAME_EVENT, this.level, blockPos); // Weft - areas
+         // CraftBukkit start
+         org.bukkit.event.world.GenericGameEvent apiEvent = new org.bukkit.event.world.GenericGameEvent(
+             org.bukkit.craftbukkit.CraftGameEvent.minecraftHolderToBukkit(gameEvent), org.bukkit.craftbukkit.util.CraftLocation.toBukkit(blockPos, this.level),
+-            (context.sourceEntity() == null) ? null : context.sourceEntity().getBukkitEntity(), notificationRadius, !org.bukkit.Bukkit.isPrimaryThread());
++            (context.sourceEntity() == null) ? null : context.sourceEntity().getBukkitEntity(), notificationRadius, !ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()); // Weft - lane
+         if (!apiEvent.callEvent()) {
+             return;
+         }
+@@ -58,6 +_,7 @@
+             }
+         }
+ 
++        if (weftUnheard) weft.Verify.check("gameevent", !flag, () -> gameEvent + " at " + pos); // Weft - unheard game events
+         if (!list.isEmpty()) {
+             this.handleGameEventMessagesInQueue(list);
+         }

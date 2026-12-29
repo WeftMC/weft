@@ -1,0 +1,447 @@
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -289,9 +_,15 @@
+     private int aboveGroundTickCount;
+     private boolean clientVehicleIsFloating;
+     private int aboveGroundVehicleTickCount;
++    // Weft start - full network threads
++    private final weft.net.LateFlying weft$late = new weft.net.LateFlying();
++    private final weft.net.LateFlying weft$lateVehicle = new weft.net.LateFlying();
++    // Weft end - full network threads
+     private int receivedMovePacketCount;
+     private int knownMovePacketCount;
+     private boolean receivedMovementThisTick;
++    public final java.util.concurrent.ConcurrentLinkedQueue<weft.area.PacketRound.Queued> weft$packets = new java.util.concurrent.ConcurrentLinkedQueue<>(); // Weft - areas - those that have not been handled, they are in the queue of the server thread as well
++    public int weft$waits; // Weft - areas - the last round of packets in which one of his was for the server thread
+     // CraftBukkit start - add fields
+     private int lastTick = MinecraftServer.currentTick;
+     private int allowedPlayerTicks = 1;
+@@ -331,6 +_,7 @@
+         this.signedMessageDecoder = SignedMessageChain.Decoder.unsigned(player.getUUID(), server::enforceSecureProfile);
+         this.chatMessageChain = new FutureChain(server.chatExecutor); // CraftBukkit - async chat
+         this.tickEndEvent = new io.papermc.paper.event.packet.ClientTickEndEvent(player.getBukkitEntity()); // Paper - add client tick end event
++        weft.player.FirstTick.joins(); // Weft - first tick of a player
+         this.playerGameConnection =  new io.papermc.paper.connection.PaperPlayerGameConnection(this); // Paper
+     }
+ 
+@@ -340,6 +_,30 @@
+         return this.playerGameConnection;
+     }
+ 
++    // Weft start - first tick of a player
++    private volatile boolean weft$hasTicked;
++    private volatile boolean weft$inTime;
++
++    private boolean weft$waitsForChunk() {
++        if (this.weft$hasTicked || !this.weft$inTime && weft.player.FirstTick.isLater(this.player, this.tickCount)) {
++            return !this.weft$hasTicked;
++        }
++        this.weft$hasTicked = true;
++        return false;
++    }
++
++    /** Whether he has not had his first tick yet. */
++    public final boolean weft$isNew() {
++        return !this.weft$hasTicked;
++    }
++
++    /** His first tick is not put off (any more). Returns whether in Paper he would have had it already. */
++    public final boolean weft$comesInTime() {
++        this.weft$inTime = true;
++        return this.tickCount > 0;
++    }
++    // Weft end - first tick of a player
++
+     @Override
+     public net.kyori.adventure.audience.Audience getAudience() {
+         return this.getCraftPlayer();
+@@ -349,6 +_,7 @@
+     @Override
+     public void tick() {
+         if (this.isDisconnected()) return; // Paper
++        if (!weft.team.PlayerTurns.isDone(this.player)) // Weft - team
+         if (this.ackBlockChangesUpTo > -1) {
+             this.send(new ClientboundBlockChangedAckPacket(this.ackBlockChangesUpTo));
+             this.ackBlockChangesUpTo = -1;
+@@ -370,16 +_,24 @@
+     }
+ 
+     private boolean tickPlayer() {
++        if (!weft.team.PlayerTurns.isDone(this.player)) { // Weft - team
+         this.resetPosition();
+         this.player.xo = this.player.getX();
+         this.player.yo = this.player.getY();
+         this.player.zo = this.player.getZ();
++        if (!this.weft$waitsForChunk()) { // Weft - first tick of a player - absSnapTo wants the chunk too
++        final ServerPlayer weftGoes = ca.spottedleaf.moonrise.common.misc.NearbyPlayers.weft$goes(this.player); try { // Weft - players pushed over the border of a chunk
+         this.player.doTick();
+         this.player.absSnapTo(this.firstGoodX, this.firstGoodY, this.firstGoodZ, this.player.getYRot(), this.player.getXRot());
++        } finally { if (weftGoes != null) ca.spottedleaf.moonrise.common.misc.NearbyPlayers.weft$isBack(weftGoes); } // Weft - players pushed over the border of a chunk
++        } // Weft - first tick of a player
++        if (weft.team.PlayerTurns.isRunning()) return true; // Weft - team - the rest is not for the turns
++        } // Weft - team
+         this.tickCount++;
++        final boolean weftHeard = this.receivedMovePacketCount != this.knownMovePacketCount; // Weft - full network threads
+         this.knownMovePacketCount = this.receivedMovePacketCount;
+         if (this.clientIsFloating && !this.player.isSleeping() && !this.player.isPassenger() && !this.player.isDeadOrDying()) {
+-            if (++this.aboveGroundTickCount > this.getMaximumFlyingTicks(this.player)) {
++            if (!this.weft$late.skips(this.connection, weftHeard) && ++this.aboveGroundTickCount > this.getMaximumFlyingTicks(this.player)) { // Weft - full network threads - his landing may wait there
+                 // LOGGER.warn("{} was kicked for floating too long!", this.player.getPlainTextName()); // Paper - Logging moved to net.minecraft.server.network.ServerCommonPacketListenerImpl.disconnect()
+                 this.disconnect(io.papermc.paper.configuration.GlobalConfiguration.get().messages.kick.flyingPlayer, org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_PLAYER); // Paper - use configurable kick message & kick event cause
+                 return true;
+@@ -387,6 +_,7 @@
+         } else {
+             this.clientIsFloating = false;
+             this.aboveGroundTickCount = 0;
++            this.weft$late.lands(); // Weft - full network threads
+         }
+ 
+         this.lastVehicle = this.player.getRootVehicle();
+@@ -398,7 +_,7 @@
+             this.vehicleLastGoodY = this.lastVehicle.getY();
+             this.vehicleLastGoodZ = this.lastVehicle.getZ();
+             if (this.clientVehicleIsFloating && this.lastVehicle.getControllingPassenger() == this.player) {
+-                if (++this.aboveGroundVehicleTickCount > this.getMaximumFlyingTicks(this.lastVehicle)) {
++                if (!this.weft$lateVehicle.skips(this.connection, weftHeard) && ++this.aboveGroundVehicleTickCount > this.getMaximumFlyingTicks(this.lastVehicle)) { // Weft - full network threads
+                     // LOGGER.warn("{} was kicked for floating a vehicle too long!", this.player.getPlainTextName()); // Paper - Logging moved to net.minecraft.server.network.ServerCommonPacketListenerImpl.disconnect()
+                     this.disconnect(io.papermc.paper.configuration.GlobalConfiguration.get().messages.kick.flyingVehicle, org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_VEHICLE); // Paper - use configurable kick message & kick event cause
+                     return true;
+@@ -406,11 +_,13 @@
+             } else {
+                 this.clientVehicleIsFloating = false;
+                 this.aboveGroundVehicleTickCount = 0;
++                this.weft$lateVehicle.lands(); // Weft - full network threads
+             }
+         } else {
+             this.lastVehicle = null;
+             this.clientVehicleIsFloating = false;
+             this.aboveGroundVehicleTickCount = 0;
++            this.weft$lateVehicle.lands(); // Weft - full network threads
+         }
+ 
+         // Paper start - Prevent causing expired keys from impacting new joins
+@@ -422,6 +_,50 @@
+         return false;
+     }
+ 
++    // Weft start - team
++    /** The tick in which nothing was left to do after the turn of the player, see {@link #weft$rest}. */
++    public int weft$rested = -1;
++
++    /**
++     * The rest of {@link #tick} and {@link Connection#tick}, right after the first part in the turn of the player, if it only counts something of this connection.
++     *
++     * @return false if nothing was done, because somebody may be kicked, or something may be sent
++     */
++    public boolean weft$rest() {
++        final boolean ends = weft.area.AreaRun.endsInTurns(); // then what the loop over the connections does belongs to it
++        final boolean all = this.weft$isAtRest() && (!ends || this.chunkSender.weft$isIdle() && this.weft$isFlushedWithTape()) && this.connection.weft$rest(this);
++        if (ends) {
++            weft.area.AreaRun.ends(this.connection, all);
++        }
++        if (!all) {
++            return false;
++        }
++        if (ends) {
++            this.chunkSender.sendNextChunks(this.player); // counts only
++        }
++        this.tickCount++;
++        this.knownMovePacketCount = this.receivedMovePacketCount;
++        this.aboveGroundTickCount = 0;
++        this.lastVehicle = null;
++        this.clientVehicleIsFloating = false;
++        this.aboveGroundVehicleTickCount = 0;
++        this.weft$lateVehicle.lands(); // Weft - full network threads
++        this.chatSpamThrottler.tick();
++        this.dropSpamThrottler.tick();
++        this.tabSpamThrottler.tick();
++        this.recipeSpamPackets.tick();
++        this.weft$rested = MinecraftServer.currentTick;
++        return true;
++    }
++
++    private boolean weft$isAtRest() {
++        return !(this.getClass() != ServerGamePacketListenerImpl.class || this.clientIsFloating || this.player.isPassenger()
++            || this.isDisconnected() || !this.weft$isAliveAtRest()
++            || this.player.getLastActionTime() > 0L && this.server.playerIdleTimeout() > 0 && Util.getMillis() - this.player.getLastActionTime() > TimeUnit.MINUTES.toMillis(this.server.playerIdleTimeout())
++            || !this.hasLoggedExpiry && this.chatSession != null && this.chatSession.profilePublicKey().data().hasExpired());
++    }
++    // Weft end - team
++
+     private int getMaximumFlyingTicks(Entity entity) {
+         double gravity = entity.getGravity();
+         if (gravity < 1.0E-5F) {
+@@ -721,6 +_,7 @@
+                     && !rootVehicle.isFlyingVehicle()
+                     && !rootVehicle.isNoGravity()
+                     && this.noBlocksAround(rootVehicle);
++                if (!this.clientVehicleIsFloating && this.weft$lateVehicle.lands()) this.aboveGroundVehicleTickCount = 0; // Weft - full network threads
+                 this.vehicleLastGoodX = rootVehicle.getX();
+                 this.vehicleLastGoodY = rootVehicle.getY();
+                 this.vehicleLastGoodZ = rootVehicle.getZ();
+@@ -1296,7 +_,7 @@
+     public void handleEditBook(ServerboundEditBookPacket packet) {
+         // Paper start - Book size limits
+         final io.papermc.paper.configuration.type.number.IntOr.Disabled pageMax = io.papermc.paper.configuration.GlobalConfiguration.get().itemValidation.bookSize.pageMax;
+-        if (!this.cserver.isPrimaryThread() && pageMax.enabled()) {
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThread() && pageMax.enabled()) { // Weft - lane
+             final List<String> pageList = packet.pages();
+             long byteTotal = 0;
+             final int maxBookPageSize = pageMax.intValue();
+@@ -1541,6 +_,7 @@
+                                 d4 = d1 - this.lastGoodY; // Paper - diff on change, used for checking large move vectors above
+                                 d5 = d2 - this.lastGoodZ; // Paper - diff on change, used for checking large move vectors above
+                                 boolean flag = d4 > 0.0;
++                                if (weft$MOVES.on() && this.player.onGround() && !packet.isOnGround() && flag && com.destroystokyo.paper.event.player.PlayerJumpEvent.getHandlerList().getRegisteredListeners().length == 0) this.player.jumpFromGround(); else // Weft
+                                 if (this.player.onGround() && !packet.isOnGround() && flag) {
+                                     // Paper start - Add PlayerJumpEvent
+                                     org.bukkit.entity.Player player = this.getCraftPlayer();
+@@ -1629,6 +_,14 @@
+                                 }
+                                 if (allowMovement) {
+                                     // Paper end - Add fail move event
++                                    // Weft start - moves
++                                    if (weft$MOVES.on() && PlayerMoveEvent.getHandlerList().getRegisteredListeners().length == 0) {
++                                        if (!this.weft$noteMove(packet, prevX, prevY, prevZ, prevYaw, prevPitch)) {
++                                            this.player.absSnapTo(prevX, prevY, prevZ, prevYaw, prevPitch);
++                                            return;
++                                        }
++                                    } else {
++                                    // Weft end - moves
+                                     // CraftBukkit start - fire PlayerMoveEvent
+                                     // Reset to old location first
+                                     this.player.absSnapTo(prevX, prevY, prevZ, prevYaw, prevPitch);
+@@ -1683,7 +_,9 @@
+                                         // there to avoid any 'Moved wrongly' or 'Moved too quickly' errors.
+                                         // We only do this if the Event was not cancelled.
+                                         if (!oldTo.equals(event.getTo()) && !event.isCancelled()) {
+-                                            this.player.getBukkitEntity().teleport(event.getTo(), PlayerTeleportEvent.TeleportCause.PLUGIN);
++                                            weft.lane.Lane.call(() -> // Weft - areas
++                                            this.player.getBukkitEntity().teleport(event.getTo(), PlayerTeleportEvent.TeleportCause.PLUGIN)
++                                            ); // Weft - areas
+                                             return;
+                                         }
+ 
+@@ -1696,6 +_,7 @@
+                                     }
+                                     // Paper end
+                                     this.player.absSnapTo(d, d1, d2, f, f1);
++                                    } // Weft - moves
+                                     boolean isAutoSpinAttack = this.player.isAutoSpinAttack();
+                                     this.clientIsFloating = verticalDelta >= -0.03125
+                                         && !flag1
+@@ -1706,6 +_,7 @@
+                                         && !isFallFlying
+                                         && !isAutoSpinAttack
+                                         && this.noBlocksAround(this.player);
++                                if (!this.clientIsFloating && this.weft$late.lands()) this.aboveGroundTickCount = 0; // Weft - full network threads - also if he is in the air again before the tick asks
+                                     this.player.level().getChunkSource().move(this.player);
+                                     Vec3 vec3 = new Vec3(this.player.getX() - x, this.player.getY() - y, this.player.getZ() - z);
+                                     this.player.setOnGroundWithMovement(packet.isOnGround(), packet.horizontalCollision(), vec3);
+@@ -1741,6 +_,54 @@
+         }
+     }
+ 
++    // Weft start - moves
++    private static final weft.Switch weft$MOVES = weft.Switch.of("moves", true);
++
++    /**
++     * What is left of the event for a move when nobody listens: the place from which the next event would start. The
++     * original puts the player back to the old place for the time of the event, which nobody can see then.
++     *
++     * @return false for the one move after a teleport that the original drops
++     */
++    private boolean weft$noteMove(ServerboundMovePlayerPacket packet, double prevX, double prevY, double prevZ, float prevYaw, float rawPitch) { // the yaw as it is: getLocation has the yaw of the head, which absRotateTo does not bring below 360
++        final float prevPitch = Mth.clamp(rawPitch, -90.0F, 90.0F) % 360.0F;
++        if (!this.hasMoved) {
++            this.lastPosX = prevX;
++            this.lastPosY = prevY;
++            this.lastPosZ = prevZ;
++            this.lastYaw = prevYaw;
++            this.lastPitch = rawPitch;
++            this.hasMoved = true;
++        }
++        final double x = packet.hasPos ? packet.x : prevX;
++        final double y = packet.hasPos ? packet.y : prevY;
++        final double z = packet.hasPos ? packet.z : prevZ;
++        final float yaw = packet.hasRot ? packet.yRot : prevYaw;
++        final float pitch = packet.hasRot ? packet.xRot : prevPitch;
++        final double delta = Math.pow(this.lastPosX - x, 2) + Math.pow(this.lastPosY - y, 2) + Math.pow(this.lastPosZ - z, 2);
++        final float deltaAngle = Math.abs(this.lastYaw - yaw) + Math.abs(this.lastPitch - pitch);
++        if ((delta > 1f / 256 || deltaAngle > 10f) && !this.player.isImmobile()) {
++            // like Location.equals
++            final boolean elsewhere = this.justTeleported && (
++                Double.doubleToLongBits(this.lastPosX) != Double.doubleToLongBits(prevX)
++                    || Double.doubleToLongBits(this.lastPosY) != Double.doubleToLongBits(prevY)
++                    || Double.doubleToLongBits(this.lastPosZ) != Double.doubleToLongBits(prevZ)
++                    || Float.floatToIntBits(this.lastYaw) != Float.floatToIntBits(prevYaw)
++                    || Float.floatToIntBits(this.lastPitch) != Float.floatToIntBits(prevPitch));
++            this.lastPosX = x;
++            this.lastPosY = y;
++            this.lastPosZ = z;
++            this.lastYaw = yaw;
++            this.lastPitch = pitch;
++            if (elsewhere) {
++                this.justTeleported = false;
++                return false;
++            }
++        }
++        return true;
++    }
++    // Weft end - moves
++
+     private boolean shouldCheckPlayerMovement(boolean isElytraMovement) {
+         if (this.isSingleplayerOwner()) {
+             return false;
+@@ -1775,6 +_,10 @@
+ 
+     // Paper start - optimise out extra getCubes
+     private boolean hasNewCollision(final ServerLevel level, final Entity entity, final AABB oldBox, final AABB newBox) {
++        // Weft start - moves
++        final boolean weftFree = weft$MOVES.on() && !ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.isCollidingWithBorder(level.getWorldBorder(), newBox) && weft.entity.Surroundings.fits(entity, newBox);
++        if (weftFree && !weft.Weft.VERIFY) return false;
++        // Weft end - moves
+         final List<AABB> collisionsBB = new java.util.ArrayList<>();
+         final List<VoxelShape> collisionsVoxel = new java.util.ArrayList<>();
+         ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.getCollisions(
+@@ -1782,6 +_,7 @@
+             ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.COLLISION_FLAG_COLLIDE_WITH_UNLOADED_CHUNKS | ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.COLLISION_FLAG_CHECK_BORDER,
+             null, null
+         );
++        if (weftFree) weft.Verify.check("moves.collision", collisionsBB.isEmpty() && collisionsVoxel.isEmpty(), () -> entity + " " + newBox); // Weft - moves
+ 
+         for (int i = 0, len = collisionsBB.size(); i < len; ++i) {
+             final AABB box = collisionsBB.get(i);
+@@ -1870,6 +_,8 @@
+     }
+ 
+     public void internalTeleport(PositionMoveRotation posMoveRotation, Set<Relative> relatives) {
++        weft.area.Gate.changes(this.player, weft.area.Cause.TELEPORT); // Weft - areas
++        weft.team.Team.beforeLeaving(); // Weft - block entities beside players
+         org.spigotmc.AsyncCatcher.catchOp("teleport"); // Paper
+         // Paper start - Prevent teleporting dead entities
+         if (this.player.isRemoved()) {
+@@ -2235,6 +_,7 @@
+             return;
+         } else {
+             this.processedDisconnect = true;
++            if (this.connection.weft$tape != null) this.connection.weft$tape.close(); // Weft - tape
+         }
+         // CraftBukkit end
+         LOGGER.info("{} lost connection: {}", this.player.getPlainTextName(), details.reason().getString());
+@@ -2504,7 +_,7 @@
+             this.player.resetLastActionTime();
+             // CraftBukkit start
+             if (sync) {
+-                this.server.execute(handler);
++                this.server.execute(weft.area.PacketRound.command(this, handler)); // Weft - areas - in the order of his packets
+             } else {
+                 handler.run();
+             }
+@@ -2548,7 +_,7 @@
+             // Do nothing, this is coming from a plugin
+             // Paper start
+         } else {
+-            if (!async && !org.bukkit.Bukkit.isPrimaryThread()) {
++            if (!async && !ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) { // Weft - lane
+                 org.spigotmc.AsyncCatcher.catchOp("Asynchronous player chat is not allowed here");
+             }
+             new io.papermc.paper.adventure.ChatProcessor(this.server, this.player, original, async).process();
+@@ -2633,6 +_,7 @@
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         if (this.player.isImmobile()) return; // CraftBukkit
+         this.player.resetLastActionTime();
++        if (!weft$MOVES.on() || org.bukkit.event.player.PlayerInteractEvent.getHandlerList().getRegisteredListeners().length != 0) { // Weft - moves; nobody wants to hear of it
+         // CraftBukkit start - Raytrace to look for 'rogue armswings'
+         float f1 = this.player.getXRot();
+         float f2 = this.player.getYRot();
+@@ -2658,6 +_,7 @@
+                 CraftEventFactory.callPlayerInteractEvent(this.player, Action.LEFT_CLICK_AIR, this.player.getInventory().getSelectedItem(), InteractionHand.MAIN_HAND);
+             }
+         } // Paper end - Call interact event
++        } // Weft - moves
+ 
+         // Arm swing animation
+         io.papermc.paper.event.player.PlayerArmSwingEvent event = new io.papermc.paper.event.player.PlayerArmSwingEvent(this.getCraftPlayer(), org.bukkit.craftbukkit.CraftEquipmentSlot.getHand(packet.getHand())); // Paper - Add PlayerArmSwingEvent
+@@ -2788,9 +_,17 @@
+     // Spigot end
+ 
+     public void switchToConfig() {
++        if (weft.net.TapeStrip.isOpen() && weft.net.TapeStrip.take(this::switchToConfig)) return; // Weft - several threads - the encoder changes for what was sent before, too
+         this.waitingForSwitchToConfig = true;
+         this.removePlayerFromWorld();
+         this.send(ClientboundStartConfigurationPacket.INSTANCE);
++        // Weft start - no wait for the network thread at a protocol change
++        if (weft.net.ProtocolChange.NO_WAIT.on()) {
++            // nothing follows here, and whatever is sent from now on comes after the change
++            Connection.weft$whenDone(this.connection.weft$setupOutboundProtocolLater(ConfigurationProtocols.CLIENTBOUND));
++            return;
++        }
++        // Weft end - no wait for the network thread at a protocol change
+         this.connection.setupOutboundProtocol(ConfigurationProtocols.CLIENTBOUND);
+     }
+ 
+@@ -2802,10 +_,12 @@
+     @Override
+     public void handleInteract(ServerboundInteractPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (weft.lane.Lane.isCall() && packet.getTarget(this.player.level()) instanceof final Entity other && !other.weft$classInfo.serverClass()) { weft.lane.Lane.call(() -> this.handleInteract(packet)); return; } // Weft - lane - a plugin's
+         if (this.player.isImmobile()) return; // CraftBukkit
+         if (this.hasClientLoaded()) {
+             final ServerLevel serverLevel = this.player.level();
+             final Entity target = packet.getTarget(serverLevel);
++            if (weft.lane.PluginTurns.isGuest(target)) { weft.lane.Lane.call(() -> this.handleInteract(packet)); return; } // Weft - lane - a click on an entity of a plugin's class, nothing has happened so far
+             // Spigot start
+             if (target == this.player && !this.player.isSpectator()) {
+                 this.disconnect(Component.literal("Cannot interact with self!"), org.bukkit.event.player.PlayerKickEvent.Cause.SELF_INTERACTION); // Paper - kick event cause
+@@ -3334,7 +_,7 @@
+     @Override
+     public void handlePlaceRecipe(ServerboundPlaceRecipePacket packet) {
+         // Paper start - auto recipe limit
+-        if (!org.bukkit.Bukkit.isPrimaryThread()) {
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) { // Weft - lane
+             if (!this.recipeSpamPackets.isIncrementAndUnderThreshold()) {
+                 this.disconnectAsync(net.minecraft.network.chat.Component.translatable("disconnect.spam"), org.bukkit.event.player.PlayerKickEvent.Cause.SPAM); // Paper - kick event cause // Paper - add proper async disconnect
+                 return;
+@@ -3679,6 +_,11 @@
+ 
+     @Override
+     public void handleClientTickEnd(ServerboundClientTickEndPacket packet) {
++        // Weft start - count client ticks
++        if (this.getClass() == ServerGamePacketListenerImpl.class && !this.server.isSameThread() && !weft.area.Here.onAreaThread() && this.weft$clientTicks.count()) {
++            return;
++        }
++        // Weft end - count client ticks
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         this.tickEndEvent.callEvent(); // Paper - add client tick end event
+         if (!this.receivedMovementThisTick) {
+@@ -3688,6 +_,20 @@
+         this.receivedMovementThisTick = false;
+     }
+ 
++    // Weft start - count client ticks
++    public final weft.net.ClientTicks weft$clientTicks = new weft.net.ClientTicks();
++
++    /** Main thread: what {@link #handleClientTickEnd} does if nobody listens to the event. */
++    public void weft$clientTicks(final int ended) {
++        if (ended != 0) {
++            if (!this.receivedMovementThisTick || ended > 1) {
++                this.player.weft$setKnownMovement(Vec3.ZERO);
++            }
++            this.receivedMovementThisTick = false;
++        }
++    }
++    // Weft end - count client ticks
++
+     private void handlePlayerKnownMovement(Vec3 movement) {
+         if (movement.lengthSqr() > 1.0E-5F) {
+             this.player.resetLastActionTime();
+@@ -3766,7 +_,7 @@
+ 
+     @Override
+     public void disconnectAsync(final net.minecraft.network.DisconnectionDetails disconnectionInfo) {
+-        if (this.cserver.isPrimaryThread()) {
++        if (ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) { // Weft - lane
+             this.disconnect(disconnectionInfo);
+             return;
+         }

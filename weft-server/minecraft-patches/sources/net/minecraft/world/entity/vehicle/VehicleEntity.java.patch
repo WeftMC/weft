@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/entity/vehicle/VehicleEntity.java
++++ b/net/minecraft/world/entity/vehicle/VehicleEntity.java
+@@ -33,6 +_,9 @@
+ 
+     @Override
+     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - two arrows can hit it in the same tick, and what it has falls out once
++        final float weftAmount = amount; // Weft - lane
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(this, damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, weftAmount)); // Weft - lane - and with listeners in the middle of it too
+         if (this.isRemoved()) {
+             return true;
+         } else if (this.isInvulnerableToBase(damageSource)) {
+@@ -88,6 +_,7 @@
+     }
+ 
+     public void destroy(ServerLevel level, Item dropItem) {
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.destroy(level, dropItem); }); return; } // Weft - lane - nobody else may break it between the event of its end and its end: it would drop twice
+         this.kill(level);
+         if (level.getGameRules().get(GameRules.ENTITY_DROPS)) {
+             ItemStack itemStack = new ItemStack(dropItem);

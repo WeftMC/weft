@@ -1,0 +1,61 @@
+--- a/net/minecraft/world/entity/item/FallingBlockEntity.java
++++ b/net/minecraft/world/entity/item/FallingBlockEntity.java
+@@ -90,6 +_,11 @@
+     }
+ 
+     public static FallingBlockEntity fall(Level level, BlockPos pos, BlockState state) {
++        // Weft start - lane - the block goes only after its event: nobody else may break it meanwhile. If somebody has, what is given back is in no world, as if the event had been cancelled
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
++            return weft.lane.Lane.ask(() -> level.getBlockState(pos).is(state.getBlock()) ? FallingBlockEntity.fall(level, pos, state) : new FallingBlockEntity(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, state));
++        }
++        // Weft end - lane
+         FallingBlockEntity fallingBlockEntity = new FallingBlockEntity(
+             level,
+             pos.getX() + 0.5,
+@@ -192,6 +_,27 @@
+                         this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
+                     }
+                 } else {
++                    // Weft start - lane - what is there has to be there still when the block is written, and nobody else may take it between the event and its end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
++                        final BlockPos place = blockPos;
++                        final boolean water = flag1;
++                        weft.lane.Lane.call(() -> { if (!this.isRemoved() || this.forceTickAfterTeleportToDuplicate) this.weft$land(serverLevel, block, place, flag, water); });
++                    } else {
++                        this.weft$land(serverLevel, block, blockPos, flag, flag1);
++                    }
++                }
++            }
++
++            this.setDeltaMovement(this.getDeltaMovement().scale(0.98));
++        }
++    }
++
++    private void weft$land(final ServerLevel serverLevel, final Block block, final BlockPos blockPos, final boolean flag, final boolean flag1) {
++        {
++            {
++                {
++                    // Weft end - lane
++                    weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE); // Weft - areas - another block of the crowd can land here in the same tick: the second one falls apart, as in Paper, and does not take its place
+                     BlockState blockState = this.level().getBlockState(blockPos);
+                     this.setDeltaMovement(this.getDeltaMovement().multiply(0.7, -0.5, 0.7));
+                     if (!blockState.is(Blocks.MOVING_PISTON)) {
+@@ -260,9 +_,7 @@
+                     }
+                 }
+             }
+-
+-            this.setDeltaMovement(this.getDeltaMovement().scale(0.98));
+-        }
++        } // Weft - lane - what stood here is above now
+     }
+ 
+     public void callOnBrokenAfterFall(Block block, BlockPos pos) {
+@@ -380,6 +_,7 @@
+ 
+     @Override
+     public @Nullable Entity teleport(TeleportTransition teleportTransition) {
++        if (weft.lane.Lane.isJourney(this, teleportTransition)) return weft.lane.Lane.travel(this, teleportTransition, () -> this.teleport(teleportTransition)); // Weft - lane - with what follows here, once
+         ResourceKey<Level> resourceKey = teleportTransition.newLevel().dimension();
+         ResourceKey<Level> resourceKey1 = this.level().dimension();
+         boolean flag = (resourceKey1 == Level.END || resourceKey == Level.END) && resourceKey1 != resourceKey;

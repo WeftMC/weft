@@ -1,0 +1,66 @@
+--- a/src/main/java/ca/spottedleaf/moonrise/common/list/IteratorSafeOrderedReferenceSet.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/list/IteratorSafeOrderedReferenceSet.java
+@@ -98,6 +_,45 @@
+         return 1.0 - ((double)this.indexMap.size() / (double)this.listSize);
+     }
+ 
++    // Weft start - areas
++    /** Behind the last index that is in use. */
++    public int weft$end() {
++        return this.listSize;
++    }
++
++    /** The index for {@link #rawGet}, or -1. It stays the same while an iterator is open. */
++    public int weft$indexOf(final E element) {
++        return this.indexMap.getInt(element);
++    }
++
++    /** Brings the elements from this index on into another order, for the list and for the map. */
++    public void weft$sortFrom(final int from, final java.util.Comparator<? super E> order) {
++        final java.util.ArrayList<E> tail = new java.util.ArrayList<>(Math.max(0, this.listSize - from));
++        boolean sorted = true;
++        for (int i = from; i < this.listSize; ++i) {
++            final E element = this.listElements[i];
++            if (element != null) {
++                sorted &= tail.isEmpty() || order.compare(tail.get(tail.size() - 1), element) <= 0;
++                tail.add(element);
++            }
++        }
++        if (sorted) {
++            return;
++        }
++        tail.sort(order);
++        for (final E element : tail) {
++            this.indexMap.removeInt(element);
++        }
++        int next = from;
++        for (final E element : tail) {
++            this.indexMap.put(element, next);
++            this.listElements[next++] = element;
++        }
++        Arrays.fill(this.listElements, next, this.listSize, null);
++        this.listSize = next;
++    }
++    // Weft end - areas
++
+     public int createRawIterator() {
+         ++this.iteratorCount;
+         if (this.indexMap.isEmpty()) {
+@@ -224,6 +_,17 @@
+         this.firstInvalidIndex = -1;
+         //this.check();
+     }
++
++    // Weft start - read ahead
++    public E rawGet(final int index) {
++        return this.listElements[index];
++    }
++
++    /** The end of the indices for {@link #rawGet}. */
++    public int weft$listSize() {
++        return this.listSize;
++    }
++    // Weft end - read ahead
+ 
+     public int size() {
+         // always returns the correct amount - listSize can be different

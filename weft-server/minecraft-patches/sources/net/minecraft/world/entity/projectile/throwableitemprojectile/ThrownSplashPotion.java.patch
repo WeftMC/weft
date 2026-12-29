@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownSplashPotion.java
++++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownSplashPotion.java
+@@ -75,14 +_,14 @@
+                         for (MobEffectInstance mobEffectInstance : allEffects) {
+                             Holder<MobEffect> effect = mobEffectInstance.getEffect();
+                             if (effect.value().isInstantenous()) {
+-                                effect.value().applyInstantenousEffect(level, this, this.getOwner(), livingEntity, mobEffectInstance.getAmplifier(), d1);
++                                weft.lane.PluginTurns.on(livingEntity, () -> effect.value().applyInstantenousEffect(level, this, this.getOwner(), livingEntity, mobEffectInstance.getAmplifier(), d1)); // Weft - lane
+                             } else {
+                                 int i = mobEffectInstance.mapDuration(i1 -> (int)(d1 * i1 * orDefault + 0.5));
+                                 MobEffectInstance mobEffectInstance1 = new MobEffectInstance(
+                                     effect, i, mobEffectInstance.getAmplifier(), mobEffectInstance.isAmbient(), mobEffectInstance.isVisible()
+                                 );
+                                 if (!mobEffectInstance1.endsWithin(20)) {
+-                                    livingEntity.addEffect(mobEffectInstance1, effectSource, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.POTION_SPLASH); // CraftBukkit
++                                    weft.lane.PluginTurns.on(livingEntity, () -> livingEntity.addEffect(mobEffectInstance1, effectSource, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.POTION_SPLASH)); // CraftBukkit // Weft - lane
+                                 }
+                             }
+                         }

@@ -1,0 +1,21 @@
+--- a/net/minecraft/util/datafix/fixes/BlockStateData.java
++++ b/net/minecraft/util/datafix/fixes/BlockStateData.java
+@@ -9570,5 +_,18 @@
+         bootstrapE();
+         bootstrapF();
+         finalizeMaps();
++        // Weft start - names of old blocks - CraftBukkit's lines from Bootstrap: they had to read this whole class at every start
++        for (int i = 0; i <= 15; i++) {
++            register(
++                1008 + i,
++                new Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, Map.of("Name", "minecraft:oak_sign", "Properties", Map.of("rotation", String.valueOf(i)))).convert(net.minecraft.nbt.NbtOps.INSTANCE),
++                new Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, Map.of("Name", "minecraft:standing_sign", "Properties", Map.of("rotation", String.valueOf(i)))).convert(net.minecraft.nbt.NbtOps.INSTANCE)
++            );
++        }
++        register(1440,
++            new Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, Map.of("Name", "minecraft:portal", "Properties", Map.of("axis", "x"))).convert(net.minecraft.nbt.NbtOps.INSTANCE),
++            new Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, Map.of("Name", "minecraft:portal", "Properties", Map.of("axis", "x"))).convert(net.minecraft.nbt.NbtOps.INSTANCE)
++        );
++        // Weft end - names of old blocks
+     }
+ }

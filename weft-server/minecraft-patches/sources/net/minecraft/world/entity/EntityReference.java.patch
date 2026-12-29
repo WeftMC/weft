@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/entity/EntityReference.java
++++ b/net/minecraft/world/entity/EntityReference.java
+@@ -51,7 +_,8 @@
+     }
+ 
+     public @Nullable StoredEntityType getEntity(UUIDLookup<? extends UniquelyIdentifyable> uuidLookup, Class<StoredEntityType> entityClass) {
+-        Optional<StoredEntityType> optional = this.entity.right();
++        final Either<UUID, StoredEntityType> known = this.entity; // Weft - areas - read once: another thread that asks can find him between the two questions, and then neither had an answer
++        Optional<StoredEntityType> optional = known.right();
+         if (optional.isPresent()) {
+             StoredEntityType uniquelyIdentifyable = optional.get();
+             if (!uniquelyIdentifyable.isRemoved()) {
+@@ -61,7 +_,7 @@
+             this.entity = Either.left(uniquelyIdentifyable.getUUID());
+         }
+ 
+-        Optional<UUID> optional1 = this.entity.left();
++        Optional<UUID> optional1 = optional.isPresent() ? Optional.of(optional.get().getUUID()) : known.left(); // Weft - areas
+         if (optional1.isPresent()) {
+             StoredEntityType uniquelyIdentifyable1 = this.resolve(uuidLookup.lookup(optional1.get()), entityClass);
+             if (uniquelyIdentifyable1 != null && !uniquelyIdentifyable1.isRemoved()) {
+@@ -72,6 +_,13 @@
+ 
+         return null;
+     }
++
++    // Weft start - read ahead
++    /** The entity itself, if this has found it before. Asks nobody: null can also mean that nobody has looked for it yet. It may be removed since. */
++    public @Nullable StoredEntityType weft$known() {
++        return this.entity.right().orElse(null);
++    }
++    // Weft end - read ahead
+ 
+     public @Nullable StoredEntityType getEntity(Level level, Class<StoredEntityType> entityClass) {
+         return Player.class.isAssignableFrom(entityClass)

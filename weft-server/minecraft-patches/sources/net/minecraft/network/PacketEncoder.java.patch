@@ -1,0 +1,152 @@
+--- a/net/minecraft/network/PacketEncoder.java
++++ b/net/minecraft/network/PacketEncoder.java
+@@ -7,6 +_,7 @@
+ import net.minecraft.network.protocol.Packet;
+ import net.minecraft.network.protocol.PacketType;
+ import net.minecraft.util.profiling.jfr.JvmProfiler;
++import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
+ public class PacketEncoder<T extends PacketListener> extends MessageToByteEncoder<Packet<T>> {
+@@ -50,6 +_,141 @@
+             ProtocolSwapHandler.handleOutboundTerminalPacket(channelHandlerContext, packet);
+         }
+     }
++
++    // Weft start - write the same bytes to several players
++    /** On the event loop: has something for this player that was sent before everything that comes here now. */
++    public weft.net.@Nullable TapeConnection weft$waiting;
++    /** Past handlers of plugins that would do nothing with a packet. */
++    public weft.net.@Nullable Pass weft$pass;
++    /** The play phase as the server has built it: see {@link weft.net.QuickBytes}. */
++    public boolean weft$isUsual;
++    /** Somebody but the server sees the packets, so what others get has to be made again here. */
++    public boolean weft$isWatched;
++    private weft.net.@Nullable LoopBytes weft$bytes;
++    private weft.net.@Nullable WriteCollector weft$collector; // the last one that was asked
++    // Weft end - write the same bytes to several players
++
++    // Weft start - collect packets until they are flushed
++    /** The same as in Paper, but if only the server's own compressor and prepender come next, the packet goes straight into their buffer. */
++    @Override
++    @SuppressWarnings("unchecked")
++    public void write(ChannelHandlerContext context, Object message, io.netty.channel.ChannelPromise promise) throws Exception {
++        if (this.weft$waiting != null) this.weft$waiting.writeNow();
++        if (!(message instanceof Packet<?> packet) || packet.isTerminal() || this.getClass() != PacketEncoder.class || !weft.net.WriteCollector.SWITCH.on()) {
++            super.write(context, message, promise);
++            return;
++        }
++        if (this.weft$collector != null && this.weft$collector.isRefused() && this.weft$pass == null && this.weft$isUsual && weft.net.LoopBytes.SWITCH.on()) {
++            this.weft$lend(context, (Packet<T>)packet, promise); // known since the last flush
++            return;
++        }
++        ChannelHandlerContext compressorContext = weft.net.WriteCollector.towardsSocket(context);
++        ChannelHandlerContext prependerContext = compressorContext;
++        CompressionEncoder compressor = null;
++        if (compressorContext != null && compressorContext.handler().getClass() == CompressionEncoder.class) {
++            compressor = (CompressionEncoder)compressorContext.handler();
++            prependerContext = weft.net.WriteCollector.towardsSocket(compressorContext);
++        }
++        if (prependerContext == null || prependerContext.handler().getClass() != Varint21LengthFieldPrepender.class
++            || !(((Varint21LengthFieldPrepender)prependerContext.handler()).weft$collector() instanceof weft.net.WriteCollector collector)
++            || !(this.weft$collector = collector).begin(prependerContext)) {
++            weft.net.Pass pass = this.weft$pass;
++            if (pass == null || !pass.isOpen(context)) {
++                if (this.weft$isUsual && weft.net.LoopBytes.SWITCH.on()) {
++                    this.weft$lend(context, (Packet<T>)packet, promise);
++                } else {
++                    super.write(context, message, promise);
++                }
++            } else {
++                this.weft$write(context, (Packet<T>)packet, promise, pass);
++            }
++            return;
++        }
++        final ByteBuf buffer = collector.takeSpare(prependerContext);
++        try {
++            this.encode(context, (Packet<T>)packet, buffer);
++            collector.write(prependerContext, buffer, compressor, compressorContext, promise, this.weft$isWatched);
++        } catch (io.netty.handler.codec.EncoderException exception) {
++            throw exception;
++        } catch (Throwable throwable) {
++            throw new io.netty.handler.codec.EncoderException(throwable);
++        } finally {
++            collector.giveBack(buffer);
++        }
++    }
++
++    /** The same as in Paper, but the next handler gets a buffer without memory of its own, see {@link weft.net.LentBuf}. */
++    private void weft$lend(ChannelHandlerContext context, Packet<T> packet, io.netty.channel.ChannelPromise promise) {
++        final ByteBuf bytes;
++        try {
++            this.weft$bytes = weft.net.LoopBytes.here(this.weft$bytes);
++            bytes = this.weft$bytes.encode(context, this, packet, !this.weft$reportsPackets() && !JvmProfiler.INSTANCE.isRunning());
++        } catch (io.netty.handler.codec.EncoderException exception) {
++            throw exception;
++        } catch (Throwable throwable) {
++            throw new io.netty.handler.codec.EncoderException(throwable);
++        }
++        context.write(bytes, promise);
++    }
++
++    /** {@link #encode}, for {@link weft.net.LoopBytes}. */
++    public void weft$encodeFor(ChannelHandlerContext context, Packet<T> packet, ByteBuf into) throws Exception {
++        this.encode(context, packet, into);
++    }
++
++    /** The same as in Paper for handlers of plugins that look at the packet. Those that would not do anything with it are left out. */
++    private void weft$write(ChannelHandlerContext context, Packet<T> packet, io.netty.channel.ChannelPromise promise, weft.net.Pass pass) {
++        final weft.net.WriteCollector collector = pass.collector();
++        final ByteBuf buffer = collector.takeSpare(pass.prepender());
++        ByteBuf handedOn = null;
++        try {
++            this.encode(context, packet, buffer);
++            final int answer = pass.takes(buffer, promise);
++            if (weft.net.Pass.isPast(answer)) {
++                collector.write(pass.prepender(), buffer, pass.compressor(), pass.compressorContext(), promise, true);
++            } else if (!weft.net.Pass.isGone(answer)) {
++                handedOn = context.alloc().ioBuffer(Math.max(buffer.readableBytes(), 256)).writeBytes(buffer);
++            }
++        } catch (io.netty.handler.codec.EncoderException exception) {
++            throw exception;
++        } catch (Throwable throwable) {
++            throw new io.netty.handler.codec.EncoderException(throwable);
++        } finally {
++            collector.giveBack(buffer);
++        }
++        if (handedOn != null) {
++            context.write(handedOn, promise);
++        }
++    }
++    // Weft end - collect packets until they are flushed
++
++    // Weft start - write the same bytes to several players, see weft.net.StockPipeline
++    public ProtocolInfo<T> weft$protocolInfo() {
++        return this.protocolInfo;
++    }
++
++    /** Whether somebody wants to know about every single packet. */
++    public boolean weft$reportsPackets() {
++        return LOGGER.isDebugEnabled();
++    }
++
++    /** What {@link #encode} writes for a packet that does not contain text, because text depends on the player's language. */
++    @SuppressWarnings("unchecked")
++    public void weft$encode(Packet<?> packet, ByteBuf into) {
++        this.protocolInfo.codec().encode(into, (Packet<T>)packet);
++    }
++
++    /** The language for text that is written on this thread from now on, null: as it is. */
++    public static void weft$setLanguage(java.util.@org.jspecify.annotations.Nullable Locale locale) {
++        ADVENTURE_LOCALE.set(locale);
++    }
++
++    /** The same for a packet with text, as {@link #encode} writes it for a player with this language. */
++    public void weft$encode(Packet<?> packet, ByteBuf into, java.util.@org.jspecify.annotations.Nullable Locale locale) {
++        weft$setLanguage(locale);
++        this.weft$encode(packet, into);
++    }
++    // Weft end - write the same bytes to several players
+ 
+     // Paper start
+     // packet size is encoded into 3-byte varint

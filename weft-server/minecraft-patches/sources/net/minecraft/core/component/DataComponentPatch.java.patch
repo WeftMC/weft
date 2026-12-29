@@ -1,0 +1,38 @@
+--- a/net/minecraft/core/component/DataComponentPatch.java
++++ b/net/minecraft/core/component/DataComponentPatch.java
+@@ -60,6 +_,13 @@
+         public <T> StreamCodec<RegistryFriendlyByteBuf, T> apply(DataComponentType<T> component) {
+             return component.streamCodec().cast();
+         }
++
++        // Weft start - names and lore are written once
++        @Override
++        public <T> void weft$encode(RegistryFriendlyByteBuf buffer, DataComponentType<T> component, T value) {
++            weft.net.ItemBytes.encode(buffer, component, value);
++        }
++        // Weft end - names and lore are written once
+     });
+     public static final StreamCodec<RegistryFriendlyByteBuf, DataComponentPatch> DELIMITED_STREAM_CODEC = createStreamCodec(
+         new DataComponentPatch.CodecGetter() {
+@@ -153,7 +_,7 @@
+             private <T> void encodeComponent(RegistryFriendlyByteBuf buffer, DataComponentType<T> component, Object value) {
+                 // Paper start - codec errors of random anonymous classes are useless
+                 try {
+-                    codecGetter.apply(component).encode(buffer, (T)value);
++                    codecGetter.weft$encode(buffer, component, (T)value); // Weft - names and lore are written once
+                 } catch (final Exception e) {
+                     throw new RuntimeException("Error encoding component " + component, e);
+                 }
+@@ -319,6 +_,12 @@
+     @FunctionalInterface
+     interface CodecGetter {
+         <T> StreamCodec<? super RegistryFriendlyByteBuf, T> apply(DataComponentType<T> component);
++
++        // Weft start - names and lore are written once
++        default <T> void weft$encode(RegistryFriendlyByteBuf buffer, DataComponentType<T> component, T value) {
++            this.apply(component).encode(buffer, value);
++        }
++        // Weft end - names and lore are written once
+     }
+ 
+     record PatchKey(DataComponentType<?> type, boolean removed) {

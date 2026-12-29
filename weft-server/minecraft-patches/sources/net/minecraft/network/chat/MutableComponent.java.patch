@@ -1,0 +1,38 @@
+--- a/net/minecraft/network/chat/MutableComponent.java
++++ b/net/minecraft/network/chat/MutableComponent.java
+@@ -14,8 +_,9 @@
+     private Style style;
+     private FormattedCharSequence visualOrderText = FormattedCharSequence.EMPTY;
+     private @Nullable Language decomposedWith;
++    public weft.text.@Nullable WrittenText weft$written; // Weft - texts for many players - the whole text that this is or is a part of, if its bytes are shared
+ 
+-    MutableComponent(ComponentContents contents, List<Component> siblings, Style style) {
++    public MutableComponent(ComponentContents contents, List<Component> siblings, Style style) { // Weft - heavy - public
+         this.contents = contents;
+         this.siblings = siblings;
+         this.style = style;
+@@ -36,6 +_,7 @@
+     }
+ 
+     public MutableComponent setStyle(Style style) {
++        if (this.weft$written != null) this.weft$written.change(); // Weft - texts for many players
+         this.style = style;
+         return this;
+     }
+@@ -99,6 +_,16 @@
+     public boolean equals(Object other) {
+         // Paper start - make AdventureComponent equivalent
+         if (other instanceof io.papermc.paper.adventure.AdventureComponent adventureComponent) {
++            // Weft start - wrapped text - the tracker compares the text on a display with its default
++            final int answer = weft.text.WrappedText.SWITCH.on() && weft.text.WrappedText.REVERSE.on() ? weft.text.WrappedText.compare(adventureComponent.adventure$component(), this) : weft.text.WrappedText.UNKNOWN;
++            if (answer != weft.text.WrappedText.UNKNOWN && !weft.Weft.VERIFY) {
++                return answer == weft.text.WrappedText.EQUAL;
++            }
++            if (answer != weft.text.WrappedText.UNKNOWN) {
++                final boolean equal = this.equals(adventureComponent.deepConverted());
++                weft.Verify.check("wrappedtext.reverse", equal == (answer == weft.text.WrappedText.EQUAL), () -> this + " and " + adventureComponent.adventure$component() + " equal: " + equal);
++            }
++            // Weft end - wrapped text
+             other = adventureComponent.deepConverted();
+         }
+         // Paper end - make AdventureComponent equivalent

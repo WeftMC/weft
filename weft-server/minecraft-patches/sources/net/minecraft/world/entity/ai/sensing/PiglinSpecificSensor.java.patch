@@ -1,0 +1,24 @@
+--- a/net/minecraft/world/entity/ai/sensing/PiglinSpecificSensor.java
++++ b/net/minecraft/world/entity/ai/sensing/PiglinSpecificSensor.java
+@@ -98,8 +_,11 @@
+         }
+ 
+         for (LivingEntity livingEntity1 : brain.getMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES).orElse(ImmutableList.of())) {
+-            if (livingEntity1 instanceof AbstractPiglin abstractPiglin && abstractPiglin.isAdult()) {
+-                list1.add(abstractPiglin);
++            if (livingEntity1 instanceof AbstractPiglin abstractPiglin) {
++                weft.area.Gate.looksAt(livingEntity1); // Weft - areas
++                if (abstractPiglin.isAdult()) {
++                    list1.add(abstractPiglin);
++                }
+             }
+         }
+ 
+@@ -116,6 +_,7 @@
+     }
+ 
+     private static Optional<BlockPos> findNearestRepellent(ServerLevel level, LivingEntity livingEntity) {
++        if (weft.ai.AiSwitches.BLOCK_SCAN.on() && weft.ai.BlockScans.none(level, livingEntity.blockPosition(), 8, 4, weft.ai.SectionInterest.PIGLIN_REPELLENT)) return Optional.empty(); // Weft - block scans
+         return BlockPos.findClosestMatch(livingEntity.blockPosition(), 8, 4, pos -> isValidRepellent(level, pos));
+     }
+ 

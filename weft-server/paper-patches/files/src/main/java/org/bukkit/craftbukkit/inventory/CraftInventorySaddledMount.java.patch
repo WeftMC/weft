@@ -1,0 +1,20 @@
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftInventorySaddledMount.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftInventorySaddledMount.java
+@@ -29,14 +_,17 @@
+     }
+ 
+     public Container getMainInventory() {
++        weft.lane.Api.container(this.inventory); // Weft - lane
+         return this.inventory;
+     }
+ 
+     public Container getArmorInventory() {
++        weft.lane.Api.container(this.inventory); // Weft - lane
+         return this.bodyArmorInventory;
+     }
+ 
+     public Container getSaddleInventory() {
++        weft.lane.Api.container(this.inventory); // Weft - lane
+         return this.saddleInventory;
+     }
+ 

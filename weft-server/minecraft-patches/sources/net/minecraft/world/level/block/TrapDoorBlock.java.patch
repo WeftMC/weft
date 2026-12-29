@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/TrapDoorBlock.java
++++ b/net/minecraft/world/level/block/TrapDoorBlock.java
+@@ -137,6 +_,7 @@
+                     org.bukkit.event.block.BlockRedstoneEvent eventRedstone = new org.bukkit.event.block.BlockRedstoneEvent(bblock, oldPower, power);
+                     level.getCraftServer().getPluginManager().callEvent(eventRedstone);
+                     hasNeighborSignal = eventRedstone.getNewCurrent() > 0;
++                    if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 }
+                 // CraftBukkit end
+                 // Paper start - break redstone on trapdoors early

@@ -1,0 +1,93 @@
+--- a/net/minecraft/world/entity/ai/navigation/PathNavigation.java
++++ b/net/minecraft/world/entity/ai/navigation/PathNavigation.java
+@@ -56,6 +_,28 @@
+     private boolean isStuck;
+     private float requiredPathLength = 16.0F;
+ 
++    // Weft start - navigation index
++    /** Where NavIndex keeps this navigation, -1 if it does not. */
++    public int weft$hotSlot = -1;
++    public final boolean weft$serverClass = weft.entity.ClassInfo.isVanilla(this.getClass());
++
++    public final Mob weft$mob() {
++        return this.mob;
++    }
++    // Weft end - navigation index
++
++    // Weft start - bat turn
++    /** Whether tick() does nothing but count. */
++    public final boolean weft$waits() {
++        return this.path == null && !this.hasDelayedRecomputation && this.getClass() == GroundPathNavigation.class;
++    }
++
++    /** As many ticks have passed. */
++    public final void weft$waited(final int ticks) {
++        this.tick += ticks;
++    }
++    // Weft end - bat turn
++
+     public PathNavigation(Mob mob, Level level) {
+         this.mob = mob;
+         this.level = level;
+@@ -64,6 +_,7 @@
+             ServerDebugSubscribers serverDebugSubscribers = serverLevel.getServer().debugSubscribers();
+             this.pathFinder.setCaptureDebug(() -> serverDebugSubscribers.hasAnySubscriberFor(DebugSubscriptions.ENTITY_PATHS));
+         }
++        if (!this.weft$serverClass && weft.ai.AiSwitches.NAV_INDEX.enabled()) weft.ai.NavIndex.update(this); // Weft - navigation index - it may decide itself when to look for a new path
+     }
+ 
+     public void updatePathfinderMaxVisitedNodes() {
+@@ -103,11 +_,13 @@
+             if (this.targetPos != null) {
+                 this.path = null;
+                 this.path = this.createPath(this.targetPos, this.reachRange);
++                if (weft.ai.AiSwitches.NAV_INDEX.enabled()) weft.ai.NavIndex.update(this); // Weft - navigation index
+                 this.timeLastRecompute = this.level.getGameTime();
+                 this.hasDelayedRecomputation = false;
+             }
+         } else {
+             this.hasDelayedRecomputation = true;
++            this.mob.weft$quiet = false; // Weft - bat turn
+         }
+     }
+ 
+@@ -166,8 +_,9 @@
+         } else {
+             // Paper start - EntityPathfindEvent
+             boolean copiedSet = false;
++            final boolean weftHeard = !weft.path.PathSearch.SWITCH.on() || com.destroystokyo.paper.event.entity.EntityPathfindEvent.getHandlerList().getRegisteredListeners().length != 0; // Weft - path search
+             for (BlockPos possibleTarget : targets) {
+-                if (!this.mob.level().getWorldBorder().isWithinBounds(possibleTarget) || !new com.destroystokyo.paper.event.entity.EntityPathfindEvent(this.mob.getBukkitEntity(), // Paper - don't path out of world border
++                if (!this.mob.level().getWorldBorder().isWithinBounds(possibleTarget) || weftHeard && !new com.destroystokyo.paper.event.entity.EntityPathfindEvent(this.mob.getBukkitEntity(), // Paper - don't path out of world border
+                     org.bukkit.craftbukkit.util.CraftLocation.toBukkit(possibleTarget, this.mob.level()), target == null ? null : target.getBukkitEntity()).callEvent()) {
+                     if (!copiedSet) {
+                         copiedSet = true;
+@@ -185,8 +_,10 @@
+             profilerFiller.push("pathfind");
+             BlockPos blockPos = offsetUpward ? this.mob.blockPosition().above() : this.mob.blockPosition();
+             int i = (int)(followRange + regionOffset);
++            final long weftPath = weft.Timings.startDetail(); // Weft - timings
+             PathNavigationRegion pathNavigationRegion = new PathNavigationRegion(this.level, blockPos.offset(-i, -i, -i), blockPos.offset(i, i, i));
+             Path path = this.pathFinder.findPath(pathNavigationRegion, this.mob, targets, followRange, reachRange, this.maxVisitedNodesMultiplier);
++            weft.Timings.endDetail(weft.Timings.Phase.PATHFINDING, weftPath); // Weft - timings
+             profilerFiller.pop();
+             if (path != null && path.getTarget() != null) {
+                 this.targetPos = path.getTarget();
+@@ -232,12 +_,17 @@
+     }
+ 
+     public boolean moveTo(@Nullable Path path, double speedModifier) {
++        // Weft start - bat turn
++        this.mob.weft$quiet = false;
++        this.mob.weft$tellControls(); // the tick of the last stuck check is taken here
++        // Weft end - bat turn
+         if (path == null) {
+             this.path = null;
+             return false;
+         } else {
+             if (!path.sameAs(this.path)) {
+                 this.path = path;
++                if (weft.ai.AiSwitches.NAV_INDEX.enabled()) weft.ai.NavIndex.update(this); // Weft - navigation index
+             }
+ 
+             if (this.isDone()) {

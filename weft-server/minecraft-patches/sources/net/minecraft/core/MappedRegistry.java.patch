@@ -1,0 +1,103 @@
+--- a/net/minecraft/core/MappedRegistry.java
++++ b/net/minecraft/core/MappedRegistry.java
+@@ -32,13 +_,22 @@
+ public class MappedRegistry<T> implements WritableRegistry<T> {
+     private final ResourceKey<? extends Registry<T>> key;
+     private final ObjectList<Holder.Reference<T>> byId = new ObjectArrayList<>(256);
+-    private final Reference2IntMap<T> toId = Util.make(new Reference2IntOpenHashMap<>(2048), map -> map.defaultReturnValue(-1)); // Paper - Perf: Use bigger expected size to reduce collisions
++    private Reference2IntMap<T> toId = Util.make(new Reference2IntOpenHashMap<>(2048), map -> map.defaultReturnValue(-1)); // Paper - Perf: Use bigger expected size to reduce collisions
+     private final Map<Identifier, Holder.Reference<T>> byLocation = new HashMap<>(2048); // Paper - Perf: Use bigger expected size to reduce collisions
+     private final Map<ResourceKey<T>, Holder.Reference<T>> byKey = new HashMap<>(2048); // Paper - Perf: Use bigger expected size to reduce collisions
+-    private final Map<T, Holder.Reference<T>> byValue = new IdentityHashMap<>(2048); // Paper - Perf: Use bigger expected size to reduce collisions
+-    private final Map<ResourceKey<T>, RegistrationInfo> registrationInfos = new IdentityHashMap<>(2048); // Paper - Perf: Use bigger expected size to reduce collisions
++    private Map<T, Holder.Reference<T>> byValue = new IdentityHashMap<>(2048); // Paper - Perf: Use bigger expected size to reduce collisions
++    private Map<ResourceKey<T>, RegistrationInfo> registrationInfos = new IdentityHashMap<>(2048); // Paper - Perf: Use bigger expected size to reduce collisions
+     private Lifecycle registryLifecycle;
+     private final Map<TagKey<T>, HolderSet.Named<T>> frozenTags = new IdentityHashMap<>();
++    // Weft start - one value
++    /** One object instead of a new one each time: containers of biomes can see that they have the same registry. */
++    private final net.minecraft.core.IdMap<Holder<T>> weft$holderIds = WritableRegistry.super.asHolderIdMap();
++
++    @Override
++    public net.minecraft.core.IdMap<Holder<T>> asHolderIdMap() {
++        return this.weft$holderIds;
++    }
++    // Weft end - one value
+     MappedRegistry.TagSet<T> allTags = MappedRegistry.TagSet.unbound();
+     private boolean frozen;
+     private @Nullable Map<T, Holder.Reference<T>> unregisteredIntrusiveHolders;
+@@ -135,6 +_,8 @@
+             this.registryLifecycle = this.registryLifecycle.add(registrationInfo.lifecycle());
+             this.temporaryUnfrozenMap.put(key.identifier(), value); // Paper - support pre-filling in registry mod API
+             this.injectFluidRegister(key, value); // Paper - fluid method optimisations
++            weft.net.RegistryCache.invalidate(); // Weft - registry cache
++            weft.entity.WorldGate.changed(); // Weft - world gate
+             return reference;
+         }
+     }
+@@ -285,6 +_,32 @@
+         return this.byKey.containsKey(key);
+     }
+ 
++    // Weft start - tables of registries
++    private static final weft.Switch WEFT_FIT = weft.Switch.of("registryfit", true);
++
++    /**
++     * The tables are made for 2,048 entries, but there are a hundred registries and most have a few entries. Those get tables of the size they need, at most a
++     * fifth full, so a search ends at the first place as before. Only the tables by identity: the order of the others can be seen from outside.
++     */
++    private void weft$fit() {
++        final int room = Math.max(4 * this.byValue.size(), 8);
++        if (!WEFT_FIT.enabled() || room > 1024) {
++            return;
++        }
++        final Reference2IntMap<T> toId = new Reference2IntOpenHashMap<>(room);
++        toId.defaultReturnValue(-1);
++        toId.putAll(this.toId);
++        final Map<T, Holder.Reference<T>> byValue = new IdentityHashMap<>(room);
++        byValue.putAll(this.byValue);
++        final Map<ResourceKey<T>, RegistrationInfo> registrationInfos = new IdentityHashMap<>(room);
++        registrationInfos.putAll(this.registrationInfos);
++        java.lang.invoke.VarHandle.releaseFence();
++        this.toId = toId;
++        this.byValue = byValue;
++        this.registrationInfos = registrationInfos;
++    }
++    // Weft end - tables of registries
++
+     @Override
+     public Registry<T> freeze() {
+         if (this.frozen) {
+@@ -326,6 +_,7 @@
+                     } else {
+                         this.allTags = MappedRegistry.TagSet.fromMap(this.frozenTags);
+                         this.refreshTagsInHolders();
++                        this.weft$fit(); // Weft - tables of registries
+                         return this;
+                     }
+                 }
+@@ -362,6 +_,8 @@
+     public void bindTag(TagKey<T> tag, List<Holder<T>> values) {
+         this.validateWrite();
+         this.getOrCreateTagForRegistration(tag).bind(values);
++        weft.net.RegistryCache.invalidate(); // Weft - registry cache
++        weft.entity.WorldGate.changed(); // Weft - world gate
+     }
+ 
+     void refreshTagsInHolders() {
+@@ -374,11 +_,15 @@
+             }
+         });
+         map.forEach(Holder.Reference::bindTags);
++        weft.net.RegistryCache.invalidate(); // Weft - registry cache - also reached from freeze and when tags are reloaded
++        weft.entity.WorldGate.changed(); // Weft - world gate
+     }
+ 
+     public void bindAllTagsToEmpty() {
+         this.validateWrite();
+         this.frozenTags.values().forEach(named -> named.bind(List.of()));
++        weft.net.RegistryCache.invalidate(); // Weft - registry cache
++        weft.entity.WorldGate.changed(); // Weft - world gate
+     }
+ 
+     @Override

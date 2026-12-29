@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/level/gameevent/vibrations/VibrationSelector.java
++++ b/net/minecraft/world/level/gameevent/vibrations/VibrationSelector.java
+@@ -4,6 +_,7 @@
+ import com.mojang.serialization.codecs.RecordCodecBuilder;
+ import java.util.Optional;
+ import org.apache.commons.lang3.tuple.Pair;
++import org.jspecify.annotations.Nullable;
+ 
+ public class VibrationSelector {
+     public static final Codec<VibrationSelector> CODEC = RecordCodecBuilder.create(
+@@ -23,7 +_,11 @@
+         this.currentVibrationData = Optional.empty();
+     }
+ 
++    /** The sensor or shrieker that sleeps until there is a candidate. */
++    net.minecraft.world.level.block.entity.@Nullable BlockEntity weft$sleeper; // Weft - sleeping block entities
++
+     public void addCandidate(VibrationInfo vibrationInfo, long tick) {
++        if (this.weft$sleeper != null) this.weft$sleeper.weft$wake(); // Weft - sleeping block entities
+         if (this.shouldReplaceVibration(vibrationInfo, tick)) {
+             this.currentVibrationData = Optional.of(Pair.of(vibrationInfo, tick));
+         }
+@@ -53,6 +_,12 @@
+             return this.currentVibrationData.get().getRight() < tick ? Optional.of(this.currentVibrationData.get().getLeft()) : Optional.empty();
+         }
+     }
++
++    // Weft start - skip idle block entities
++    public boolean weft$isEmpty() {
++        return this.currentVibrationData.isEmpty();
++    }
++    // Weft end - skip idle block entities
+ 
+     public void startOver() {
+         this.currentVibrationData = Optional.empty();

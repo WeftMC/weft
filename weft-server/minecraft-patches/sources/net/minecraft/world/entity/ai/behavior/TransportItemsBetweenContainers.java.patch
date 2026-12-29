@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/entity/ai/behavior/TransportItemsBetweenContainers.java
++++ b/net/minecraft/world/entity/ai/behavior/TransportItemsBetweenContainers.java
+@@ -274,6 +_,12 @@
+     }
+ 
+     private Optional<TransportItemsBetweenContainers.TransportItemTarget> getTransportTarget(ServerLevel level, PathfinderMob mob) {
++        weft.area.Gate.outside(weft.area.Cause.BLOCK_ENTITY, level, mob.blockPosition()); // Weft - areas - it goes over the block entities of the chunks around, and others may add some. No other area has land that near. What it does with a chest comes after getBlockEntity in the same turn, see hasValidTarget
++        // Weft start - lane - the event comes in the middle of the way through the chests of a chunk: a listener for somebody else must not take one away meanwhile
++        if (weft.lane.Steps.isStep(io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent.getHandlerList())) {
++            return weft.lane.Lane.ask(() -> mob.isRemoved() ? Optional.empty() : this.getTransportTarget(level, mob));
++        }
++        // Weft end - lane
+         AABB targetSearchArea = this.getTargetSearchArea(mob);
+         Set<GlobalPos> visitedPositions = getVisitedPositions(mob);
+         Set<GlobalPos> unreachablePositions = getUnreachablePositions(mob);

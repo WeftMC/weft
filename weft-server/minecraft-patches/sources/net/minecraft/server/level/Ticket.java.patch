@@ -1,0 +1,101 @@
+--- a/net/minecraft/server/level/Ticket.java
++++ b/net/minecraft/server/level/Ticket.java
+@@ -12,7 +_,7 @@
+         instance -> instance.group(
+                 BuiltInRegistries.TICKET_TYPE.byNameCodec().fieldOf("type").forGetter(Ticket::getType),
+                 ExtraCodecs.NON_NEGATIVE_INT.fieldOf("level").forGetter(Ticket::getTicketLevel),
+-                Codec.LONG.optionalFieldOf("ticks_left", 0L).forGetter(ticket -> ticket.ticksLeft)
++                Codec.LONG.optionalFieldOf("ticks_left", 0L).forGetter(ticket -> ticket.moonrise$getRemoveDelay()) // Weft - ticket clock
+             )
+             .apply(instance, (type, level, ticks) -> new Ticket(type, level.intValue(), ticks.longValue())) // Paper - add identifier
+     );
+@@ -26,15 +_,48 @@
+         return this.identifier;
+     }
+     // Paper end - add identifier
++
++    // Weft start - ticket clock; ticksLeft is the time on the clock then
++    private weft.world.@org.jspecify.annotations.Nullable TicketClock weft$clock;
++    /** Only used by the verify mode of the clock. */
++    public long weft$countdown;
++
++    public void weft$setClock(final weft.world.TicketClock clock) {
++        final long delay = this.moonrise$getRemoveDelay();
++        this.weft$countdown = delay;
++        this.weft$clock = clock;
++        this.moonrise$setRemoveDelay(delay);
++    }
++
++    public boolean weft$hasClock(final weft.world.TicketClock clock) {
++        return this.weft$clock == clock;
++    }
++
++    public boolean weft$expires() {
++        return this.ticksLeft != Long.MIN_VALUE;
++    }
++
++    public long weft$end() {
++        return this.ticksLeft;
++    }
++
++    private long weft$time() {
++        return this.weft$clock == null ? 0L : this.weft$clock.time();
++    }
++    // Weft end - ticket clock
++
++    /** A smaller one comes before in {@link #compareTo}. */
++    public long weft$order; // Weft - ticket order
++
+     // Paper start - rewrite chunk system
+     @Override
+     public final long moonrise$getRemoveDelay() {
+-        return this.ticksLeft;
++        return this.weft$expires() ? this.ticksLeft - this.weft$time() : this.ticksLeft; // Weft - ticket clock
+     }
+ 
+     @Override
+     public final void moonrise$setRemoveDelay(final long removeDelay) {
+-        this.ticksLeft = removeDelay;
++        this.ticksLeft = removeDelay == Long.MIN_VALUE ? removeDelay : removeDelay + this.weft$time(); // Weft - ticket clock
+     }
+ 
+     @Override
+@@ -48,6 +_,7 @@
+             throw new IllegalStateException("Nullability of identifier should match nullability of comparator");
+         }
+         this.identifier = identifier;
++        this.weft$order = weft.world.TicketOrder.of(this.type, this.ticketLevel, identifier); // Weft - ticket order
+     }
+ 
+     @Override
+@@ -89,11 +_,12 @@
+         this.type = type;
+         this.ticketLevel = ticketLevel;
+         this.ticksLeft = ticksLeft;
++        this.weft$order = weft.world.TicketOrder.of(type, ticketLevel, identifier); // Weft - ticket order
+     }
+ 
+     @Override
+     public String toString() {
+-        return "Ticket[" + this.type + " " + this.ticketLevel + " (" + this.identifier + ")] to die in " + this.ticksLeft; // Paper - rewrite chunk system
++        return "Ticket[" + this.type + " " + this.ticketLevel + " (" + this.identifier + ")] to die in " + this.moonrise$getRemoveDelay(); // Paper - rewrite chunk system // Weft - ticket clock
+     }
+ 
+     public TicketType getType() {
+@@ -105,7 +_,7 @@
+     }
+ 
+     public void resetTicksLeft() {
+-        this.ticksLeft = this.type.timeout();
++        this.moonrise$setRemoveDelay(this.type.timeout()); // Weft - ticket clock
+     }
+ 
+     public void decreaseTicksLeft() {
+@@ -115,6 +_,6 @@
+     }
+ 
+     public boolean isTimedOut() {
+-        return this.type.hasTimeout() && this.ticksLeft < 0L;
++        return this.type.hasTimeout() && this.moonrise$getRemoveDelay() < 0L; // Weft - ticket clock
+     }
+ }

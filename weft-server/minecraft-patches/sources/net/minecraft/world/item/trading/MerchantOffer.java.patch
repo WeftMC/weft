@@ -1,0 +1,55 @@
+--- a/net/minecraft/world/item/trading/MerchantOffer.java
++++ b/net/minecraft/world/item/trading/MerchantOffer.java
+@@ -143,6 +_,7 @@
+     }
+ 
+     public void updateDemand() {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.demand = this.demand + this.uses - (this.maxUses - this.uses);
+         if (io.papermc.paper.configuration.GlobalConfiguration.get().misc.preventNegativeVillagerDemand) this.demand = Math.max(0, this.demand); // Paper - Fix MC-163962
+     }
+@@ -156,6 +_,7 @@
+     }
+ 
+     public void resetUses() {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.uses = 0;
+     }
+ 
+@@ -164,6 +_,7 @@
+     }
+ 
+     public void increaseUses() {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.uses++;
+     }
+ 
+@@ -172,10 +_,12 @@
+     }
+ 
+     public void addToSpecialPriceDiff(int add) {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.specialPriceDiff += add;
+     }
+ 
+     public void resetSpecialPriceDiff() {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.specialPriceDiff = 0;
+     }
+ 
+@@ -184,6 +_,7 @@
+     }
+ 
+     public void setSpecialPriceDiff(int price) {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.specialPriceDiff = price;
+     }
+ 
+@@ -200,6 +_,7 @@
+     }
+ 
+     public void setToOutOfStock() {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.uses = this.maxUses;
+     }
+ 

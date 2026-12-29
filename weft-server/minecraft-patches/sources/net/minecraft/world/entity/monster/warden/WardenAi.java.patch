@@ -1,0 +1,30 @@
+--- a/net/minecraft/world/entity/monster/warden/WardenAi.java
++++ b/net/minecraft/world/entity/monster/warden/WardenAi.java
+@@ -82,7 +_,8 @@
+         MemoryModuleType.SONIC_BOOM_SOUND_COOLDOWN,
+         MemoryModuleType.SONIC_BOOM_SOUND_DELAY
+     );
+-    private static final BehaviorControl<Warden> DIG_COOLDOWN_SETTER = BehaviorBuilder.create(
++    // Weft - state - one for each brain: it remembers whether it is running
++    private static BehaviorControl<Warden> weft$digCooldownSetter() { return BehaviorBuilder.create(
+         instance -> instance.group(instance.registered(MemoryModuleType.DIG_COOLDOWN)).apply(instance, memoryAccessor -> (level, entity, gameTime) -> {
+             if (instance.tryGet(memoryAccessor).isPresent()) {
+                 memoryAccessor.setWithExpiry(Unit.INSTANCE, 1200L);
+@@ -90,7 +_,7 @@
+ 
+             return true;
+         })
+-    );
++    ); } // Weft - state
+ 
+     public static void updateActivity(Warden warden) {
+         warden.getBrain()
+@@ -176,7 +_,7 @@
+             Activity.FIGHT,
+             10,
+             ImmutableList.of(
+-                DIG_COOLDOWN_SETTER,
++                weft$digCooldownSetter(), // Weft - state
+                 StopAttackingIfTargetInvalid.<Warden>create(
+                     (level, entity) -> !warden.getAngerLevel().isAngry() || !warden.canTargetEntity(entity), WardenAi::onTargetInvalid, false
+                 ),

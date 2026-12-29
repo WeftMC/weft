@@ -1,0 +1,55 @@
+--- a/net/minecraft/world/inventory/RemoteSlot.java
++++ b/net/minecraft/world/inventory/RemoteSlot.java
+@@ -31,6 +_,29 @@
+         private final HashedPatchMap.HashGenerator hasher;
+         private @Nullable ItemStack remoteStack = null;
+         private @Nullable HashedStack remoteHash = null;
++        // Weft start - baggage
++        private weft.player.@Nullable Baggage weft$baggage;
++        private int weft$place;
++
++        /** From now on this object tells when somebody writes what the client has. */
++        public void weft$belongTo(final weft.player.Baggage baggage, final int place) {
++            this.weft$baggage = baggage;
++            this.weft$place = place;
++        }
++
++        public boolean weft$belongsTo(final weft.player.Baggage baggage, final int place) {
++            return this.weft$baggage == baggage && this.weft$place == place;
++        }
++
++        private void weft$written() {
++            if (this.weft$baggage != null) this.weft$baggage.written(this.weft$place);
++        }
++
++        /** Null as long as only the hash is known. */
++        public @Nullable ItemStack weft$stack() {
++            return this.remoteStack;
++        }
++        // Weft end - baggage
+ 
+         public Synchronized(HashedPatchMap.HashGenerator hasher) {
+             this.hasher = hasher;
+@@ -40,12 +_,14 @@
+         public void force(ItemStack stack) {
+             this.remoteStack = stack.copy();
+             this.remoteHash = null;
++            this.weft$written(); // Weft - baggage
+         }
+ 
+         @Override
+         public void receive(HashedStack stack) {
+             this.remoteStack = null;
+             this.remoteHash = stack;
++            this.weft$written(); // Weft - baggage
+         }
+ 
+         @Override
+@@ -63,6 +_,7 @@
+         public void copyFrom(RemoteSlot.Synchronized other) {
+             this.remoteStack = other.remoteStack;
+             this.remoteHash = other.remoteHash;
++            this.weft$written(); // Weft - baggage
+         }
+     }
+ }

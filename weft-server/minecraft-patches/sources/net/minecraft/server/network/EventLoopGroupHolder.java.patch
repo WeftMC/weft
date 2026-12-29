@@ -1,0 +1,10 @@
+--- a/net/minecraft/server/network/EventLoopGroupHolder.java
++++ b/net/minecraft/server/network/EventLoopGroupHolder.java
+@@ -112,6 +_,7 @@
+     protected abstract IoHandlerFactory ioHandlerFactory();
+ 
+     private EventLoopGroup createEventLoopGroup() {
++        if (this != LOCAL) return weft.net.NetLoops.create(this.createThreadFactory(), this.ioHandlerFactory()); // Weft - tape
+         return new MultiThreadIoEventLoopGroup(this.createThreadFactory(), this.ioHandlerFactory());
+     }
+ 

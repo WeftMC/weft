@@ -1,0 +1,150 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+@@ -411,6 +_,7 @@
+         this.serverLinks = new CraftServerLinks(console);
+ 
+         Bukkit.setServer(this);
++        weft.api.TickThreads.init(ca.spottedleaf.moonrise.common.util.TickThread::isTickThread); // Weft - lane
+         // Paper start
+         this.commandMap = new CraftCommandMap(this);
+         this.pluginManager = new SimplePluginManager(this, commandMap);
+@@ -609,6 +_,7 @@
+     }
+ 
+     public void disablePlugins() {
++        weft.save.PlayerFiles.awaitAll(); // Weft - files of players on a thread of their own
+         this.pluginManager.disablePlugins();
+     }
+ 
+@@ -921,6 +_,7 @@
+ 
+     @Override
+     public boolean dispatchCommand(CommandSender rawSender, String commandLine) {
++        weft.lane.Api.everything(); // Weft - lane
+         Preconditions.checkArgument(rawSender != null, "sender cannot be null");
+         Preconditions.checkArgument(commandLine != null, "commandLine cannot be null");
+         org.spigotmc.AsyncCatcher.catchOp("Command Dispatched Async: " + commandLine); // Spigot // Paper - Include command in error message
+@@ -955,11 +_,13 @@
+ 
+     @Override
+     public void reload() {
++        weft.lane.Api.everything(); // Weft - lane
+         // Paper start - lifecycle events
+         if (io.papermc.paper.plugin.lifecycle.event.LifecycleEventRunner.INSTANCE.blocksPluginReloading()) {
+             throw new IllegalStateException(org.bukkit.command.defaults.ReloadCommand.RELOADING_DISABLED_MESSAGE);
+         }
+         // Paper end - lifecycle events
++        weft.net.LeaveQueue.finish(this.console.getConnection().getConnections()); // Weft - many leaves at once
+         org.spigotmc.WatchdogThread.hasStarted = false; // Paper - Disable watchdog early timeout on reload
+         this.reloadCount++;
+         this.configuration = YamlConfiguration.loadConfiguration(this.getConfigFile());
+@@ -1092,17 +_,20 @@
+ 
+     @Override
+     public void reloadData() {
++        weft.lane.Api.everything(); // Weft - lane
+         ReloadCommand.reload(this.console);
+     }
+ 
+     // Paper start - API for updating recipes on clients
+     @Override
+     public void updateResources() {
++        weft.lane.Api.everything(); // Weft - lane
+         this.playerList.reloadResources();
+     }
+ 
+     @Override
+     public void updateRecipes() {
++        weft.lane.Api.everything(); // Weft - lane
+         this.playerList.reloadRecipes();
+     }
+     // Paper end - API for updating recipes on clients
+@@ -1347,6 +_,7 @@
+             return false;
+         }
+ 
++        weft.lane.Lane.reachEverything(); // Weft - areas - its own areas may be running
+         try {
+             if (save) {
+                 handle.save(null, true, false); // Paper - Fix saving in unloadWorld
+@@ -1371,6 +_,7 @@
+ 
+     @Override
+     public void setRespawnWorld(final World world) {
++        weft.lane.Api.everything(); // Weft - lane
+         Preconditions.checkArgument(world != null, "world cannot be null");
+ 
+         this.console.overworld().serverLevelData.respawnDimension = ((CraftWorld) world).getHandle().dimension();
+@@ -1439,12 +_,14 @@
+ 
+     @Override
+     public void savePlayers() {
++        weft.lane.Api.everything(); // Weft - lane
+         this.checkSaveState();
+         this.playerList.saveAll();
+     }
+ 
+     @Override
+     public boolean addRecipe(Recipe recipe, boolean resendRecipes) {
++        weft.lane.Api.everything(); // Weft - lane
+         CraftRecipe toAdd;
+         if (recipe instanceof CraftRecipe) {
+             toAdd = (CraftRecipe) recipe;
+@@ -1648,6 +_,7 @@
+ 
+     @Override
+     public void clearRecipes() {
++        weft.lane.Api.everything(); // Weft - lane
+         this.console.getRecipeManager().clearRecipes();
+     }
+ 
+@@ -1658,6 +_,7 @@
+ 
+     @Override
+     public boolean removeRecipe(NamespacedKey recipeKey, boolean resendRecipes) {
++        weft.lane.Api.everything(); // Weft - lane
+         Preconditions.checkArgument(recipeKey != null, "recipeKey == null");
+ 
+         // Paper start - resend recipes on successful removal
+@@ -1893,6 +_,7 @@
+ 
+     @Override
+     public void shutdown() {
++        weft.lane.Api.everything(); // Weft - lane
+         this.console.halt(false);
+     }
+ 
+@@ -1905,7 +_,7 @@
+             }
+         }
+ 
+-        BroadcastMessageEvent broadcastMessageEvent = new BroadcastMessageEvent(!Bukkit.isPrimaryThread(), message, recipients); // Paper - Adventure
++        BroadcastMessageEvent broadcastMessageEvent = new BroadcastMessageEvent(!ca.spottedleaf.moonrise.common.util.TickThread.isTickThread(), message, recipients); // Paper - Adventure // Weft - lane
+         if (!broadcastMessageEvent.callEvent()) {
+             return 0;
+         }
+@@ -2310,7 +_,7 @@
+ 
+     @Override
+     public boolean isPrimaryThread() {
+-        return ca.spottedleaf.moonrise.common.util.TickThread.isTickThread(); // Paper - rewrite chunk system
++        return Thread.currentThread() instanceof ca.spottedleaf.moonrise.common.util.TickThread thread && !thread.weft$here.ofAreaThread && !thread.weft$here.ofKindThread; // Paper - rewrite chunk system // Weft - lane - the one thread that plugins run on, not every thread that ticks
+     }
+ 
+     @Override
+@@ -2405,6 +_,7 @@
+ 
+     @Override
+     public void setIdleTimeout(int threshold) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.console.setPlayerIdleTimeout(threshold);
+     }
+ 
+@@ -2663,6 +_,7 @@
+     public List<Entity> selectEntities(CommandSender sender, String selector) {
+         Preconditions.checkArgument(selector != null, "selector cannot be null");
+         Preconditions.checkArgument(sender != null, "CommandSender sender cannot be null");
++        weft.lane.Api.everything(); // Weft - lane - a selector looks at the entities of all worlds, not through their gates
+ 
+         EntityArgument arg = EntityArgument.entities();
+         List<? extends net.minecraft.world.entity.Entity> entities;

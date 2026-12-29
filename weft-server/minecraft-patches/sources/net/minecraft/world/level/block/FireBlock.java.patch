@@ -1,0 +1,21 @@
+--- a/net/minecraft/world/level/block/FireBlock.java
++++ b/net/minecraft/world/level/block/FireBlock.java
+@@ -264,6 +_,18 @@
+     private void checkBurnOut(Level level, BlockPos pos, int chance, RandomSource random, int age, BlockPos sourcePos) { // CraftBukkit add sourcePos
+         int burnOdds = this.getBurnOdds(level.getBlockState(pos));
+         if (random.nextInt(chance) < burnOdds) {
++            // Weft start - lane - nobody else may take TNT between its events and its end
++            if (level.getBlockState(pos).getBlock() instanceof TntBlock && (weft.lane.Steps.isPrime() || weft.lane.Steps.isStep(org.bukkit.event.block.BlockBurnEvent.getHandlerList()))) {
++                weft.lane.Lane.call(() -> { if (level.getBlockState(pos).getBlock() instanceof TntBlock) this.weft$burns(level, pos, random, age, sourcePos); });
++            } else {
++                this.weft$burns(level, pos, random, age, sourcePos);
++            }
++        }
++    }
++
++    private void weft$burns(Level level, BlockPos pos, RandomSource random, int age, BlockPos sourcePos) {
++        {
++            // Weft end - lane
+             BlockState blockState = level.getBlockState(pos);
+ 
+             // CraftBukkit start

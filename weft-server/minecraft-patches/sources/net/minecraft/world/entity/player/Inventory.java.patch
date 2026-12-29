@@ -1,0 +1,67 @@
+--- a/net/minecraft/world/entity/player/Inventory.java
++++ b/net/minecraft/world/entity/player/Inventory.java
+@@ -24,6 +_,7 @@
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.level.storage.ValueInput;
+ import net.minecraft.world.level.storage.ValueOutput;
++import org.jspecify.annotations.Nullable;
+ 
+ public class Inventory implements Container, Nameable {
+     public static final int POP_TIME_DURATION = 5;
+@@ -52,7 +_,10 @@
+         )
+     );
+     private static final Component DEFAULT_NAME = Component.translatable("container.inventory");
+-    private final NonNullList<ItemStack> items = NonNullList.withSize(36, ItemStack.EMPTY);
++    // Weft start - baggage
++    public final weft.player.@Nullable Baggage weft$baggage;
++    private final NonNullList<ItemStack> items; // in the constructor
++    // Weft end - baggage
+     private int selected;
+     public final Player player;
+     public final EntityEquipment equipment;
+@@ -135,6 +_,10 @@
+     public Inventory(Player player, EntityEquipment equipment) {
+         this.player = player;
+         this.equipment = equipment;
++        // Weft start - baggage
++        this.weft$baggage = weft.player.Baggage.of(this, equipment);
++        this.items = weft.player.Baggage.items(this.weft$baggage, weft.player.Baggage.MAIN);
++        // Weft end - baggage
+     }
+ 
+     public int getSelectedSlot() {
+@@ -344,13 +_,33 @@
+     }
+ 
+     public void tick() {
++        // Weft start - baggage
++        if (this.weft$baggage != null) this.weft$baggage.age(this);
++        if (!weft.player.Baggage.mayHave(this, weft.player.Baggage.TICKED)) {
++            if (weft.Weft.VERIFY) weft.Verify.check("baggage.ticked", this.items.stream().allMatch(Inventory::weft$isStill), this.player::toString);
++            return;
++        }
++        // Weft end - baggage
+         for (int i = 0; i < this.items.size(); i++) {
+             ItemStack item = this.getItem(i);
++            // Weft start - baggage
++            if (this.weft$baggage != null && this.weft$baggage.isStill(i)) {
++                if (weft.Weft.VERIFY) weft.Verify.check("baggage.still", weft$isStill(item), item::toString);
++                continue;
++            }
++            // Weft end - baggage
+             if (!item.isEmpty()) {
+                 item.inventoryTick(this.player.level(), this.player, i == this.selected ? EquipmentSlot.MAINHAND : null);
+             }
+         }
+     }
++
++    // Weft start - baggage
++    /** Verify mode: whether inventoryTick does nothing with it, asked in another way than Baggage does. */
++    public static boolean weft$isStill(final ItemStack stack) {
++        return stack.isEmpty() || stack.getPopTime() == 0 && !(stack.getItem() instanceof net.minecraft.world.item.MapItem) && !(stack.getItem() instanceof net.minecraft.world.item.CompassItem);
++    }
++    // Weft end - baggage
+ 
+     public boolean add(ItemStack stack) {
+         return this.add(-1, stack);

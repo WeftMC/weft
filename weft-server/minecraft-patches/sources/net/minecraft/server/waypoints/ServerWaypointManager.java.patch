@@ -1,0 +1,104 @@
+--- a/net/minecraft/server/waypoints/ServerWaypointManager.java
++++ b/net/minecraft/server/waypoints/ServerWaypointManager.java
+@@ -19,9 +_,18 @@
+     private final Set<WaypointTransmitter> waypoints = new HashSet<>();
+     private final Set<ServerPlayer> players = new HashSet<>();
+     private final Table<ServerPlayer, WaypointTransmitter, WaypointTransmitter.Connection> connections = HashBasedTable.create();
++    // Weft start - areas
++    /**
++     * The tables of the level belong to the server thread while nobody else ticks: to look at one connection means to read the position, the attributes, the vehicle and
++     * the sent chunks of both, who may be in two areas. While several threads tick, whoever wants something here leaves a note, and all of them are done when the
++     * others are at rest ({@link weft.state.Shared#end}), still in the same tick and before the players are flushed.
++     */
++    private static final weft.state.Waypoints WAITING = weft.state.Waypoints.OF_ALL_LEVELS;
++    // Weft end - areas
+ 
+     @Override
+     public void trackWaypoint(WaypointTransmitter waypoint) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.trackWaypoint(waypoint)); return; } // Weft - areas
+         this.waypoints.add(waypoint);
+ 
+         for (ServerPlayer serverPlayer : this.players) {
+@@ -31,6 +_,7 @@
+ 
+     @Override
+     public void updateWaypoint(WaypointTransmitter waypoint) {
++        if (WAITING.areNoted()) { WAITING.moved(this, waypoint); return; } // Weft - areas
+         if (this.waypoints.contains(waypoint)) {
+             Map<ServerPlayer, WaypointTransmitter.Connection> map = Tables.transpose(this.connections).row(waypoint);
+             SetView<ServerPlayer> set = Sets.difference(this.players, map.keySet());
+@@ -47,12 +_,14 @@
+ 
+     @Override
+     public void untrackWaypoint(WaypointTransmitter waypoint) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.untrackWaypoint(waypoint)); return; } // Weft - areas
+         this.connections.column(waypoint).forEach((serverPlayer, connection) -> connection.disconnect());
+         Tables.transpose(this.connections).row(waypoint).clear();
+         this.waypoints.remove(waypoint);
+     }
+ 
+     public void addPlayer(ServerPlayer player) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.addPlayer(player)); return; } // Weft - areas
+         this.players.add(player);
+ 
+         for (WaypointTransmitter waypointTransmitter : this.waypoints) {
+@@ -65,6 +_,7 @@
+     }
+ 
+     public void updatePlayer(ServerPlayer player) {
++        if (WAITING.areNoted()) { WAITING.moved(this, player); return; } // Weft - areas
+         Map<WaypointTransmitter, WaypointTransmitter.Connection> map = this.connections.row(player);
+         SetView<WaypointTransmitter> set = Sets.difference(this.waypoints, map.keySet());
+ 
+@@ -78,6 +_,7 @@
+     }
+ 
+     public void removePlayer(ServerPlayer player) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.removePlayer(player)); return; } // Weft - areas
+         this.connections.row(player).values().removeIf(connection -> {
+             connection.disconnect();
+             return true;
+@@ -87,11 +_,13 @@
+     }
+ 
+     public void breakAllConnections() {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.breakAllConnections()); return; } // Weft - areas
+         this.connections.values().forEach(WaypointTransmitter.Connection::disconnect);
+         this.connections.clear();
+     }
+ 
+     public void remakeConnections(WaypointTransmitter waypoint) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.remakeConnections(waypoint)); return; } // Weft - areas
+         for (ServerPlayer serverPlayer : this.players) {
+             this.createConnection(serverPlayer, waypoint);
+         }
+@@ -100,6 +_,29 @@
+     public Set<WaypointTransmitter> transmitters() {
+         return this.waypoints;
+     }
++
++    // Weft start - areas
++    /** For the notes of moves: he may have left the level after it. */
++    public boolean weft$receives(ServerPlayer player) {
++        return this.players.contains(player);
++    }
++
++    /**
++     * Verify mode, after his moves have been written: whoever still has an old place of him, or, if he has the bar and that was written, he of somebody. Null if nobody. That a connection is broken says nothing: Paper too replaces it only at the next move
++     * if the chunk into which somebody went is one that the other one has, and a direction is broken from the start while somebody who was sent far away still has the chunks from before.
++     * And only the way that was written: who looks round without a step writes what he sees himself, and somebody whom a plugin teleports in the tick in which he joins writes nothing, so he has an old place of the first one until one of them moves.
++     */
++    public @org.jspecify.annotations.Nullable String weft$stale(WaypointTransmitter who, boolean receives) {
++        for (Table.Cell<ServerPlayer, WaypointTransmitter, WaypointTransmitter.Connection> cell : this.connections.cellSet()) {
++            if (isLocatorBarEnabledFor(cell.getRowKey()) && (receives ? cell.getRowKey() : cell.getColumnKey()) == who && (cell.getValue() instanceof WaypointTransmitter.BlockConnection block ? block.distanceManhattan() > 0
++                : cell.getValue() instanceof WaypointTransmitter.ChunkConnection chunk ? chunk.distanceChessboard() > 0
++                : cell.getColumnKey() instanceof net.minecraft.world.entity.LivingEntity source && !WaypointTransmitter.isReallyFar(source, cell.getRowKey()))) {
++                return cell.getValue().getClass().getSimpleName() + " of " + cell.getColumnKey() + " for " + cell.getRowKey() + " has an old place";
++            }
++        }
++        return null;
++    }
++    // Weft end - areas
+ 
+     private static boolean isLocatorBarEnabledFor(ServerPlayer player) {
+         return player.level().getGameRules().get(GameRules.LOCATOR_BAR);

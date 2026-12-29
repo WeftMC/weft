@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/block/CactusBlock.java
++++ b/net/minecraft/world/level/block/CactusBlock.java
+@@ -63,6 +_,12 @@
+                 }
+             }
+ 
++            // Weft start - lane - nobody else may take it between the event of the place above it and its own end
++            if ((ageValue == 8 || ageValue == 15) && weft.lane.Steps.isStep(org.bukkit.event.block.BlockGrowEvent.getHandlerList())) {
++                weft.lane.Steps.atBlock(level, pos, this, () -> { this.randomTick(level.getBlockState(pos), level, pos, random); return true; });
++                return;
++            }
++            // Weft end - lane
+             if (ageValue == 8 && this.canSurvive(this.defaultBlockState(), level, pos.above())) {
+                 double d = i >= level.paperConfig().maxGrowthHeight.cactus ? 0.25 : 0.1; // Paper - Configurable cactus/bamboo/reed growth height
+                 if (random.nextDouble() <= d) {

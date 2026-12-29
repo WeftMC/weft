@@ -1,0 +1,46 @@
+--- a/net/minecraft/core/dispenser/DispenseItemBehavior.java
++++ b/net/minecraft/core/dispenser/DispenseItemBehavior.java
+@@ -378,6 +_,15 @@
+                     serverLevel.setBlockAndUpdate(blockPos, blockState.setValue(BlockStateProperties.LIT, true));
+                     serverLevel.gameEvent(null, GameEvent.BLOCK_CHANGE, blockPos);
+                 } else if (blockState.getBlock() instanceof TntBlock) {
++                    // Weft start - lane - nobody else may take it between the event and its end
++                    if (weft.lane.Steps.isPrime()) {
++                        this.setSuccess(weft.lane.Steps.atBlock(serverLevel, blockPos, blockState.getBlock(), () -> {
++                            if (!TntBlock.prime(serverLevel, blockPos, () -> org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(serverLevel, blockPos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.DISPENSER, null, blockSource.pos()))) return false;
++                            serverLevel.removeBlock(blockPos, false);
++                            return true;
++                        }));
++                    } else
++                    // Weft end - lane
+                     if (TntBlock.prime(serverLevel, blockPos, () -> org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(serverLevel, blockPos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.DISPENSER, null, blockSource.pos()))) { // CraftBukkit - TNTPrimeEvent
+                         serverLevel.removeBlock(blockPos, false);
+                     } else {
+@@ -407,20 +_,20 @@
+                     return result;
+                 }
+                 // Paper end - Call BlockDispenseEvent
+-                level.captureTreeGeneration = true; // CraftBukkit
++                level.weft$captureTree(true); // CraftBukkit // Weft - state
+                 if (!BoneMealItem.growCrop(item, level, blockPos) && !BoneMealItem.growWaterPlant(item, level, blockPos, null)) {
+                     this.setSuccess(false);
+                 } else if (!level.isClientSide()) {
+                     level.levelEvent(LevelEvent.PARTICLES_AND_SOUND_PLANT_GROWTH, blockPos, 15);
+                 }
+                 // CraftBukkit start
+-                level.captureTreeGeneration = false;
+-                if (!level.capturedBlockStates.isEmpty()) {
+-                    org.bukkit.TreeType treeType = net.minecraft.world.level.block.SaplingBlock.treeType;
+-                    net.minecraft.world.level.block.SaplingBlock.treeType = null;
++                level.weft$captureTree(false); // Weft - state
++                if (!level.weft$capturedStates().isEmpty()) { // Weft - state
++                    org.bukkit.TreeType treeType = weft.state.TurnState.now().treeType;
++                    weft.state.TurnState.now().treeType = null;
+                     org.bukkit.Location location = org.bukkit.craftbukkit.util.CraftLocation.toBukkit(blockPos, level);
+-                    List<org.bukkit.block.BlockState> states = new java.util.ArrayList<>(level.capturedBlockStates.values());
+-                    level.capturedBlockStates.clear();
++                    List<org.bukkit.block.BlockState> states = new java.util.ArrayList<>(level.weft$capturedStates().values()); // Weft - state
++                    level.weft$capturedStates().clear(); // Weft - state
+                     org.bukkit.event.world.StructureGrowEvent structureEvent = null;
+                     if (treeType != null) {
+                         structureEvent = new org.bukkit.event.world.StructureGrowEvent(location, treeType, false, null, states);

@@ -1,0 +1,11 @@
+--- a/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
++++ b/net/minecraft/network/protocol/game/ServerboundInteractPacket.java
+@@ -98,6 +_,8 @@
+         this.action.dispatch(handler);
+     }
+ 
++    public boolean weft$isAttack() { return this.action == ATTACK_ACTION; } // Weft - lane
++
+     interface Action {
+         ServerboundInteractPacket.ActionType getType();
+ 

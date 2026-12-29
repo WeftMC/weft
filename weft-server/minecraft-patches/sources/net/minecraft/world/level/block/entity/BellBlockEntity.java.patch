@@ -1,0 +1,24 @@
+--- a/net/minecraft/world/level/block/entity/BellBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BellBlockEntity.java
+@@ -53,6 +_,13 @@
+         }
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        return !this.shaking && !this.resonating && this.ticks < 5;
++    }
++    // Weft end - skip idle block entities
++
+     private static void tick(Level level, BlockPos pos, BlockState state, BellBlockEntity blockEntity, BellBlockEntity.ResonationEndAction resonationEndAction) {
+         if (blockEntity.shaking) {
+             blockEntity.ticks++;
+@@ -137,6 +_,7 @@
+     }
+ 
+     private static void makeRaidersGlow(Level level, BlockPos pos, List<LivingEntity> raiders) {
++        weft.team.Team.reachesFar(); // Weft - block entities beside players
+         // Paper start - call bell resonate event and bell reveal raider event
+         final List<org.bukkit.entity.LivingEntity> inRangeRaiders = raiders.stream().filter(raider -> isRaiderWithinRange(pos, raider)).map(e -> (org.bukkit.entity.LivingEntity) e.getBukkitEntity()).toList();
+         org.bukkit.craftbukkit.event.CraftEventFactory.handleBellResonateEvent(level, pos, inRangeRaiders).forEach(e -> glow(e, pos));

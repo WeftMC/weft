@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/DoorBlock.java
++++ b/net/minecraft/world/level/block/DoorBlock.java
+@@ -234,6 +_,7 @@
+         if (oldPower == 0 ^ power == 0) {
+             org.bukkit.event.block.BlockRedstoneEvent event = new org.bukkit.event.block.BlockRedstoneEvent(bukkitBlock, oldPower, power);
+             event.callEvent();
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+ 
+             boolean flag = event.getNewCurrent() > 0;
+             // CraftBukkit end

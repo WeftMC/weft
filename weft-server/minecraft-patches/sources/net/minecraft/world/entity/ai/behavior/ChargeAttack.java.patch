@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/ai/behavior/ChargeAttack.java
++++ b/net/minecraft/world/entity/ai/behavior/ChargeAttack.java
+@@ -115,7 +_,7 @@
+     private void dealDamageToTarget(ServerLevel level, Animal animal, LivingEntity target) {
+         DamageSource damageSource = level.damageSources().mobAttack(animal);
+         float f = (float)animal.getAttributeValue(Attributes.ATTACK_DAMAGE);
+-        if (target.hurtServer(level, damageSource, f)) {
++        if (target.weft$hurt(level, damageSource, f)) { // Weft - lane
+             EnchantmentHelper.doPostAttackEffects(level, target, damageSource);
+         }
+     }

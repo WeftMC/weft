@@ -1,0 +1,59 @@
+--- a/net/minecraft/world/RandomSequences.java
++++ b/net/minecraft/world/RandomSequences.java
+@@ -42,8 +_,20 @@
+     }
+ 
+     public RandomSource get(Identifier location, long seed) {
+-        RandomSource randomSource = this.sequences.computeIfAbsent(location, identifier -> this.createSequence(identifier, seed)).random();
+-        return new RandomSequences.DirtyMarkingRandomSource(randomSource);
++        // Weft start - state
++        final RandomSource randomSource;
++        synchronized (this) {
++            randomSource = this.sequences.computeIfAbsent(location, identifier -> this.createSequence(identifier, seed)).random();
++        }
++        final RandomSource marking = new RandomSequences.DirtyMarkingRandomSource(randomSource);
++        if (!weft.state.Shared.isShared() && !weft.area.AreaRun.isBeside()) {
++            return marking;
++        }
++        final RandomSource locked = new weft.state.LockedRandom(marking, this); // all areas draw from the same sequence
++        // Weft - lane - a turn has its own numbers: what a mob drops must not depend on which area was faster, and with one thread it has to be the same as with eight. But a command runs alone, also in the middle
++        // of a turn, and whoever has just set back a sequence with /random reset expects its numbers
++        return net.minecraft.commands.Commands.weft$isRunning() ? locked : weft.turn.Turns.random(locked);
++        // Weft end - state
+     }
+ 
+     private RandomSequence createSequence(Identifier location, long seed) {
+@@ -55,7 +_,8 @@
+         return new RandomSequence(l, includeSequenceId ? Optional.of(location) : Optional.empty());
+     }
+ 
+-    public void forAllSequences(BiConsumer<Identifier, RandomSequence> action) {
++    // Weft - state - synchronized
++    public synchronized void forAllSequences(BiConsumer<Identifier, RandomSequence> action) {
+         this.sequences.forEach(action);
+     }
+ 
+@@ -65,17 +_,20 @@
+         this.includeSequenceId = includeSequenceId;
+     }
+ 
+-    public int clear() {
++    // Weft - state - synchronized. Saving reads it with the same lock, see DimensionDataStorage
++    public synchronized int clear() {
+         int size = this.sequences.size();
+         this.sequences.clear();
+         return size;
+     }
+ 
+-    public void reset(Identifier sequence, long seed) {
++    // Weft - state - synchronized
++    public synchronized void reset(Identifier sequence, long seed) {
+         this.sequences.put(sequence, this.createSequence(sequence, seed));
+     }
+ 
+-    public void reset(Identifier sequence, long seed, int salt, boolean includeWorldSeed, boolean includeSequenceId) {
++    // Weft - state - synchronized
++    public synchronized void reset(Identifier sequence, long seed, int salt, boolean includeWorldSeed, boolean includeSequenceId) {
+         this.sequences.put(sequence, this.createSequence(sequence, seed, salt, includeWorldSeed, includeSequenceId));
+     }
+ 

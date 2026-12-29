@@ -1,0 +1,27 @@
+--- a/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
++++ b/net/minecraft/world/entity/decoration/BlockAttachedEntity.java
+@@ -58,6 +_,7 @@
+                         return;
+                     }
+                     // CraftBukkit end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) { this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); this.dropItem(serverLevel, null); } }); return; } // Weft - lane - nobody else may break it between the event of its end and its end: it would drop twice
+                     this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
+                     this.dropItem(serverLevel, null);
+                 }
+@@ -85,6 +_,8 @@
+ 
+     @Override
+     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - two arrows can hit it in the same tick, and what it has falls out once
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(this, damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, amount)); // Weft - lane - and with listeners in the middle of it too
+         if (this.isInvulnerableToBase(damageSource)) {
+             return false;
+         } else if (!level.getGameRules().get(GameRules.MOB_GRIEFING) && damageSource.getEntity() instanceof Mob) {
+@@ -133,6 +_,7 @@
+                 return;
+             }
+             // CraftBukkit end
++            if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) { this.kill(serverLevel); this.dropItem(serverLevel, null); } }); return; } // Weft - lane - nobody else may break it between the event of its end and its end: it would drop twice
+             this.kill(serverLevel);
+             this.dropItem(serverLevel, null);
+         }

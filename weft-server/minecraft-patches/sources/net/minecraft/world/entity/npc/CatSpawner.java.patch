@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/entity/npc/CatSpawner.java
++++ b/net/minecraft/world/entity/npc/CatSpawner.java
+@@ -35,7 +_,9 @@
+                     if (SpawnPlacements.isSpawnPositionOk(EntityType.CAT, level, blockPos)) {
+                         if (level.isCloseToVillage(blockPos, 2)) {
+                             this.spawnInVillage(level, blockPos);
+-                        } else if (level.structureManager().getStructureWithPieceAt(blockPos, StructureTags.CATS_SPAWN_IN).isValid()) {
++                        } else if (weft.world.StructureStarts.SWITCH.on() // Weft - structure starts
++                                ? level.weft$structureStarts.isInside(structure -> structure.is(StructureTags.CATS_SPAWN_IN), blockPos)
++                                : level.structureManager().getStructureWithPieceAt(blockPos, StructureTags.CATS_SPAWN_IN).isValid()) {
+                             this.spawnInHut(level, blockPos);
+                         }
+                     }

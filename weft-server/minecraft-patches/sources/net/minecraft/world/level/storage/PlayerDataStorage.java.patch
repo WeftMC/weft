@@ -1,0 +1,63 @@
+--- a/net/minecraft/world/level/storage/PlayerDataStorage.java
++++ b/net/minecraft/world/level/storage/PlayerDataStorage.java
+@@ -17,6 +_,7 @@
+ import net.minecraft.util.Util;
+ import net.minecraft.util.datafix.DataFixTypes;
+ import net.minecraft.world.entity.player.Player;
++import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
+ public class PlayerDataStorage {
+@@ -36,17 +_,36 @@
+             TagValueOutput tagValueOutput = TagValueOutput.createWithContext(scopedCollector, player.registryAccess());
+             player.saveWithoutId(tagValueOutput);
+             Path path = this.playerDir.toPath();
++            weft.save.PlayerFiles.await(path.resolve(player.getStringUUID() + ".dat")); // Weft - files of players on a thread of their own
+             Path path1 = Files.createTempFile(path, player.getStringUUID() + "-", ".dat");
+             CompoundTag compoundTag = tagValueOutput.buildResult();
+             NbtIo.writeCompressed(compoundTag, path1);
+             Path path2 = path.resolve(player.getStringUUID() + ".dat");
+             Path path3 = path.resolve(player.getStringUUID() + ".dat_old");
+             Util.safeReplaceFile(path2, path1, path3);
++            weft.save.DiskConfirm.replaced(path2); // Weft - files of players on a thread of their own
+         } catch (Exception var11) {
+             LOGGER.warn("Failed to save player data for {}", player.getPlainTextName(), var11); // Paper - Print exception
+         }
+     }
+ 
++    // Weft start - files of players on a thread of their own
++    /** The first half of {@link #save}: what is to be written. Null if there is nothing, or if it failed. */
++    public weft.save.PlayerFiles.@Nullable Write weft$take(Player player) {
++        if (org.spigotmc.SpigotConfig.disablePlayerDataSaving) return null; // Spigot
++        try {
++            return weft.save.PlayerData.of(this.playerDir.toPath(), player);
++        } catch (Exception var7) {
++            LOGGER.warn("Failed to save player data for {}", player.getPlainTextName(), var7); // Paper - Print exception
++            return null;
++        }
++    }
++
++    public Path weft$file(java.util.UUID player) {
++        return this.playerDir.toPath().resolve(player + ".dat");
++    }
++    // Weft end - files of players on a thread of their own
++
+     private void backup(NameAndId nameAndId, String suffix) {
+         Path path = this.playerDir.toPath();
+         String string = nameAndId.id().toString();
+@@ -91,6 +_,7 @@
+     }
+ 
+     public Optional<CompoundTag> load(NameAndId nameAndId) {
++        weft.save.PlayerFiles.await(this.weft$file(nameAndId.id())); // Weft - files of players on a thread of their own
+         Optional<CompoundTag> optional = this.load(nameAndId, ".dat");
+         if (optional.isEmpty()) {
+             this.backup(nameAndId, ".dat");
+@@ -104,6 +_,7 @@
+ 
+     // CraftBukkit start
+     public File getPlayerDir() {
++        weft.save.PlayerFiles.awaitThere(); // Weft - files of players on a thread of their own
+         return this.playerDir;
+     }
+     // CraftBukkit end

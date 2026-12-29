@@ -1,0 +1,24 @@
+--- a/net/minecraft/world/entity/ai/behavior/YieldJobSite.java
++++ b/net/minecraft/world/entity/ai/behavior/YieldJobSite.java
+@@ -39,12 +_,20 @@
+                             } else {
+                                 instance.<List<LivingEntity>>get(nearestLivingEntities)
+                                     .stream()
+-                                    .filter(nearEntity -> nearEntity instanceof Villager && nearEntity != villager)
++                                    .filter(nearEntity -> nearEntity instanceof Villager && nearEntity != villager && weft.area.Gate.looksAt(nearEntity)) // Weft - areas
+                                     .map(nearEntity -> (Villager)nearEntity)
+                                     .filter(LivingEntity::isAlive)
+                                     .filter(nearVillager -> nearbyWantsJobsite(type.get(), nearVillager, blockPos))
+                                     .findFirst()
+                                     .ifPresent(nearVillager -> {
++                                        // Weft start - areas - another one may have given him a workplace since this one has looked: that place would stay taken with nobody there
++                                        if (weft.area.Areas.isAsking()) {
++                                            weft.area.Gate.takes(nearVillager, weft.area.Cause.OTHER_ENTITY);
++                                            if (nearVillager.getBrain().getMemory(MemoryModuleType.POTENTIAL_JOB_SITE).isPresent()) {
++                                                return;
++                                            }
++                                        }
++                                        // Weft end - areas
+                                         walkTarget.erase();
+                                         lookTarget.erase();
+                                         potentialJobSite.erase();

@@ -1,0 +1,26 @@
+--- a/net/minecraft/world/entity/Leashable.java
++++ b/net/minecraft/world/entity/Leashable.java
+@@ -125,6 +_,7 @@
+     private static <E extends Entity & Leashable> void dropLeash(E entity, boolean broadcastPacket, boolean dropItem) {
+         Leashable.LeashData leashData = entity.getLeashData();
+         if (leashData != null && leashData.leashHolder != null) {
++            weft.area.Gate.changes(entity, weft.area.Cause.LEASH); // Weft - areas - the holder lets go of all it holds
+             entity.setLeashData(null);
+             entity.onLeashRemoved();
+             if (entity.level() instanceof ServerLevel serverLevel) {
+@@ -150,6 +_,7 @@
+         }
+ 
+         if (leashData != null && leashData.leashHolder != null) {
++            weft.area.Gate.looksAt(leashData.leashHolder); // Weft - areas
+             if (!entity.canInteractWithLevel() || !leashData.leashHolder.canInteractWithLevel()) {
+                 // Paper start - Expand EntityUnleashEvent
+                 final org.bukkit.event.entity.EntityUnleashEvent event = new org.bukkit.event.entity.EntityUnleashEvent(
+@@ -337,6 +_,7 @@
+     }
+ 
+     private static <E extends Entity & Leashable> void setLeashedTo(E entity, Entity leashHolder, boolean broadcastPacket) {
++        weft.area.Gate.changes(entity, weft.area.Cause.LEASH); // Weft - areas
+         Leashable.LeashData leashData = entity.getLeashData();
+         if (leashData == null) {
+             leashData = new Leashable.LeashData(leashHolder);

@@ -1,0 +1,18 @@
+--- a/src/main/java/com/destroystokyo/paper/PaperVersionFetcher.java
++++ b/src/main/java/com/destroystokyo/paper/PaperVersionFetcher.java
+@@ -65,6 +_,7 @@
+     }
+ 
+     public static void getUpdateStatusStartupMessage() {
++        if (!BUILD_INFO.brandId().equals(ServerBuildInfo.BRAND_PAPER_ID)) return; // Weft - nobody to ask: GitHub knows no such commit of Paper, and without an answer this was a long error at each start
+         int distance = DISTANCE_ERROR;
+ 
+         final OptionalInt buildNumber = BUILD_INFO.buildNumber();
+@@ -107,6 +_,7 @@
+     }
+ 
+     private static Component getUpdateStatusMessage() {
++        if (!BUILD_INFO.brandId().equals(ServerBuildInfo.BRAND_PAPER_ID)) return text(BUILD_INFO.brandName() + " " + BUILD_INFO.minecraftVersionId() + ", made from Paper " + org.bukkit.Bukkit.getBukkitVersion(), NamedTextColor.GREEN); // Weft - nobody to ask
+         int distance = DISTANCE_ERROR;
+ 
+         final OptionalInt buildNumber = PaperVersionFetcher.BUILD_INFO.buildNumber();

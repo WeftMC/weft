@@ -1,0 +1,34 @@
+--- a/net/minecraft/server/Bootstrap.java
++++ b/net/minecraft/server/Bootstrap.java
+@@ -67,30 +_,8 @@
+                 // CraftBukkit start
+                 // TODO Check what of this is needed, maybe report it to Mojira. if deemed relevant, move to the respective classes
+                 //  Used in CraftLegacy
+-                for (int i = 0; i <= 15; i++) {
+-                    net.minecraft.util.datafix.fixes.BlockStateData.register(
+-                        1008 + i,
+-                        new com.mojang.serialization.Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, java.util.Map.of(
+-                            "Name", "minecraft:oak_sign",
+-                            "Properties", java.util.Map.of("rotation", String.valueOf(i))
+-                        )).convert(net.minecraft.nbt.NbtOps.INSTANCE),
+-                        new com.mojang.serialization.Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, java.util.Map.of(
+-                            "Name", "minecraft:standing_sign",
+-                            "Properties", java.util.Map.of("rotation", String.valueOf(i))
+-                        )).convert(net.minecraft.nbt.NbtOps.INSTANCE)
+-                    );
+-                }
++                if (!weft.save.OldBlocks.SWITCH.enabled()) net.minecraft.util.datafix.fixes.BlockStateData.upgradeBlock(0); // Weft - names of old blocks - 17 blocks moved to the end of the static part of BlockStateData, which is only read when something old comes; this line reads it now
+ 
+-                net.minecraft.util.datafix.fixes.BlockStateData.register(1440,
+-                    new com.mojang.serialization.Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, java.util.Map.of(
+-                        "Name", "minecraft:portal",
+-                        "Properties", java.util.Map.of("axis", "x")
+-                    )).convert(net.minecraft.nbt.NbtOps.INSTANCE),
+-                    new com.mojang.serialization.Dynamic<>(com.mojang.serialization.JavaOps.INSTANCE, java.util.Map.of(
+-                        "Name", "minecraft:portal",
+-                        "Properties", java.util.Map.of("axis", "x")
+-                    )).convert(net.minecraft.nbt.NbtOps.INSTANCE)
+-                );
+ 
+                 net.minecraft.util.datafix.fixes.ItemIdFix.ITEM_NAMES.put(409, "minecraft:prismarine_shard");
+                 net.minecraft.util.datafix.fixes.ItemIdFix.ITEM_NAMES.put(410, "minecraft:prismarine_crystals");

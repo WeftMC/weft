@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
++++ b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
+@@ -483,6 +_,20 @@
+             return PathType.BLOCKED;
+         }
+         // Paper end
++        // Weft start - block state facts
++        if (weft.ai.AiSwitches.PATH_STATE.on()) {
++            final PathType type = weft.ai.StateFacts.of(blockState).pathType();
++            if (weft.Weft.VERIFY) {
++                weft.Verify.check("path.state", type == weft$classify(blockState), () -> blockState + " is not " + type);
++            }
++            return type;
++        }
++        return weft$classify(blockState);
++    }
++
++    /** The part of getPathTypeFromState that needs only the state. */
++    public static PathType weft$classify(BlockState blockState) {
++        // Weft end - block state facts
+         Block block = blockState.getBlock();
+         if (blockState.isAir()) {
+             return PathType.OPEN;

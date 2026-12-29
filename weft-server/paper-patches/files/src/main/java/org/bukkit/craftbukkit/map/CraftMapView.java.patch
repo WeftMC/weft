@@ -1,0 +1,148 @@
+--- a/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
++++ b/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
+@@ -47,6 +_,7 @@
+ 
+     @Override
+     public void setScale(Scale scale) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.worldMap.scale = scale.getValue();
+     }
+ 
+@@ -67,6 +_,7 @@
+ 
+     @Override
+     public void setWorld(World world) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.worldMap.dimension = ((CraftWorld) world).getHandle().dimension();
+         this.worldMap.uniqueId = world.getUID();
+     }
+@@ -83,11 +_,13 @@
+ 
+     @Override
+     public void setCenterX(int x) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.worldMap.centerX = x;
+     }
+ 
+     @Override
+     public void setCenterZ(int z) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.worldMap.centerZ = z;
+     }
+ 
+@@ -100,6 +_,7 @@
+     public void addRenderer(MapRenderer renderer) {
+         if (!this.renderers.contains(renderer)) {
+             this.renderers.add(renderer);
++            this.weft$renderersChanged(); // Weft - maps
+             this.canvases.put(renderer, new WeakHashMap<>());
+             renderer.initialize(this);
+         }
+@@ -109,6 +_,7 @@
+     public boolean removeRenderer(MapRenderer renderer) {
+         if (this.renderers.contains(renderer)) {
+             this.renderers.remove(renderer);
++            this.weft$renderersChanged(); // Weft - maps
+             for (Map.Entry<CraftPlayer, CraftMapCanvas> entry : this.canvases.get(renderer).entrySet()) {
+                 for (int x = 0; x < 128; ++x) {
+                     for (int y = 0; y < 128; ++y) {
+@@ -130,7 +_,53 @@
+         return false;
+     }
+ 
++    // Weft start - maps
++    private static final weft.Switch weft$SWITCH = weft.Switch.of("mapblend", true);
++    private static final java.lang.invoke.VarHandle weft$LONGS = java.lang.invoke.MethodHandles.byteArrayViewVarHandle(long[].class, java.nio.ByteOrder.nativeOrder());
++
++    private volatile boolean weft$isVanilla;
++
++    /** Whether the server's own renderer is the only one. Areas ask while a plugin changes the list. */
++    public boolean weft$isVanilla() {
++        return this.weft$isVanilla;
++    }
++
++    private void weft$renderersChanged() {
++        this.weft$isVanilla = this.renderers.size() == 1 && this.renderers.get(0).getClass() == CraftMapRenderer.class;
++    }
++
++    /** Copies all bytes but the transparent ones (-8 to -1), eight at a time. */
++    static void weft$blend(byte[] from, byte[] to) {
++        for (int i = 0; i < from.length; i += 8) {
++            final long colors = (long) weft$LONGS.get(from, i);
++            // the upper five bits of a transparent byte are all set, so nothing is left of them here
++            final long opaque = (((~colors >>> 3 & 0x1F1F1F1F1F1F1F1FL) + 0x7F7F7F7F7F7F7F7FL & 0x8080808080808080L) >>> 7) * 0xFFL;
++            if (opaque == -1L) {
++                weft$LONGS.set(to, i, colors);
++            } else if (opaque != 0L) {
++                weft$LONGS.set(to, i, (long) weft$LONGS.get(to, i) & ~opaque | colors & opaque);
++            }
++        }
++    }
++    // Weft end - maps
++
++    // Weft start - lane
++    /**
++     * What somebody who has asked in an area reads behind the lane. The picture and its marks are the same objects for everybody who has the map, and the next one who asks for it, for another area, empties them and
++     * draws them again. The marks themselves belong to the plugin, which moves them for each player.
++     */
++    static RenderData weft$copy(final RenderData render) {
++        final RenderData copy = new RenderData();
++        copy.buffer = render.buffer.clone();
++        for (final org.bukkit.map.MapCursor cursor : render.cursors) {
++            copy.cursors.add(new org.bukkit.map.MapCursor(cursor.getX(), cursor.getY(), cursor.getDirection(), cursor.getType(), cursor.isVisible(), cursor.caption()));
++        }
++        return copy;
++    }
++    // Weft end - lane
++
+     public RenderData render(CraftPlayer player) {
++        if (!this.renderers.isEmpty() && weft.lane.Lane.isCall()) return weft.lane.Lane.ask(() -> weft$copy(this.render(player))); // Weft - lane
+         boolean context = this.isContextual();
+         RenderData render = this.renderCache.get(context ? player : null);
+ 
+@@ -161,7 +_,20 @@
+             }
+ 
+             byte[] buf = canvas.getBuffer();
+-            for (int i = 0; i < buf.length; ++i) {
++            // Weft start - maps
++            final boolean weftBlend = weft$SWITCH.on() && buf.length % 8 == 0 && buf.length == render.buffer.length;
++            if (weftBlend) {
++                final byte[] before = weft.Weft.VERIFY ? render.buffer.clone() : null;
++                weft$blend(buf, render.buffer);
++                if (before != null) {
++                    for (int i = 0; i < buf.length; ++i) {
++                        if (buf[i] >= 0 || buf[i] <= -9) before[i] = buf[i];
++                    }
++                    weft.Verify.check("mapblend", Arrays.equals(before, render.buffer), () -> renderer.getClass().getName());
++                }
++            }
++            // Weft end - maps
++            for (int i = 0; !weftBlend && i < buf.length; ++i) { // Weft - maps
+                 byte color = buf[i];
+                 // There are 248 valid color id's, 0 -> 127 and -128 -> -9
+                 if (color >= 0 || color <= -9) render.buffer[i] = color;
+@@ -182,6 +_,7 @@
+ 
+     @Override
+     public void setTrackingPosition(boolean trackingPosition) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.worldMap.trackingPosition = trackingPosition;
+     }
+ 
+@@ -192,6 +_,7 @@
+ 
+     @Override
+     public void setUnlimitedTracking(boolean unlimited) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.worldMap.unlimitedTracking = unlimited;
+     }
+ 
+@@ -202,6 +_,7 @@
+ 
+     @Override
+     public void setLocked(boolean locked) {
++        weft.lane.Api.everything(); // Weft - lane
+         this.worldMap.locked = locked;
+     }
+ }

@@ -1,0 +1,189 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler.java
+@@ -285,7 +_,12 @@
+ 
+         this.parallelGenExecutor = MoonriseCommon.SERVER_GROUP.createExecutor();
+         this.loadExecutor = MoonriseCommon.SERVER_GROUP.createExecutor();
+-        this.radiusAwareScheduler = new AreaDependentQueue(this.parallelGenExecutor, 4); // 4 -> 16x16 grid
++        this.radiusAwareScheduler = new AreaDependentQueue(this.parallelGenExecutor, 4, weft.worldgen.FreeAreas.SWITCH.on() ? AreaDependentQueue.WEFT_FLAG_FREE : 0L); // 4 -> 16x16 grid // Weft - areas are taken when a task starts, not when it is queued
++        // Weft start - near chunks first
++        if (weft.worldgen.ChunkOrder.SWITCH.on()) {
++            this.radiusAwareScheduler.weft$order = (final int chunkX, final int chunkZ) -> ((ChunkSystemServerLevel)world).moonrise$getPlayerChunkLoader().weft$order.later(chunkX, chunkZ);
++        }
++        // Weft end - near chunks first
+         this.ioExecutor = MoonriseCommon.SERVER_IO_GROUP.createExecutor();
+         // we need a separate executor here so that on shutdown we can continue to process I/O tasks
+         this.compressionExecutor = MoonriseCommon.SERVER_GROUP.createExecutor();
+@@ -333,6 +_,26 @@
+         ((ChunkSystemMinecraftServer)this.world.getServer()).moonrise$setChunkSystemCrash(new RuntimeException("Chunk system crash propagated from unrecoverableChunkSystemFailure", reportedException));
+     }
+ 
++    // Weft start - mid-tick precheck
++    /**
++     * Main thread only. False proves that {@link #executeMainThreadTask()} would find nothing: the queue counts a task
++     * as scheduled before it can be polled and as executed after it ran or was cancelled, and it reads the executed count first.
++     */
++    public boolean weft$hasMainThreadTasks() {
++        return !this.mainThreadExecutor.hasNoScheduledTasks();
++    }
++
++    /** How many tasks have been given to {@link #executeMainThreadTask()} since the start. */
++    public long weft$scheduledMainThreadTasks() {
++        return this.mainThreadExecutor.getTotalTasksScheduled();
++    }
++
++    /** For verification only: whether the queue itself has a task, whatever its counters say. */
++    public boolean weft$queueHasTask() {
++        return this.mainThreadExecutor.peekFirst() != null;
++    }
++    // Weft end - mid-tick precheck
++
+     public boolean executeMainThreadTask() {
+         TickThread.ensureTickThread("Cannot execute main thread task off-main");
+         return this.mainThreadExecutor.executeTask();
+@@ -366,7 +_,7 @@
+                                      final Consumer<LevelChunk> onComplete) {
+         final int radius = toStatus.ordinal() - 1; // 0 -> BORDER, 1 -> TICKING, 2 -> ENTITY_TICKING
+ 
+-        if (!TickThread.isTickThreadFor(this.world, chunkX, chunkZ, Math.max(0, radius))) {
++        if (weft.area.Here.onAreaThread() || !TickThread.isTickThreadFor(this.world, chunkX, chunkZ, Math.max(0, radius))) { // Weft - areas - only the server thread
+             this.scheduleChunkTask(chunkX, chunkZ, () -> {
+                 ChunkTaskScheduler.this.scheduleTickingState(chunkX, chunkZ, toStatus, addTicket, priority, onComplete);
+             }, priority);
+@@ -407,9 +_,9 @@
+ 
+         final boolean scheduled;
+         final LevelChunk chunk;
+-        final ReentrantAreaLock.Node ticketLock = this.chunkHolderManager.ticketLockArea.lock(chunkX, chunkZ, accessRadius);
++        final ReentrantAreaLock.Node ticketLock = weft.lane.Locks.lock(this.chunkHolderManager.ticketLockArea, chunkX, chunkZ, accessRadius); // Weft - lane
+         try {
+-            final ReentrantAreaLock.Node schedulingLock = this.schedulingLockArea.lock(chunkX, chunkZ, accessRadius);
++            final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.schedulingLockArea, chunkX, chunkZ, accessRadius); // Weft - lane
+             try {
+                 final NewChunkHolder chunkHolder = this.chunkHolderManager.getChunkHolder(chunkKey);
+                 if (chunkHolder == null || chunkHolder.getTicketLevel() > minLevel) {
+@@ -441,10 +_,10 @@
+                     }
+                 }
+             } finally {
+-                this.schedulingLockArea.unlock(schedulingLock);
++                weft.lane.Locks.unlock(this.schedulingLockArea, schedulingLock); // Weft - lane
+             }
+         } finally {
+-            this.chunkHolderManager.ticketLockArea.unlock(ticketLock);
++            weft.lane.Locks.unlock(this.chunkHolderManager.ticketLockArea, ticketLock); // Weft - lane
+         }
+ 
+         if (loadCallback != null && !scheduled) {
+@@ -487,9 +_,9 @@
+         final long chunkKey = CoordinateUtils.getChunkKey(chunkX, chunkZ);
+         final int minLevel = ChunkTaskScheduler.getTicketLevel(toStatus);
+         final List<ChunkProgressionTask> tasks = new ArrayList<>();
+-        final ReentrantAreaLock.Node ticketLock = this.chunkHolderManager.ticketLockArea.lock(chunkX, chunkZ, accessRadius);
++        final ReentrantAreaLock.Node ticketLock = weft.lane.Locks.lock(this.chunkHolderManager.ticketLockArea, chunkX, chunkZ, accessRadius); // Weft - lane
+         try {
+-            final ReentrantAreaLock.Node schedulingLock = this.schedulingLockArea.lock(chunkX, chunkZ, accessRadius);
++            final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.schedulingLockArea, chunkX, chunkZ, accessRadius); // Weft - lane
+             try {
+                 final NewChunkHolder chunkHolder = this.chunkHolderManager.getChunkHolder(chunkKey);
+                 if (chunkHolder == null || chunkHolder.getTicketLevel() > minLevel) {
+@@ -507,10 +_,10 @@
+                     }
+                 }
+             } finally {
+-                this.schedulingLockArea.unlock(schedulingLock);
++                weft.lane.Locks.unlock(this.schedulingLockArea, schedulingLock); // Weft - lane
+             }
+         } finally {
+-            this.chunkHolderManager.ticketLockArea.unlock(ticketLock);
++            weft.lane.Locks.unlock(this.chunkHolderManager.ticketLockArea, ticketLock); // Weft - lane
+         }
+ 
+         for (int i = 0, len = tasks.size(); i < len; ++i) {
+@@ -528,7 +_,7 @@
+             throw new IllegalArgumentException("Status: " + status);
+         }
+ 
+-        if (!TickThread.isTickThread()) {
++        if (!weft.area.Here.onServerThread()) { // Weft - areas - was isTickThread()
+             return this.world.getChunkSource().getChunk(chunkX, chunkZ, status, true);
+         }
+ 
+@@ -570,7 +_,7 @@
+ 
+     public void scheduleChunkLoad(final int chunkX, final int chunkZ, final ChunkStatus toStatus, final boolean addTicket,
+                                   final Priority priority, final Consumer<ChunkAccess> onComplete) {
+-        if (!TickThread.isTickThreadFor(this.world, chunkX, chunkZ)) {
++        if (weft.area.Here.onAreaThread() || !TickThread.isTickThreadFor(this.world, chunkX, chunkZ)) { // Weft - areas - only the server thread
+             this.scheduleChunkTask(chunkX, chunkZ, () -> {
+                 ChunkTaskScheduler.this.scheduleChunkLoad(chunkX, chunkZ, toStatus, addTicket, priority, onComplete);
+             }, priority);
+@@ -614,9 +_,9 @@
+ 
+         final boolean scheduled;
+         final ChunkAccess chunk;
+-        final ReentrantAreaLock.Node ticketLock = this.chunkHolderManager.ticketLockArea.lock(chunkX, chunkZ, accessRadius);
++        final ReentrantAreaLock.Node ticketLock = weft.lane.Locks.lock(this.chunkHolderManager.ticketLockArea, chunkX, chunkZ, accessRadius); // Weft - lane
+         try {
+-            final ReentrantAreaLock.Node schedulingLock = this.schedulingLockArea.lock(chunkX, chunkZ, accessRadius);
++            final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.schedulingLockArea, chunkX, chunkZ, accessRadius); // Weft - lane
+             try {
+                 final NewChunkHolder chunkHolder = this.chunkHolderManager.getChunkHolder(chunkKey);
+                 if (chunkHolder == null || chunkHolder.getTicketLevel() > minLevel) {
+@@ -641,10 +_,10 @@
+                     }
+                 }
+             } finally {
+-                this.schedulingLockArea.unlock(schedulingLock);
++                weft.lane.Locks.unlock(this.schedulingLockArea, schedulingLock); // Weft - lane
+             }
+         } finally {
+-            this.chunkHolderManager.ticketLockArea.unlock(ticketLock);
++            weft.lane.Locks.unlock(this.chunkHolderManager.ticketLockArea, ticketLock); // Weft - lane
+         }
+ 
+         for (int i = 0, len = tasks.size(); i < len; ++i) {
+@@ -831,16 +_,32 @@
+      */
+     @Deprecated
+     public PrioritisedExecutor.PrioritisedTask scheduleChunkTask(final Runnable run, final Priority priority) {
+-        return this.mainThreadExecutor.queueTask(run, priority);
++        return weft$queued(this.mainThreadExecutor.queueTask(weft.area.ChunkWork.task(this.world, 0, 0, run), priority)); // Weft - areas, and wake the main thread
+     }
+ 
+     public PrioritisedExecutor.PrioritisedTask createChunkTask(final int chunkX, final int chunkZ, final Runnable run) {
+         return this.createChunkTask(chunkX, chunkZ, run, Priority.NORMAL);
+     }
+ 
++    // Weft start - the main thread sleeps until the next tick unless somebody wakes it
++    /** There is a task for the main thread: it goes on if it waits for a chunk, or for the areas. */
++    static PrioritisedExecutor.PrioritisedTask weft$queued(final PrioritisedExecutor.PrioritisedTask task) {
++        weft.engine.Nap.chunkWork();
++        weft.lane.Lane.wakeMain();
++        return task;
++    }
++
++    public void weft$wakeMain() {
++        weft$queued(null);
++        if (weft.worldgen.GenPipe.WAKE.on()) {
++            this.world.getServer().weft$wakeForChunks();
++        }
++    }
++    // Weft end
++
+     public PrioritisedExecutor.PrioritisedTask createChunkTask(final int chunkX, final int chunkZ, final Runnable run,
+                                                                final Priority priority) {
+-        return this.mainThreadExecutor.createTask(run, priority);
++        return this.mainThreadExecutor.createTask(weft.area.ChunkWork.task(this.world, chunkX, chunkZ, run), priority); // Weft - areas
+     }
+ 
+     public PrioritisedExecutor.PrioritisedTask scheduleChunkTask(final int chunkX, final int chunkZ, final Runnable run) {
+@@ -849,7 +_,7 @@
+ 
+     public PrioritisedExecutor.PrioritisedTask scheduleChunkTask(final int chunkX, final int chunkZ, final Runnable run,
+                                                                  final Priority priority) {
+-        return this.mainThreadExecutor.queueTask(run, priority);
++        return weft$queued(this.mainThreadExecutor.queueTask(weft.area.ChunkWork.task(this.world, chunkX, chunkZ, run), priority)); // Weft - areas, and wake the main thread
+     }
+ 
+     public boolean halt(final boolean sync, final long maxWaitNS) {

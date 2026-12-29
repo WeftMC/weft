@@ -1,0 +1,40 @@
+--- a/net/minecraft/world/entity/ai/behavior/VillagerMakeLove.java
++++ b/net/minecraft/world/entity/ai/behavior/VillagerMakeLove.java
+@@ -56,15 +_,34 @@
+         if (!(owner.distanceToSqr(villager) > 5.0)) {
+             BehaviorUtils.lockGazeAndWalkToEachOther(owner, villager, 0.5F, 2);
+             if (gameTime >= this.birthTimestamp) {
+-                owner.eatAndDigestFood();
+-                villager.eatAndDigestFood();
+-                this.tryToGiveBirth(level, owner, villager);
++                // Weft start - areas - two of a crowd can have the same partner, and be ready in the same tick: he has a child with the first of them only
++                if (weft.lane.Steps.isBirth()) { weft.lane.Lane.call(() -> { if (this.weft$isStillWith(owner, villager)) this.weft$eatAndGiveBirth(level, owner, villager); }); return; } // while a listener looks at the child, a third one could get one with the same partner
++                if (weft.area.Areas.isAsking()) {
++                    weft.area.Gate.takes(villager, weft.area.Cause.OTHER_ENTITY);
++                    if (!this.weft$isStillWith(owner, villager)) {
++                        return;
++                    }
++                }
++                this.weft$eatAndGiveBirth(level, owner, villager);
++                // Weft end - areas
+             } else if (owner.getRandom().nextInt(35) == 0) {
+                 level.broadcastEntityEvent(villager, EntityEvent.LOVE_HEARTS);
+                 level.broadcastEntityEvent(owner, EntityEvent.LOVE_HEARTS);
+             }
+         }
+     }
++
++    // Weft start - areas
++    private void weft$eatAndGiveBirth(final ServerLevel level, final Villager owner, final Villager villager) {
++        owner.eatAndDigestFood();
++        villager.eatAndDigestFood();
++        this.tryToGiveBirth(level, owner, villager);
++    }
++
++    private boolean weft$isStillWith(final Villager owner, final Villager partner) {
++        return owner.isAlive() && this.isBreedingPossible(owner) && owner.getBrain().getMemory(MemoryModuleType.BREED_TARGET).get() == partner;
++    }
++    // Weft end - areas
+ 
+     private void tryToGiveBirth(ServerLevel level, Villager parent, Villager partner) {
+         Optional<BlockPos> optional = this.takeVacantBed(level, parent);

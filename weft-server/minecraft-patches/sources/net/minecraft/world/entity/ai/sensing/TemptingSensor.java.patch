@@ -1,0 +1,63 @@
+--- a/net/minecraft/world/entity/ai/sensing/TemptingSensor.java
++++ b/net/minecraft/world/entity/ai/sensing/TemptingSensor.java
+@@ -23,7 +_,7 @@
+     private final BiPredicate<PathfinderMob, ItemStack> temptations;
+ 
+     public TemptingSensor(Predicate<ItemStack> temptations) {
+-        this((pathfinderMob, itemStack) -> temptations.test(itemStack));
++        this((pathfinderMob, itemStack) -> temptations.test(itemStack), temptations); // Weft - sensor loops
+     }
+ 
+     public static TemptingSensor forAnimal() {
+@@ -31,12 +_,30 @@
+     }
+ 
+     private TemptingSensor(BiPredicate<PathfinderMob, ItemStack> temptations) {
++        // Weft start - sensor loops - the function may ask one that was given from outside
++        this(temptations, temptations);
++    }
++
++    private TemptingSensor(BiPredicate<PathfinderMob, ItemStack> temptations, Object asked) {
+         this.temptations = temptations;
++        this.weft$plain = weft.entity.ClassInfo.isVanilla(this.getClass()) && weft.entity.ClassInfo.isVanilla(asked.getClass());
++        // Weft end - sensor loops
+     }
+ 
+     @Override
+     protected void doTick(ServerLevel level, PathfinderMob entity) {
+         Brain<?> brain = entity.getBrain();
++        // Weft start - sensor loops
++        if (weft.ai.AiSwitches.SENSOR_LOOPS.on() && this.weft$plain && entity.weft$classInfo.serverClass() && !this.weft$anyoneTempting(level, entity)) {
++            if (weft.Weft.VERIFY) {
++                final TargetingConditions conditions = TEMPT_TARGETING.copy().range((float)entity.getAttributeValue(Attributes.TEMPT_RANGE));
++                weft.Verify.check("sensor.tempting", level.players().stream().noneMatch(player -> !player.isSpectator()
++                    && conditions.test(level, entity, player) && this.playerHoldingTemptation(entity, player) && !entity.hasPassenger(player)), entity::toString);
++            }
++            brain.eraseMemory(MemoryModuleType.TEMPTING_PLAYER); // as below when the list is empty
++            return;
++        }
++        // Weft end - sensor loops
+         TargetingConditions targetingConditions = TEMPT_TARGETING.copy().range((float)entity.getAttributeValue(Attributes.TEMPT_RANGE));
+         List<Player> list = level.players()
+             .stream()
+@@ -65,6 +_,20 @@
+             brain.eraseMemory(MemoryModuleType.TEMPTING_PLAYER);
+         }
+     }
++
++    // Weft start - sensor loops
++    private final boolean weft$plain;
++
++    /** What a player holds is cheaper to ask than whether the mob could see them, and mostly the answer is no. */
++    private boolean weft$anyoneTempting(final ServerLevel level, final PathfinderMob mob) {
++        for (final Player player : level.players()) {
++            if (this.playerHoldingTemptation(mob, player)) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - sensor loops
+ 
+     private boolean playerHoldingTemptation(PathfinderMob mob, Player player) {
+         return this.isTemptation(mob, player.getMainHandItem()) || this.isTemptation(mob, player.getOffhandItem());

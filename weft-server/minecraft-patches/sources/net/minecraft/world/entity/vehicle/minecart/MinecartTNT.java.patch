@@ -1,0 +1,33 @@
+--- a/net/minecraft/world/entity/vehicle/minecart/MinecartTNT.java
++++ b/net/minecraft/world/entity/vehicle/minecart/MinecartTNT.java
+@@ -76,6 +_,12 @@
+ 
+     @Override
+     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        // Weft start - areas - it explodes once, also if somebody explodes beside it while a burning arrow hits it
++        if (weft.area.Areas.isAsking()) {
++            weft.area.Gate.takes(this, weft.area.Cause.DAMAGE);
++            if (this.isRemoved()) return true;
++        }
++        // Weft end - areas
+         if (damageSource.getDirectEntity() instanceof AbstractArrow abstractArrow && abstractArrow.isOnFire()) {
+             DamageSource damageSource1 = this.damageSources().explosion(this, damageSource.getEntity());
+             this.explode(damageSource1, abstractArrow.getDeltaMovement().lengthSqr());
+@@ -107,6 +_,8 @@
+         return new ItemStack(Items.TNT_MINECART);
+     }
+ 
++    private boolean weft$explodes; // Weft - areas - written by whoever has the cart
++
+     public void explode(@Nullable DamageSource damageSource, double radiusModifier) {
+         if (this.level() instanceof ServerLevel serverLevel) {
+             if (serverLevel.getGameRules().get(GameRules.TNT_EXPLODES)) {
+@@ -122,6 +_,8 @@
+                     return;
+                 }
+                 // CraftBukkit end
++                if (weft.area.Areas.isAsking() && (this.isRemoved() || this.weft$explodes)) return; // Weft - areas - somebody else has hit it while this turn waited for the event: it explodes once
++                this.weft$explodes = true; // Weft - areas - it goes only behind the explosion, and that has events
+                 serverLevel.explode(
+                     this,
+                     damageSource,

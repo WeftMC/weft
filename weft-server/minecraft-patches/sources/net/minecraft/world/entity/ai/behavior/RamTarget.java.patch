@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/entity/ai/behavior/RamTarget.java
++++ b/net/minecraft/world/entity/ai/behavior/RamTarget.java
+@@ -82,7 +_,7 @@
+             LivingEntity livingEntity = nearbyEntities.get(0);
+             DamageSource damageSource = level.damageSources().noAggroMobAttack(owner);
+             float f = (float)owner.getAttributeValue(Attributes.ATTACK_DAMAGE);
+-            if (livingEntity.hurtServer(level, damageSource, f)) {
++            if (livingEntity.weft$hurt(level, damageSource, f)) {
+                 EnchantmentHelper.doPostAttackEffects(level, livingEntity, damageSource);
+             }
+ 
+@@ -91,7 +_,7 @@
+             float f1 = 0.25F * (i - i1);
+             float f2 = Mth.clamp(owner.getSpeed() * 1.65F, 0.2F, 3.0F) + f1;
+             DamageSource damageSource1 = level.damageSources().mobAttack(owner);
+-            float f3 = livingEntity.applyItemBlocking(level, damageSource1, f);
++            float f3 = weft.lane.PluginTurns.isGuest(livingEntity) ? weft.lane.Lane.ask(() -> livingEntity.applyItemBlocking(level, damageSource1, f)) : livingEntity.applyItemBlocking(level, damageSource1, f); // Weft - lane
+             float f4 = f3 > 0.0F ? 0.5F : 1.0F;
+             livingEntity.knockback(f4 * f2 * this.getKnockbackForce.applyAsDouble(owner), this.ramDirection.x(), this.ramDirection.z(), owner, io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.ENTITY_ATTACK); // Paper - Add EntityKnockbackByEntityEvent and EntityPushedByEntityAttackEvent
+             this.finishRam(level, owner);

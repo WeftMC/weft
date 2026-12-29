@@ -1,0 +1,32 @@
+--- a/net/minecraft/world/entity/decoration/LeashFenceKnotEntity.java
++++ b/net/minecraft/world/entity/decoration/LeashFenceKnotEntity.java
+@@ -110,6 +_,7 @@
+ 
+     @Override
+     public void notifyLeasheeRemoved(Leashable leashHolder) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - asked by the one that was on the leash, in its turn
+         if (Leashable.leashableLeashedTo(this).isEmpty()) {
+             this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DROP); // CraftBukkit - add Bukkit remove cause
+         }
+@@ -138,6 +_,21 @@
+             }
+         }
+ 
++        // Weft start - areas - several that come from the disk with a lead at the same fence, in turns side by side: only the first one makes the knot
++        if (weft.area.Areas.isAsking()) {
++            if (weft.lane.Steps.isBreak()) { // somebody listens to what comes into the world
++                final LeashFenceKnotEntity[] made = new LeashFenceKnotEntity[1];
++                weft.lane.Lane.call(() -> made[0] = getOrCreateKnot(level, pos, created));
++                return made[0];
++            }
++            weft.area.Gate.outside(weft.area.Cause.ENTITY_LISTS);
++            for (final LeashFenceKnotEntity there : level.getEntitiesOfClass(LeashFenceKnotEntity.class, new AABB(x - 1.0, y - 1.0, z - 1.0, x + 1.0, y + 1.0, z + 1.0))) {
++                if (there.getPos().equals(pos)) {
++                    return there;
++                }
++            }
++        }
++        // Weft end - areas
+         LeashFenceKnotEntity leashFenceKnotEntity1 = new LeashFenceKnotEntity(level, pos);
+         if (level.addFreshEntity(leashFenceKnotEntity1) && created != null) { created.setTrue(); } // Paper - Track if a knot was created
+         return leashFenceKnotEntity1;

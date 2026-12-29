@@ -1,0 +1,82 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/server/ServerEntityLookup.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/server/ServerEntityLookup.java
+@@ -75,6 +_,7 @@
+                                                final int oldSectionX, final int oldSectionY, final int oldSectionZ,
+                                                final int newSectionX, final int newSectionY, final int newSectionZ) {
+         if (entity instanceof ServerPlayer player) {
++            if (player.weft$comesBack) player.weft$wasAway = true; else // Weft - players pushed over the border of a chunk
+             ((ChunkSystemServerLevel)this.serverWorld).moonrise$getNearbyPlayers().tickPlayer(player);
+         }
+         if (entity instanceof ThrownEnderpearl enderpearl && (oldSectionX != newSectionX || oldSectionZ != newSectionZ)) {
+@@ -112,14 +_,17 @@
+     @Override
+     protected void entityStartLoaded(final Entity entity) {
+         // Moonrise start - entity tracker
+-        this.trackerEntities.add(entity);
++        synchronized (this) { this.trackerEntities.add(entity); } // Weft - state
++        weft.net.TrackerPass.added(entity); // Weft - several threads
++        if (this.serverWorld.weft$areas.isDivided()) entity.weft$area.current().tracked().add(entity); // Weft - areas
+         // Moonrise end - entity tracker
+     }
+ 
+     @Override
+     protected void entityEndLoaded(final Entity entity) {
+         // Moonrise start - entity tracker
+-        this.trackerEntities.remove(entity);
++        synchronized (this) { this.trackerEntities.remove(entity); } // Weft - state
++        if (this.serverWorld.weft$areas.isDivided()) entity.weft$area.current().tracked().remove(entity); // Weft - areas
+         // Moonrise end - entity tracker
+     }
+ 
+@@ -143,25 +_,39 @@
+             return;
+         }
+ 
+-        final int oldCount = this.enderPearlChunkCount.addTo(coordinate, 1);
+-        if (oldCount != 0) {
+-            return;
++        this.weft$countEnderPearl(coordinate, 1); // Weft - areas
++    }
++
++    // Weft start - areas
++    /** Pearls of several areas fly at the same time. The count of a chunk and its ticket change together, under the lock that the ticket needs anyway; the map is for all chunks. */
++    private void weft$countEnderPearl(final long coordinate, final int change) {
++        final ChunkHolderManager holders = ((ChunkSystemServerLevel)this.serverWorld).moonrise$getChunkTaskScheduler().chunkHolderManager;
++        weft.world.TicketTurn.beforeTickets(holders); // not with the lock
++        final ca.spottedleaf.concurrentutil.lock.ReentrantAreaLock.Node lock = weft.lane.Locks.lock(holders.ticketLockArea, CoordinateUtils.getChunkX(coordinate), CoordinateUtils.getChunkZ(coordinate));
++        try {
++            final int oldCount;
++            synchronized (this.enderPearlChunkCount) {
++                oldCount = this.enderPearlChunkCount.addTo(coordinate, change);
++                if (oldCount + change == 0) {
++                    this.enderPearlChunkCount.remove(coordinate);
++                }
++            }
++            if (change > 0 && oldCount == 0) {
++                holders.addTicketAtLevel(ENDER_PEARL_TICKER, coordinate, ChunkHolderManager.ENTITY_TICKING_TICKET_LEVEL, null);
++            } else if (change < 0 && oldCount == 1) {
++                holders.removeTicketAtLevel(ENDER_PEARL_TICKER, coordinate, ChunkHolderManager.ENTITY_TICKING_TICKET_LEVEL, null);
++            }
++        } finally {
++            weft.lane.Locks.unlock(holders.ticketLockArea, lock);
+         }
+-        ((ChunkSystemServerLevel)this.serverWorld).moonrise$getChunkTaskScheduler().chunkHolderManager
+-            .addTicketAtLevel(ENDER_PEARL_TICKER, coordinate, ChunkHolderManager.ENTITY_TICKING_TICKET_LEVEL, null);
+     }
++    // Weft end - areas
+ 
+     private void removeEnderPearl(final long coordinate) {
+         if (!this.keepEnderPearlsTicking) {
+             return;
+         }
+ 
+-        final int oldCount = this.enderPearlChunkCount.addTo(coordinate, -1);
+-        if (oldCount != 1) {
+-            return;
+-        }
+-        this.enderPearlChunkCount.remove(coordinate);
+-        ((ChunkSystemServerLevel)this.serverWorld).moonrise$getChunkTaskScheduler().chunkHolderManager
+-            .removeTicketAtLevel(ENDER_PEARL_TICKER, coordinate, ChunkHolderManager.ENTITY_TICKING_TICKET_LEVEL, null);
++        this.weft$countEnderPearl(coordinate, -1); // Weft - areas
+     }
+ }

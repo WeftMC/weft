@@ -1,0 +1,60 @@
+--- a/net/minecraft/world/entity/npc/villager/Villager.java
++++ b/net/minecraft/world/entity/npc/villager/Villager.java
+@@ -218,6 +_,7 @@
+         Brain<Villager> brain = this.getBrain();
+         brain.stopAll(level, this);
+         this.brain = brain.copyWithoutBehaviors();
++        this.brain.weft$owner = this; // Weft - areas
+         this.registerBrainGoals(this.getBrain());
+     }
+ 
+@@ -666,7 +_,7 @@
+             Optional<NearestVisibleLivingEntities> memory = this.brain.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
+             if (!memory.isEmpty()) {
+                 memory.get()
+-                    .findAll(ReputationEventHandler.class::isInstance)
++                    .weft$findAll(ReputationEventHandler.class) // Weft - areas - the others are not looked at
+                     .forEach(entity -> serverLevel.onReputationEvent(ReputationEventType.VILLAGER_KILLED, murderer, (ReputationEventHandler)entity));
+             }
+         }
+@@ -730,6 +_,7 @@
+     }
+ 
+     public void eatAndDigestFood() {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - both parents eat in the turn of one
+         this.eatUntilFull();
+         this.digestFood(12);
+     }
+@@ -897,6 +_,8 @@
+     public void gossip(ServerLevel level, Villager target, long gameTime) {
+         if ((gameTime < this.lastGossipTime || gameTime >= this.lastGossipTime + 1200L)
+             && (gameTime < target.lastGossipTime || gameTime >= target.lastGossipTime + 1200L)) {
++            weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
++            weft.area.Gate.changes(target, weft.area.Cause.GOSSIP); // Weft - areas
+             this.gossips.transferFrom(target.gossips, this.random, 10);
+             this.lastGossipTime = gameTime;
+             target.lastGossipTime = gameTime;
+@@ -909,6 +_,7 @@
+         if (this.lastGossipDecayTime == 0L) {
+             this.lastGossipDecayTime = gameTime;
+         } else if (gameTime >= this.lastGossipDecayTime + 24000L) {
++            weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
+             this.gossips.decay();
+             this.lastGossipDecayTime = gameTime;
+         }
+@@ -946,6 +_,7 @@
+ 
+     @Override
+     public void onReputationEventFrom(ReputationEventType type, Entity target) {
++        weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
+         if (type == ReputationEventType.ZOMBIE_VILLAGER_CURED) {
+             this.gossips.add(target.getUUID(), GossipType.MAJOR_POSITIVE, 20);
+             this.gossips.add(target.getUUID(), GossipType.MINOR_POSITIVE, 25);
+@@ -977,6 +_,7 @@
+     }
+ 
+     public void setGossips(GossipContainer gossips) {
++        weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
+         this.gossips.putAll(gossips);
+     }
+ 

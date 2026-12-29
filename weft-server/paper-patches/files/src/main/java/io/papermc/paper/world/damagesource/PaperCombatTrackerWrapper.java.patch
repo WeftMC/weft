@@ -1,0 +1,69 @@
+--- a/src/main/java/io/papermc/paper/world/damagesource/PaperCombatTrackerWrapper.java
++++ b/src/main/java/io/papermc/paper/world/damagesource/PaperCombatTrackerWrapper.java
+@@ -25,6 +_,7 @@
+ 
+     @Override
+     public List<CombatEntry> getCombatEntries() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         final List<CombatEntry> combatEntries = new ArrayList<>(this.handle.entries.size());
+         this.handle.entries.forEach(combatEntry -> combatEntries.add(new PaperCombatEntryWrapper(combatEntry)));
+         return combatEntries;
+@@ -32,49 +_,58 @@
+ 
+     @Override
+     public void setCombatEntries(final List<CombatEntry> combatEntries) {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         this.handle.entries.clear();
+         combatEntries.forEach(combatEntry -> this.handle.entries.add(((PaperCombatEntryWrapper) combatEntry).handle()));
+     }
+ 
+     @Override
+     public @Nullable CombatEntry computeMostSignificantFall() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         final net.minecraft.world.damagesource.CombatEntry combatEntry = this.handle.getMostSignificantFall();
+         return combatEntry == null ? null : new PaperCombatEntryWrapper(combatEntry);
+     }
+ 
+     @Override
+     public boolean isInCombat() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         return this.handle.inCombat;
+     }
+ 
+     @Override
+     public boolean isTakingDamage() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         return this.handle.takingDamage;
+     }
+ 
+     @Override
+     public int getCombatDuration() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         return this.handle.getCombatDuration();
+     }
+ 
+     @Override
+     public void addCombatEntry(final CombatEntry combatEntry) {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         final net.minecraft.world.damagesource.CombatEntry entry = ((PaperCombatEntryWrapper) combatEntry).handle();
+         this.handle.recordDamageAndCheckCombatState(entry);
+     }
+ 
+     @Override
+     public Component getDeathMessage() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         return PaperAdventure.asAdventure(this.handle.getDeathMessage());
+     }
+ 
+     @Override
+     public void resetCombatState() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         this.handle.resetCombatState();
+     }
+ 
+     @Override
+     public FallLocationType calculateFallLocationType() {
++        weft.lane.Api.entity(this.handle.mob); // Weft - lane
+         final FallLocation fallLocation = FallLocation.getCurrentFallLocation(this.handle().mob);
+         return Optionull.map(fallLocation, PaperCombatTrackerWrapper::minecraftToPaper);
+     }

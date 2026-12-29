@@ -1,0 +1,57 @@
+--- a/net/minecraft/world/entity/ExperienceOrb.java
++++ b/net/minecraft/world/entity/ExperienceOrb.java
+@@ -149,7 +_,7 @@
+             this.firstTick = false;
+         } else {
+             super.tick();
+-            boolean flag = !this.level().noCollision(this.getBoundingBox());
++            boolean flag = !weft.entity.Room.noCollision(this, null, this.getBoundingBox()); // Weft - items
+             if (this.isEyeInFluid(FluidTags.WATER)) {
+                 this.setUnderwaterMovement();
+             } else if (!flag) {
+@@ -277,6 +_,8 @@
+         );
+         if (!entities.isEmpty()) {
+             ExperienceOrb experienceOrb = entities.get(0);
++            weft.area.Gate.takes(experienceOrb, weft.area.Cause.OTHER_ENTITY); // Weft - areas
++            if (experienceOrb.isRemoved()) return false; // Weft - areas - it has gone while this turn waited for it
+             experienceOrb.count++;
+             experienceOrb.age = 0;
+             return true;
+@@ -294,11 +_,20 @@
+     }
+ 
+     private void merge(ExperienceOrb orb) {
++        if (weft.lane.Steps.isStep(com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved() && !orb.isRemoved()) this.merge(orb); }); return; } // Weft - lane - nobody else may take it in or pick it up in the middle
+         // Paper start - call orb merge event
+         if (!new com.destroystokyo.paper.event.entity.ExperienceOrbMergeEvent((org.bukkit.entity.ExperienceOrb) this.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) orb.getBukkitEntity()).callEvent()) {
+             return;
+         }
+         // Paper end - call orb merge event
++        // Weft start - areas - another one of the crowd may have taken it in, or a player, since this one has looked
++        if (weft.area.Areas.isAsking()) {
++            weft.area.Gate.takes(orb, weft.area.Cause.OTHER_ENTITY);
++            if (orb.isRemoved() || this.isRemoved()) {
++                return;
++            }
++        }
++        // Weft end - areas
+         this.count = this.count + orb.count;
+         this.age = Math.min(this.age, orb.age);
+         orb.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.MERGE); // CraftBukkit - add Bukkit remove cause
+@@ -320,6 +_,7 @@
+ 
+     @Override
+     public final boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        weft.area.Gate.changes(this, weft.area.Cause.DAMAGE); // Weft - areas
+         if (this.isInvulnerableToBase(damageSource)) {
+             return false;
+         } else {
+@@ -354,6 +_,7 @@
+     @Override
+     public void playerTouch(Player entity) {
+         if (entity instanceof ServerPlayer serverPlayer) {
++            if (entity.takeXpDelay == 0 && (weft.lane.Steps.isStep(com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent.getHandlerList(), org.bukkit.event.player.PlayerExpChangeEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.player.PlayerItemMendEvent.getHandlerList(), org.bukkit.event.player.PlayerExpCooldownChangeEvent.getHandlerList()))) { weft.lane.Steps.touch(entity, this, () -> this.playerTouch(entity)); return; } // Weft - lane
+             if (entity.takeXpDelay == 0 && new com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent(serverPlayer.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) this.getBukkitEntity()).callEvent()) { // Paper - PlayerPickupExperienceEvent
+                 entity.takeXpDelay = org.bukkit.craftbukkit.event.CraftEventFactory.callPlayerXpCooldownEvent(entity, 2, org.bukkit.event.player.PlayerExpCooldownChangeEvent.ChangeReason.PICKUP_ORB).getNewCooldown(); // CraftBukkit - entity.takeXpDelay = 2;
+                 entity.take(this, 1);

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/happyghast/HappyGhast.java
++++ b/net/minecraft/world/entity/animal/happyghast/HappyGhast.java
+@@ -515,6 +_,7 @@
+     @Override
+     public void notifyLeashHolder(Leashable leashHolder) {
+         if (leashHolder.supportQuadLeash()) {
++            weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - asked by the one on the leash, in its turn
+             this.leashHolderTime = 5;
+         }
+     }

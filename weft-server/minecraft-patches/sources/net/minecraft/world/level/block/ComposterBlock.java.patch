@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/block/ComposterBlock.java
++++ b/net/minecraft/world/level/block/ComposterBlock.java
+@@ -350,6 +_,7 @@
+         if (!event.callEvent()) { // check for cancellation of entity event (non entity event can't be cancelled cause of hoppers)
+             return null;
+         }
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return null; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         willRaiseLevel = event.willRaiseLevel();
+ 
+         if (!willRaiseLevel) {
+@@ -475,6 +_,7 @@
+                 BlockState blockState = ComposterBlock.addItem(null, this.state, this.level, this.pos, item);
+                 // Paper start - Add CompostItemEvent and EntityCompostItemEvent
+                 if (blockState == null) {
++                    if (weft.lane.Lane.isCall() && this.level instanceof final net.minecraft.server.level.ServerLevel world && !world.getBlockState(this.pos).is(this.state.getBlock())) Block.popResource(world, this.pos, this.removeItemNoUpdate(0)); // Weft - lane - somebody else has taken the composter while the area waited: what a hopper has put in is not lost with it
+                     return;
+                 }
+                 // Paper end - Add CompostItemEvent and EntityCompostItemEvent
