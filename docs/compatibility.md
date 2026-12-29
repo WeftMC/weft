@@ -38,6 +38,7 @@ All of these are rare or hard to notice. Most of them need several tick threads,
 - **Two silverfish** that go into the same stone in the same tick: one of them is gone. **A villager** can use up a second seed if another one has just planted the same field.
 - **A boat, minecart or painting that two hit in the same tick,** while a plugin listens to its events: the second hit is looked at again only at some points. We have not seen anything doubled there.
 - **Marks on a map** that several players carry can be one step beside the right place for a few ticks.
+- **The cooldown of a Skript command:** if the variable that stores it has a local variable in its name, for example `cooldown storage: {cool::%{_x}%}`, a script can read a wrong elapsed or remaining time. `-Dweft.skript.code=false` avoids it. Found with Weft for 1.21.11 (60 of 1,416 lines of a test made for it), read in the code of this version.
 - **A function with `/loot`** can draw other random numbers than on Paper.
 - **A plugin that teleports a player into land that is not loaded, in the moment he joins:** the chunk below him is there after two ticks instead of one.
 - **Events of places far from each other** can come in another order than on Paper.
