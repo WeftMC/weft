@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Echo <147285862+jayden0903@users.noreply.github.com>
-Date: Mon, 28 Dec 2026 23:47:00 +0900
+Date: Tue, 29 Dec 2026 10:30:22 +0900
 Subject: [PATCH] Weft
 
 The changes of Weft to the server for Minecraft 1.20.1, all in one patch.
@@ -54,6 +54,26 @@ index 7e0580bbd0a557c7bb269507a99d25db07bf31f1..1d3775698c2ab4b229bbe3a77a376093
  fun TaskContainer.registerRunTask(
      name: String,
      block: JavaExec.() -> Unit
+diff --git a/src/main/java/alternate/current/wire/WireNode.java b/src/main/java/alternate/current/wire/WireNode.java
+index 33cd90c30c22200a4e1ae64f40a0bf7864546b33..171a61930a836b9c0b07decefd3bc29fb4ecde28 100644
+--- a/src/main/java/alternate/current/wire/WireNode.java
++++ b/src/main/java/alternate/current/wire/WireNode.java
+@@ -108,6 +108,7 @@ public class WireNode extends Node {
+         }
+ 
+         if (shouldBreak) {
++            if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(level, pos, Blocks.REDSTONE_WIRE, () -> { Block.dropResources(state, level, pos); return level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS); }); return true; } // Weft - lane - nobody else may break it once more between its item and its end
+             Block.dropResources(state, level, pos);
+             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+ 
+@@ -115,6 +116,7 @@ public class WireNode extends Node {
+         }
+ 
+         currentPower = LevelHelper.doRedstoneEvent(level, pos, currentPower, Mth.clamp(virtualPower, Redstone.SIGNAL_MIN, Redstone.SIGNAL_MAX));
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(Blocks.REDSTONE_WIRE)) return true; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         state = state.setValue(RedStoneWireBlock.POWER, currentPower);
+ 
+         return LevelHelper.setWireState(level, pos, state, added);
 diff --git a/src/main/java/ca/spottedleaf/concurrentutil/executor/standard/PrioritisedQueueExecutorThread.java b/src/main/java/ca/spottedleaf/concurrentutil/executor/standard/PrioritisedQueueExecutorThread.java
 index 91fe0f7049122f62f05ba09c24cba5d758340cff..f7f431023d97ff6d3552e3b7ff930978e1c691c4 100644
 --- a/src/main/java/ca/spottedleaf/concurrentutil/executor/standard/PrioritisedQueueExecutorThread.java
@@ -21297,7 +21317,7 @@ index b382da838acc04a1c5d89064b4fa43bcdd38ae71..f910c8e27d4d4f50a8ae899312c0f514
  
      public void sendChatMessage(OutgoingChatMessage message, boolean filterMaskEnabled, ChatType.Bound params) {
 diff --git a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
-index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..2448323abbd9013cb3cc7e52f1b0943df966eddb 100644
+index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..93e90202ef38fad2b47b37ed4ecb1eb9ef5d1418 100644
 --- a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
 +++ b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
 @@ -103,6 +103,7 @@ public class ServerPlayerGameMode {
@@ -21308,15 +21328,24 @@ index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..2448323abbd9013cb3cc7e52f1b0943d
          gameMode.updatePlayerAbilities(this.player.getAbilities());
      }
  
-@@ -344,6 +345,7 @@ public class ServerPlayerGameMode {
-     }
+@@ -345,6 +346,16 @@ public class ServerPlayerGameMode {
  
      public boolean destroyBlock(BlockPos pos) {
-+        if (weft.lane.Steps.isHands()) return weft.lane.Lane.ask(() -> this.destroyBlock(pos)); // Weft - lane - one that was dug for too short a time breaks in the turn of the player, not by a packet
          BlockState iblockdata = this.level.getBlockState(pos);
++        // Weft start - lane - one that was dug for too short a time breaks in the turn of the player, not by a packet
++        if (weft.lane.Steps.isHands()) {
++            final BlockState weftState = iblockdata;
++            final ServerLevel weftLevel = this.level;
++            return weft.lane.Lane.ask(() -> {
++                weft.lane.Lane.reach(this.player);
++                return !this.player.isRemoved() && !this.player.isImmobile() && this.level == weftLevel && weftLevel.getBlockState(pos) == weftState && this.destroyBlock(pos); // a listener for somebody else can have put another one there
++            });
++        }
++        // Weft end - lane
          // CraftBukkit start - fire BlockBreakEvent
          org.bukkit.block.Block bblock = CraftBlock.at(level, pos);
-@@ -417,7 +419,7 @@ public class ServerPlayerGameMode {
+         BlockBreakEvent event = null;
+@@ -417,7 +428,7 @@ public class ServerPlayerGameMode {
              } else {
                  // CraftBukkit start
                  org.bukkit.block.BlockState state = bblock.getState();
@@ -21325,7 +21354,7 @@ index 618ab9a2903f6d4139acd4aaa2e6db0a26e88ba9..2448323abbd9013cb3cc7e52f1b0943d
                  // CraftBukkit end
                  block.playerWillDestroy(this.level, pos, iblockdata, this.player);
                  boolean flag = this.level.removeBlock(pos, false);
-@@ -445,8 +447,8 @@ public class ServerPlayerGameMode {
+@@ -445,8 +456,8 @@ public class ServerPlayerGameMode {
                      // return true; // CraftBukkit
                  }
                  // CraftBukkit start
@@ -22187,7 +22216,7 @@ index b48650c38751a925b83fb4c19ac02f87cb1bef6e..94586f4234aba0f43b13d75ffb3e4552
          DateFormat dateformat = GameProfileCache.createDateFormat();
  
 diff --git a/src/main/java/net/minecraft/server/players/PlayerList.java b/src/main/java/net/minecraft/server/players/PlayerList.java
-index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..061eda54c35a4db703749eaf770500cf5bb36c4d 100644
+index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..e20d835e858befd77996cb3dd8feaf82cf9ede45 100644
 --- a/src/main/java/net/minecraft/server/players/PlayerList.java
 +++ b/src/main/java/net/minecraft/server/players/PlayerList.java
 @@ -141,7 +141,7 @@ public abstract class PlayerList {
@@ -22323,16 +22352,34 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..061eda54c35a4db703749eaf770500cf
                  target.connection.send(new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY), this.players.stream().filter(new Predicate<ServerPlayer>() {
                      @Override
                      public boolean test(ServerPlayer input) {
-@@ -1030,7 +1087,7 @@ public abstract class PlayerList {
+@@ -1028,12 +1085,11 @@ public abstract class PlayerList {
+ 
+     // CraftBukkit start - add a world/entity limited version
      public void broadcastAll(Packet packet, net.minecraft.world.entity.player.Player entityhuman) {
-         for (int i = 0; i < this.players.size(); ++i) {
-             ServerPlayer entityplayer =  this.players.get(i);
+-        for (int i = 0; i < this.players.size(); ++i) {
+-            ServerPlayer entityplayer =  this.players.get(i);
 -            if (entityhuman != null && !entityplayer.getBukkitEntity().canSee(entityhuman.getBukkitEntity())) {
++        for (ServerPlayer entityplayer : this.players) { // Weft - state - not by index: the server thread takes somebody out meanwhile
 +            if (entityhuman != null && !entityplayer.weft$canSee(entityhuman)) { // Weft - ask only who hides somebody
                  continue;
              }
-             ((ServerPlayer) this.players.get(i)).connection.send(packet);
-@@ -1188,11 +1245,24 @@ public abstract class PlayerList {
+-            ((ServerPlayer) this.players.get(i)).connection.send(packet);
++            entityplayer.connection.send(packet);
+         }
+     }
+ 
+@@ -1083,9 +1139,7 @@ public abstract class PlayerList {
+         if (scoreboardteambase == null) {
+             this.broadcastSystemMessage(message, false);
+         } else {
+-            for (int i = 0; i < this.players.size(); ++i) {
+-                ServerPlayer entityplayer = (ServerPlayer) this.players.get(i);
+-
++            for (ServerPlayer entityplayer : this.players) { // Weft - state - not by index: an area thread does this too when somebody dies whom no plugin hears of
+                 if (entityplayer.getTeam() != scoreboardteambase) {
+                     entityplayer.sendSystemMessage(message);
+                 }
+@@ -1188,11 +1242,24 @@ public abstract class PlayerList {
      }
  
      public void broadcast(@Nullable net.minecraft.world.entity.player.Player player, double x, double y, double z, double distance, ResourceKey<Level> worldKey, Packet<?> packet) {
@@ -22361,7 +22408,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..061eda54c35a4db703749eaf770500cf
                 continue;
              }
              // CraftBukkit end
-@@ -1213,21 +1283,34 @@ public abstract class PlayerList {
+@@ -1213,21 +1280,34 @@ public abstract class PlayerList {
      public void saveAll() {
          // Paper start - incremental player saving
          this.saveAll(-1);
@@ -22397,7 +22444,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..061eda54c35a4db703749eaf770500cf
          MinecraftTimings.savePlayers.stopTiming(); // Paper
          return null; }); // Paper - ensure main
      }
-@@ -1358,6 +1441,22 @@ public abstract class PlayerList {
+@@ -1358,6 +1438,22 @@ public abstract class PlayerList {
          // Paper end
      }
  
@@ -22420,7 +22467,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..061eda54c35a4db703749eaf770500cf
      // CraftBukkit start
      public void broadcastMessage(Component[] iChatBaseComponents) {
          for (Component component : iChatBaseComponents) {
-@@ -1375,12 +1474,26 @@ public abstract class PlayerList {
+@@ -1375,12 +1471,26 @@ public abstract class PlayerList {
      public void broadcastSystemMessage(Component message, Function<ServerPlayer, Component> playerMessageFactory, boolean overlay) {
          this.server.sendSystemMessage(message);
          Iterator iterator = this.players.iterator();
@@ -22447,7 +22494,7 @@ index f097ec5b4e3ad6b1a7c464a8cff4f8b2568fcf4f..061eda54c35a4db703749eaf770500cf
                  entityplayer.sendSystemMessage(ichatbasecomponent1, overlay);
              }
          }
-@@ -1558,11 +1671,13 @@ public abstract class PlayerList {
+@@ -1558,11 +1668,13 @@ public abstract class PlayerList {
      }
      public void reloadTagData() {
          // Paper end
@@ -24588,7 +24635,7 @@ index a01a8ba27534d2b0d544423bc2c48fd29d0a6d64..897ffaaf3a73ef81912099ec1600d8aa
  
                  this.hitEntities.addAll(list);
 diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
-index 78c98f38bc263664ea4cd344670243a7d372885c..3e8b6925a5ee51221f6fdb690262c6b3324159fa 100644
+index 78c98f38bc263664ea4cd344670243a7d372885c..bb319ba0eb4058f92723ad6aeb86aa95094aff1b 100644
 --- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
 +++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
 @@ -183,9 +183,11 @@ public abstract class LivingEntity extends Entity implements Attackable {
@@ -25534,7 +25581,7 @@ index 78c98f38bc263664ea4cd344670243a7d372885c..3e8b6925a5ee51221f6fdb690262c6b3
      }
  
      protected void completeUsingItem() {
-+        if (this instanceof ServerPlayer && weft.lane.Steps.isHands()) { weft.lane.Lane.call(this::weft$completeUsingItem); return; } // Weft - lane - not completeUsingItem: the player's own calls it
++        if (this instanceof ServerPlayer && weft.lane.Steps.isHands()) { weft.lane.Lane.call(() -> { weft.lane.Lane.reach(this); if (!this.isRemoved()) this.weft$completeUsingItem(); }); return; } // Weft - lane - not completeUsingItem: the player's own calls it
 +        this.weft$completeUsingItem(); // Weft - lane
 +    }
 +
@@ -29793,7 +29840,7 @@ index 8448c5d778998390cf2b683f36e4e18ca7ffdc34..1f0e391b61ad7921a5ce854857a365f2
  
          }
 diff --git a/src/main/java/net/minecraft/world/entity/animal/Fox.java b/src/main/java/net/minecraft/world/entity/animal/Fox.java
-index 62604ed2e82afd3603ccac5d9c6e285c431542b1..a216bd3d57bea0350a037edd73a3434c9c8fa7c5 100644
+index 62604ed2e82afd3603ccac5d9c6e285c431542b1..f08c0bf80b00fc6d9b8a5c85e0ea587ffeb16f5e 100644
 --- a/src/main/java/net/minecraft/world/entity/animal/Fox.java
 +++ b/src/main/java/net/minecraft/world/entity/animal/Fox.java
 @@ -1077,7 +1077,7 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
@@ -29901,7 +29948,15 @@ index 62604ed2e82afd3603ccac5d9c6e285c431542b1..a216bd3d57bea0350a037edd73a3434c
          @Override
          protected boolean isValidTarget(LevelReader world, BlockPos pos) {
              BlockState iblockdata = world.getBlockState(pos);
-@@ -1335,6 +1387,13 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
+@@ -1311,6 +1363,7 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
+         }
+ 
+         private void pickSweetBerries(BlockState state) {
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { weft.lane.Steps.atBlock(Fox.this.level(), this.blockPos, state.getBlock(), () -> { if (Fox.this.level().getBlockState(this.blockPos) == state) this.pickSweetBerries(state); return true; }); return; } // Weft - lane - nobody else may take them once more between the item and the end
+             int i = (Integer) state.getValue(SweetBerryBushBlock.AGE);
+ 
+             state.setValue(SweetBerryBushBlock.AGE, 1);
+@@ -1335,6 +1388,13 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
              Fox.this.level().setBlock(this.blockPos, (BlockState) state.setValue(SweetBerryBushBlock.AGE, 1), 2);
          }
  
@@ -29915,7 +29970,7 @@ index 62604ed2e82afd3603ccac5d9c6e285c431542b1..a216bd3d57bea0350a037edd73a3434c
          @Override
          public boolean canUse() {
              return !Fox.this.isSleeping() && super.canUse();
-@@ -1354,6 +1413,19 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
+@@ -1354,6 +1414,19 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
              this.setFlags(EnumSet.of(Goal.Flag.MOVE));
          }
  
@@ -29935,7 +29990,7 @@ index 62604ed2e82afd3603ccac5d9c6e285c431542b1..a216bd3d57bea0350a037edd73a3434c
          @Override
          public boolean canUse() {
              if (!Fox.this.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) {
-@@ -1364,15 +1436,24 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
+@@ -1364,15 +1437,24 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
                  } else if (Fox.this.getRandom().nextInt(reducedTickDelay(10)) != 0) {
                      return false;
                  } else {
@@ -29963,7 +30018,7 @@ index 62604ed2e82afd3603ccac5d9c6e285c431542b1..a216bd3d57bea0350a037edd73a3434c
          @Override
          public void tick() {
              List<ItemEntity> list = Fox.this.level().getEntitiesOfClass(ItemEntity.class, Fox.this.getBoundingBox().inflate(8.0D, 8.0D, 8.0D), Fox.ALLOWED_ITEMS);
-@@ -1401,6 +1482,13 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
+@@ -1401,6 +1483,13 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
              super(mob, targetType, range);
          }
  
@@ -29977,7 +30032,7 @@ index 62604ed2e82afd3603ccac5d9c6e285c431542b1..a216bd3d57bea0350a037edd73a3434c
          @Override
          public boolean canUse() {
              return super.canUse() && !Fox.this.isFaceplanted() && !Fox.this.isInterested();
-@@ -1424,10 +1512,29 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
+@@ -1424,10 +1513,29 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
              this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
          }
  
@@ -30008,7 +30063,7 @@ index 62604ed2e82afd3603ccac5d9c6e285c431542b1..a216bd3d57bea0350a037edd73a3434c
  
          @Override
          public boolean canContinueToUse() {
-@@ -1479,11 +1586,27 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
+@@ -1479,11 +1587,27 @@ public class Fox extends Animal implements VariantHolder<Fox.Type> {
              super(Fox.this, oclass, 10, flag, flag1, predicate);
          }
  
@@ -30532,10 +30587,61 @@ index 759ecd79534a7706f7d4a63eb9dacbefcfe54674..6d4a04071de4a3266e62631e4d9e519a
              return !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !source.isCreativePlayer() ? false : super.hurt(source, amount);
          } else if (this.isInvulnerableTo(source)) {
 diff --git a/src/main/java/net/minecraft/world/entity/item/FallingBlockEntity.java b/src/main/java/net/minecraft/world/entity/item/FallingBlockEntity.java
-index 18eaccb39a4c81338a8cbebe3de03934913ac2a4..3dcd321e8e4bf0ed6a389c63bcf78e390493d277 100644
+index 18eaccb39a4c81338a8cbebe3de03934913ac2a4..3cd4ccb1f1483cd40e38b619a2d38523a86bcd38 100644
 --- a/src/main/java/net/minecraft/world/entity/item/FallingBlockEntity.java
 +++ b/src/main/java/net/minecraft/world/entity/item/FallingBlockEntity.java
-@@ -295,9 +295,9 @@ public class FallingBlockEntity extends Entity {
+@@ -94,6 +94,12 @@ public class FallingBlockEntity extends Entity {
+ 
+     public static FallingBlockEntity fall(Level world, BlockPos blockposition, BlockState iblockdata, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason spawnReason) {
+         // CraftBukkit end
++        // Weft start - lane - the block goes only after its event: nobody else may break it meanwhile. If somebody has, what is given back is in no world, as if the event had been cancelled
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
++            return weft.lane.Lane.ask(() -> world.getBlockState(blockposition).is(iblockdata.getBlock()) ? FallingBlockEntity.fall(world, blockposition, iblockdata, spawnReason)
++                : new FallingBlockEntity(world, (double) blockposition.getX() + 0.5D, (double) blockposition.getY(), (double) blockposition.getZ() + 0.5D, iblockdata));
++        }
++        // Weft end - lane
+         FallingBlockEntity entityfallingblock = new FallingBlockEntity(world, (double) blockposition.getX() + 0.5D, (double) blockposition.getY(), (double) blockposition.getZ() + 0.5D, iblockdata.hasProperty(BlockStateProperties.WATERLOGGED) ? (BlockState) iblockdata.setValue(BlockStateProperties.WATERLOGGED, false) : iblockdata);
+         if (!CraftEventFactory.callEntityChangeBlockEvent(entityfallingblock, blockposition, iblockdata.getFluidState().createLegacyBlock())) return entityfallingblock; // CraftBukkit
+ 
+@@ -189,6 +195,26 @@ public class FallingBlockEntity extends Entity {
+                         this.discard();
+                     }
+                 } else {
++                    // Weft start - lane - what is there has to be there still when the block is written, and nobody else may take it between the event and its end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
++                        final BlockPos place = blockposition;
++                        final boolean water = flag1;
++                        weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.weft$land(block, place, flag, water); });
++                    } else {
++                        this.weft$land(block, blockposition, flag, flag1);
++                    }
++                }
++            }
++
++            this.setDeltaMovement(this.getDeltaMovement().scale(0.98D));
++        }
++    }
++
++    private void weft$land(Block block, BlockPos blockposition, boolean flag, boolean flag1) {
++        {
++            {
++                {
++                    // Weft end - lane
+                     BlockState iblockdata = this.level().getBlockState(blockposition);
+ 
+                     this.setDeltaMovement(this.getDeltaMovement().multiply(0.7D, -0.5D, 0.7D));
+@@ -257,9 +283,7 @@ public class FallingBlockEntity extends Entity {
+                     }
+                 }
+             }
+-
+-            this.setDeltaMovement(this.getDeltaMovement().scale(0.98D));
+-        }
++        } // Weft - lane - what stood here is above now
+     }
+ 
+     public void callOnBrokenAfterFall(Block block, BlockPos pos) {
+@@ -295,9 +319,9 @@ public class FallingBlockEntity extends Entity {
                  float f2 = (float) Math.min(Mth.floor((float) i * this.fallDamagePerDistance), this.fallDamageMax);
  
                  this.level().getEntities((Entity) this, this.getBoundingBox(), predicate).forEach((entity) -> {
@@ -30702,7 +30808,7 @@ index d39f31e7cf315c7cdc1daab28164380e44dd8341..a0bac5c897e62404284f3f4d10715bc9
  
          if (!this.level().isClientSide && entity instanceof ItemEntity) {
 diff --git a/src/main/java/net/minecraft/world/entity/item/PrimedTnt.java b/src/main/java/net/minecraft/world/entity/item/PrimedTnt.java
-index 4ce3e69970dd9eb251d0538a2d233ca30e9e5e47..d1043a08c517e18090b074f4be12f8422810c40f 100644
+index 4ce3e69970dd9eb251d0538a2d233ca30e9e5e47..82a745dd1073e7a826ae1099df7b2446ede79d77 100644
 --- a/src/main/java/net/minecraft/world/entity/item/PrimedTnt.java
 +++ b/src/main/java/net/minecraft/world/entity/item/PrimedTnt.java
 @@ -63,7 +63,7 @@ public class PrimedTnt extends Entity implements TraceableEntity {
@@ -30710,7 +30816,7 @@ index 4ce3e69970dd9eb251d0538a2d233ca30e9e5e47..d1043a08c517e18090b074f4be12f842
      @Override
      public void tick() {
 -        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick) { return; } // Spigot
-+        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && (weft.area.Budgets.of(this) != null ? !weft.area.Budgets.of(this).take(weft.area.Budgets.TNT) : ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick)) { return; } // Spigot
++        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && (weft.area.Budgets.of(this) != null ? !weft.area.Budgets.of(this).takeTnt(this.tickCount, this.getFuse() <= 1, this.level().spigotConfig.maxTntTicksPerTick) : ++this.level().spigotConfig.currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick)) { return; } // Spigot
          if (!this.isNoGravity()) {
              this.setDeltaMovement(this.getDeltaMovement().add(0.0D, -0.04D, 0.0D));
          }
@@ -34733,6 +34839,43 @@ index 0000000000000000000000000000000000000000..931d531832f22d0ac077c2eededa41e9
 +        return value * value;
 +    }
 +}
+diff --git a/src/main/java/net/minecraft/world/level/block/BambooStalkBlock.java b/src/main/java/net/minecraft/world/level/block/BambooStalkBlock.java
+index a5d391af2c6b733d653188f4aeeec2afffd96adf..6e608c269580f17f713f8729e2208c9167966909 100644
+--- a/src/main/java/net/minecraft/world/level/block/BambooStalkBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/BambooStalkBlock.java
+@@ -225,7 +225,7 @@ public class BambooStalkBlock extends Block implements BonemealableBlock {
+ 
+         // CraftBukkit start
+         if (org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockSpreadEvent(world, pos, pos.above(), (BlockState) ((BlockState) ((BlockState) this.defaultBlockState().setValue(BambooStalkBlock.AGE, j)).setValue(BambooStalkBlock.LEAVES, blockpropertybamboosize)).setValue(BambooStalkBlock.STAGE, k), 3)) {
+-            if (shouldUpdateOthers) {
++            if (shouldUpdateOthers && !(weft.lane.Lane.isCall() && !(world.getBlockState(pos.below()).is(this) && world.getBlockState(blockposition1).is(this)))) { // Weft - lane - somebody else has taken one while the area waited: it would be written back
+                 world.setBlock(pos.below(), (BlockState) iblockdata1.setValue(BambooStalkBlock.LEAVES, BambooLeaves.SMALL), 3);
+                 world.setBlock(blockposition1, (BlockState) iblockdata2.setValue(BambooStalkBlock.LEAVES, BambooLeaves.NONE), 3);
+             }
+diff --git a/src/main/java/net/minecraft/world/level/block/BasePressurePlateBlock.java b/src/main/java/net/minecraft/world/level/block/BasePressurePlateBlock.java
+index ee4b3ac212483995bb8ae990bebfb8aa2fbe86a5..1c6c50a78d6d22de9b1d2f5efded56ac7b645500 100644
+--- a/src/main/java/net/minecraft/world/level/block/BasePressurePlateBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/BasePressurePlateBlock.java
+@@ -85,6 +85,7 @@ public abstract class BasePressurePlateBlock extends Block {
+ 
+     private void checkPressed(@Nullable Entity entity, Level world, BlockPos pos, BlockState state, int output) {
+         int j = this.getSignalStrength(world, pos);
++        if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited for the events of who stands on it: the old one would be written back
+         boolean flag = output > 0;
+         boolean flag1 = j > 0;
+ 
+diff --git a/src/main/java/net/minecraft/world/level/block/BaseRailBlock.java b/src/main/java/net/minecraft/world/level/block/BaseRailBlock.java
+index 547d09c3a1cd0c5401aacb78886896365ba192e7..fffff15ecdb5b26b60ad5da1920a04ea7a596595 100644
+--- a/src/main/java/net/minecraft/world/level/block/BaseRailBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/BaseRailBlock.java
+@@ -75,6 +75,7 @@ public abstract class BaseRailBlock extends Block implements SimpleWaterloggedBl
+         if (!world.isClientSide && world.getBlockState(pos).is(this)) {
+             RailShape railShape = state.getValue(this.getShapeProperty());
+             if (shouldBeRemoved(pos, world, railShape)) {
++                if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(world, pos, this, () -> { dropResources(state, world, pos); return world.removeBlock(pos, notify); }); return; } // Weft - lane - nobody else may break it once more between its item and its end
+                 dropResources(state, world, pos);
+                 world.removeBlock(pos, notify);
+             } else {
 diff --git a/src/main/java/net/minecraft/world/level/block/BedBlock.java b/src/main/java/net/minecraft/world/level/block/BedBlock.java
 index d40500f9a807cab0b2fb6fa9032f33f4fb74c895..a73e8babb252f7d9679e8feaf91f38a3233fa4d8 100644
 --- a/src/main/java/net/minecraft/world/level/block/BedBlock.java
@@ -34746,6 +34889,19 @@ index d40500f9a807cab0b2fb6fa9032f33f4fb74c895..a73e8babb252f7d9679e8feaf91f38a3
                  return;
              }
              // CraftBukkit end
+diff --git a/src/main/java/net/minecraft/world/level/block/BigDripleafBlock.java b/src/main/java/net/minecraft/world/level/block/BigDripleafBlock.java
+index 5921f7ebb56e1d5d3004ae327271873093cff357..cd2389a7a3c628fa8fa4c16cb4f4412563d7e31a 100644
+--- a/src/main/java/net/minecraft/world/level/block/BigDripleafBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/BigDripleafBlock.java
+@@ -255,7 +255,7 @@ public class BigDripleafBlock extends HorizontalDirectionalBlock implements Bone
+     // CraftBukkit start
+     private static boolean setTilt(BlockState iblockdata, Level world, BlockPos blockposition, Tilt tilt, @Nullable Entity entity) {
+         if (entity != null) {
+-            if (!CraftEventFactory.callEntityChangeBlockEvent(entity, blockposition, iblockdata.setValue(BigDripleafBlock.TILT, tilt))) {
++            if (!CraftEventFactory.callEntityChangeBlockEvent(entity, blockposition, iblockdata.setValue(BigDripleafBlock.TILT, tilt)) || weft.lane.Lane.isCall() && !world.getBlockState(blockposition).is(iblockdata.getBlock())) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 return false;
+             }
+         }
 diff --git a/src/main/java/net/minecraft/world/level/block/Block.java b/src/main/java/net/minecraft/world/level/block/Block.java
 index fdd9c61b7248e92dbcbec91cd6fe4c6310bba237..973a1e1c9564cd459e3824646b0a069db19f4f2d 100644
 --- a/src/main/java/net/minecraft/world/level/block/Block.java
@@ -34778,11 +34934,44 @@ index fdd9c61b7248e92dbcbec91cd6fe4c6310bba237..973a1e1c9564cd459e3824646b0a069d
              } else {
                  world.addFreshEntity(entityitem);
              }
+diff --git a/src/main/java/net/minecraft/world/level/block/ButtonBlock.java b/src/main/java/net/minecraft/world/level/block/ButtonBlock.java
+index 3e792514d042f05ff6848b7d6506472ace67b67a..c496f539f852b218f8a317b1bff8536db3c6f526 100644
+--- a/src/main/java/net/minecraft/world/level/block/ButtonBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/ButtonBlock.java
+@@ -198,7 +198,7 @@ public class ButtonBlock extends FaceAttachedHorizontalDirectionalBlock {
+             EntityInteractEvent event = new EntityInteractEvent(entityarrow.getBukkitEntity(), block);
+             world.getCraftServer().getPluginManager().callEvent(event);
+ 
+-            if (event.isCancelled()) {
++            if (event.isCancelled() || weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 return;
+             }
+         }
 diff --git a/src/main/java/net/minecraft/world/level/block/CactusBlock.java b/src/main/java/net/minecraft/world/level/block/CactusBlock.java
-index 0003fb51ae3a6575575e10b4c86719f3061e2577..737652710cf73f1c09fb61c99662e3fd60e59073 100644
+index 0003fb51ae3a6575575e10b4c86719f3061e2577..b99f4518cd0dd4b7d28091aaf9a2bce22dc0d599 100644
 --- a/src/main/java/net/minecraft/world/level/block/CactusBlock.java
 +++ b/src/main/java/net/minecraft/world/level/block/CactusBlock.java
-@@ -115,9 +115,9 @@ public class CactusBlock extends Block {
+@@ -59,6 +59,19 @@ public class CactusBlock extends Block {
+ 
+                 int modifier = world.spigotConfig.cactusModifier; // Spigot - SPIGOT-7159: Better modifier resolution
+                 if (j >= 15 || (modifier != 100 && random.nextFloat() < (modifier / (100.0f * 16)))) { // Spigot - SPIGOT-7159: Better modifier resolution
++                    // Weft start - lane - nobody else may take it between the event of the place above it and its own end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockGrowEvent.getHandlerList())) {
++                        weft.lane.Steps.atBlock(world, pos, this, () -> {
++                            if (!world.isEmptyBlock(blockposition1)) return false;
++                            CraftEventFactory.handleBlockGrowEvent(world, blockposition1, this.defaultBlockState());
++                            BlockState grown = (BlockState) state.setValue(CactusBlock.AGE, 0);
++                            world.setBlock(pos, grown, 4);
++                            world.neighborChanged(grown, blockposition1, this, pos, false);
++                            return true;
++                        });
++                        return;
++                    }
++                    // Weft end - lane
+                     CraftEventFactory.handleBlockGrowEvent(world, blockposition1, this.defaultBlockState()); // CraftBukkit
+                     BlockState iblockdata1 = (BlockState) state.setValue(CactusBlock.AGE, 0);
+ 
+@@ -115,9 +128,9 @@ public class CactusBlock extends Block {
      @Override
      public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
          if (!new io.papermc.paper.event.entity.EntityInsideBlockEvent(entity.getBukkitEntity(), org.bukkit.craftbukkit.block.CraftBlock.at(world, pos)).callEvent()) { return; } // Paper
@@ -34810,6 +34999,81 @@ index 219c87dcf065e86512f330fbeec59e55f4675083..befbe57298f612f08bc9fa5007c224b8
          }
  
          super.entityInside(state, world, pos, entity);
+diff --git a/src/main/java/net/minecraft/world/level/block/CaveVines.java b/src/main/java/net/minecraft/world/level/block/CaveVines.java
+index 594666d08b7c0684a7d569889c92069a64ef0731..928522f0a395e1d25df56edd4c060c43a8213410 100644
+--- a/src/main/java/net/minecraft/world/level/block/CaveVines.java
++++ b/src/main/java/net/minecraft/world/level/block/CaveVines.java
+@@ -32,6 +32,7 @@ public interface CaveVines {
+ 
+     static InteractionResult use(@Nullable Entity picker, BlockState state, Level world, BlockPos pos) {
+         if ((Boolean) state.getValue(CaveVines.BERRIES)) {
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { weft.lane.Steps.atBlock(world, pos, state.getBlock(), () -> { use(picker, world.getBlockState(pos), world, pos); return true; }); return InteractionResult.SUCCESS; } // Weft - lane - nobody else may take them once more between the item and the end
+             // CraftBukkit start
+             if (!org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(picker, pos, (BlockState) state.setValue(CaveVines.BERRIES, false))) {
+                 return InteractionResult.SUCCESS;
+diff --git a/src/main/java/net/minecraft/world/level/block/ChorusFlowerBlock.java b/src/main/java/net/minecraft/world/level/block/ChorusFlowerBlock.java
+index f19a1ea64d26723d738b007c5102fe44b963bfb6..f42ecba5fe683cad658146c14784e958303965f5 100644
+--- a/src/main/java/net/minecraft/world/level/block/ChorusFlowerBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/ChorusFlowerBlock.java
+@@ -52,6 +52,7 @@ public class ChorusFlowerBlock extends Block {
+             int i = (Integer) state.getValue(ChorusFlowerBlock.AGE);
+ 
+             if (i < 5) {
++                if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockSpreadEvent.getHandlerList(), org.bukkit.event.block.BlockGrowEvent.getHandlerList())) { weft.lane.Steps.atBlock(world, pos, this, () -> { this.randomTick(world.getBlockState(pos), world, pos, random); return true; }); return; } // Weft - lane - nobody else may take it between the event of the place beside it and its own end
+                 boolean flag = false;
+                 boolean flag1 = false;
+                 BlockState iblockdata1 = world.getBlockState(pos.below());
+diff --git a/src/main/java/net/minecraft/world/level/block/ComposterBlock.java b/src/main/java/net/minecraft/world/level/block/ComposterBlock.java
+index 10d3912ef043eefdf89105332e29b0d2bf4a5539..0224e7482ea93f2b9a5f13967fc1cff99c1ac319 100644
+--- a/src/main/java/net/minecraft/world/level/block/ComposterBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/ComposterBlock.java
+@@ -332,6 +332,7 @@ public class ComposterBlock extends Block implements WorldlyContainerHolder {
+         if (!event.callEvent()) { // check for cancellation of entity event (non entity event can't be cancelled cause of hoppers)
+             return null;
+         }
++        if (weft.lane.Lane.isCall() && !generatoraccess.getBlockState(blockposition).is(iblockdata.getBlock())) return null; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         willRaiseLevel = event.willRaiseLevel();
+ 
+         if (!willRaiseLevel) {
+diff --git a/src/main/java/net/minecraft/world/level/block/DaylightDetectorBlock.java b/src/main/java/net/minecraft/world/level/block/DaylightDetectorBlock.java
+index 81376e725151f723dad8a7b5c1a4bd597e60294e..f2c68092af958963406480a088746c486aba1553 100644
+--- a/src/main/java/net/minecraft/world/level/block/DaylightDetectorBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/DaylightDetectorBlock.java
+@@ -68,6 +68,7 @@ public class DaylightDetectorBlock extends BaseEntityBlock {
+         i = Mth.clamp(i, 0, 15);
+         if ((Integer) state.getValue(DaylightDetectorBlock.POWER) != i) {
+             i = org.bukkit.craftbukkit.event.CraftEventFactory.callRedstoneChange(world, pos, ((Integer) state.getValue(POWER)), i).getNewCurrent(); // CraftBukkit - Call BlockRedstoneEvent
++            if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             world.setBlock(pos, (BlockState) state.setValue(DaylightDetectorBlock.POWER, i), 3);
+         }
+ 
+diff --git a/src/main/java/net/minecraft/world/level/block/DetectorRailBlock.java b/src/main/java/net/minecraft/world/level/block/DetectorRailBlock.java
+index 05dfb1790a292f9f85b641377c2ca3675726c127..bf739cdb5dd258a875854e30c35ad49370ad5347 100644
+--- a/src/main/java/net/minecraft/world/level/block/DetectorRailBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/DetectorRailBlock.java
+@@ -90,6 +90,7 @@ public class DetectorRailBlock extends BaseRailBlock {
+                 BlockRedstoneEvent eventRedstone = new BlockRedstoneEvent(block, flag ? 15 : 0, flag1 ? 15 : 0);
+                 world.getCraftServer().getPluginManager().callEvent(eventRedstone);
+ 
++                if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 flag1 = eventRedstone.getNewCurrent() > 0;
+             }
+             // CraftBukkit end
+diff --git a/src/main/java/net/minecraft/world/level/block/DiodeBlock.java b/src/main/java/net/minecraft/world/level/block/DiodeBlock.java
+index 22dd38a4706ffefe2c691c0152e79a0fd2942547..5ced83bcf8f559f089491cfbb7e9d227c74509e3 100644
+--- a/src/main/java/net/minecraft/world/level/block/DiodeBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/DiodeBlock.java
+@@ -85,8 +85,10 @@ public abstract class DiodeBlock extends HorizontalDirectionalBlock {
+         } else {
+             BlockEntity tileentity = state.hasBlockEntity() ? world.getBlockEntity(pos) : null;
+ 
++            if (weft.lane.Steps.isBreak()) { if (!weft.lane.Steps.atBlock(world, pos, this, () -> { dropResources(state, world, pos, tileentity); return world.removeBlock(pos, false); })) return; } else { // Weft - lane - nobody else may break it once more between its item and its end
+             dropResources(state, world, pos, tileentity);
+             world.removeBlock(pos, false);
++            } // Weft - lane
+             Direction[] aenumdirection = Direction.values();
+             int i = aenumdirection.length;
+ 
 diff --git a/src/main/java/net/minecraft/world/level/block/DispenserBlock.java b/src/main/java/net/minecraft/world/level/block/DispenserBlock.java
 index 4720b884e1e311f44a012f1219fe648a411247b4..83cf110977d9b08a2d7a0f9809ece7ab7263bf29 100644
 --- a/src/main/java/net/minecraft/world/level/block/DispenserBlock.java
@@ -34822,6 +35086,18 @@ index 4720b884e1e311f44a012f1219fe648a411247b4..83cf110977d9b08a2d7a0f9809ece7ab
          BlockSourceImpl sourceblock = new BlockSourceImpl(world, pos);
          DispenserBlockEntity tileentitydispenser = (DispenserBlockEntity) sourceblock.getEntity();
          int i = tileentitydispenser.getRandomSlot(world.random);
+diff --git a/src/main/java/net/minecraft/world/level/block/DoorBlock.java b/src/main/java/net/minecraft/world/level/block/DoorBlock.java
+index c028a7158e41a0754abb8e24dcd647633fbf3fe8..f9fa1807984f97d8ce6cd0f26cae827e91179b06 100644
+--- a/src/main/java/net/minecraft/world/level/block/DoorBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/DoorBlock.java
+@@ -206,6 +206,7 @@ public class DoorBlock extends Block {
+             BlockRedstoneEvent eventRedstone = new BlockRedstoneEvent(bukkitBlock, oldPower, power);
+             world.getCraftServer().getPluginManager().callEvent(eventRedstone);
+ 
++            if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             boolean flag1 = eventRedstone.getNewCurrent() > 0;
+             // CraftBukkit end
+             if (flag1 != (Boolean) state.getValue(DoorBlock.OPEN)) {
 diff --git a/src/main/java/net/minecraft/world/level/block/DropperBlock.java b/src/main/java/net/minecraft/world/level/block/DropperBlock.java
 index 801c4c120e98584bcf218a4ef9bd66d7d18c1097..f5edf8d089254c74a515f95318565facba439825 100644
 --- a/src/main/java/net/minecraft/world/level/block/DropperBlock.java
@@ -34834,6 +35110,19 @@ index 801c4c120e98584bcf218a4ef9bd66d7d18c1097..f5edf8d089254c74a515f95318565fac
          BlockSourceImpl sourceblock = new BlockSourceImpl(world, pos);
          DispenserBlockEntity tileentitydispenser = (DispenserBlockEntity) sourceblock.getEntity();
          int i = tileentitydispenser.getRandomSlot(world.random);
+diff --git a/src/main/java/net/minecraft/world/level/block/FarmBlock.java b/src/main/java/net/minecraft/world/level/block/FarmBlock.java
+index 5946f06f63b5694034bd027984a4925b0831d439..8bfcfc3c3be2e7ddb80affbe3ff66451014981cd 100644
+--- a/src/main/java/net/minecraft/world/level/block/FarmBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/FarmBlock.java
+@@ -111,7 +111,7 @@ public class FarmBlock extends Block {
+                 world.getCraftServer().getPluginManager().callEvent((EntityInteractEvent) cancellable);
+             }
+ 
+-            if (cancellable.isCancelled()) {
++            if (cancellable.isCancelled() || weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 return;
+             }
+ 
 diff --git a/src/main/java/net/minecraft/world/level/block/FireBlock.java b/src/main/java/net/minecraft/world/level/block/FireBlock.java
 index 4002e0fffb60556e7af1aeff71b4be244f02b0f5..0d69ae0ff87fd918e1736ad2f9df693843142f4e 100644
 --- a/src/main/java/net/minecraft/world/level/block/FireBlock.java
@@ -34873,6 +35162,18 @@ index 9d0fc6b5b8d8fb31cacf7e8b346b9babf1a3e8a2..d229cb2e007aca986f5b6366182332f4
              }
              // CraftBukkit end
              ((ConfiguredFeature) holder.value()).place(world, world.getChunkSource().getGenerator(), random, pos);
+diff --git a/src/main/java/net/minecraft/world/level/block/LeavesBlock.java b/src/main/java/net/minecraft/world/level/block/LeavesBlock.java
+index ebee1dfdb1d75381de847834262a66b45fd9f0ce..40af760b5fc183f07b1f039696a83a2e36b729f9 100644
+--- a/src/main/java/net/minecraft/world/level/block/LeavesBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/LeavesBlock.java
+@@ -59,6 +59,7 @@ public class LeavesBlock extends Block implements SimpleWaterloggedBlock {
+                 return;
+             }
+             // CraftBukkit end
++            if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(world, pos, this, () -> { dropResources(state, world, pos); return world.removeBlock(pos, false); }); return; } // Weft - lane - nobody else may break it once more between its item and its end
+             dropResources(state, world, pos);
+             world.removeBlock(pos, false);
+         }
 diff --git a/src/main/java/net/minecraft/world/level/block/MagmaBlock.java b/src/main/java/net/minecraft/world/level/block/MagmaBlock.java
 index 1b766045687e4dcded5cbcc50b746c55b9a34e22..322eaacec7221c370140b3a798af962eb63abfc2 100644
 --- a/src/main/java/net/minecraft/world/level/block/MagmaBlock.java
@@ -35060,6 +35361,18 @@ index 5238b23cd3bca21e2b14c9be15699b95ad267e24..1155e45e77c6795754bfc4d08075bd6c
              if (((ConfiguredFeature) ((Holder) optional.get()).value()).place(world, world.getChunkSource().getGenerator(), random, pos)) {
                  return true;
              } else {
+diff --git a/src/main/java/net/minecraft/world/level/block/NoteBlock.java b/src/main/java/net/minecraft/world/level/block/NoteBlock.java
+index e46d84750bdd7c940f400efda226e12a3fdc3848..31ae28bb2e9ae36aa7b72c7c6fc27f840fdf1be3 100644
+--- a/src/main/java/net/minecraft/world/level/block/NoteBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/NoteBlock.java
+@@ -79,6 +79,7 @@ public class NoteBlock extends Block {
+             if (flag1) {
+                 this.playNote((Entity) null, state, world, pos);
+                 state = world.getBlockState(pos); // CraftBukkit - SPIGOT-5617: update in case changed in event
++                if (weft.lane.Lane.isCall() && !state.is(this)) return; // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+             }
+ 
+             world.setBlock(pos, (BlockState) state.setValue(NoteBlock.POWERED, flag1), 3);
 diff --git a/src/main/java/net/minecraft/world/level/block/PointedDripstoneBlock.java b/src/main/java/net/minecraft/world/level/block/PointedDripstoneBlock.java
 index cd943997f11f5ea5c600fdc6db96043fb0fa713c..386f1c56883d37d507efb0ddb5dc4a92f2060888 100644
 --- a/src/main/java/net/minecraft/world/level/block/PointedDripstoneBlock.java
@@ -35093,8 +35406,40 @@ index cd943997f11f5ea5c600fdc6db96043fb0fa713c..386f1c56883d37d507efb0ddb5dc4a92
      @VisibleForTesting
      public static void maybeTransferFluid(BlockState state, ServerLevel world, BlockPos pos, float dripChance) {
          if (dripChance <= 0.17578125F || dripChance <= 0.05859375F) {
+diff --git a/src/main/java/net/minecraft/world/level/block/PressurePlateBlock.java b/src/main/java/net/minecraft/world/level/block/PressurePlateBlock.java
+index 6ecdf8179ea08f37d20b0d2fbf4ff76000c9110c..ab6f4403a4c55731dea273fa6f75787ac584c291 100644
+--- a/src/main/java/net/minecraft/world/level/block/PressurePlateBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/PressurePlateBlock.java
+@@ -54,6 +54,7 @@ public class PressurePlateBlock extends BasePressurePlateBlock {
+ 
+         // CraftBukkit start - Call interact event when turning on a pressure plate
+         for (Entity entity : getEntities(world, PressurePlateBlock.TOUCH_AABB.move(pos), oclass)) {
++            if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this)) return 0; // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+             if (this.getSignalForState(world.getBlockState(pos)) == 0) {
+                 org.bukkit.World bworld = world.getWorld();
+                 org.bukkit.plugin.PluginManager manager = world.getCraftServer().getPluginManager();
+diff --git a/src/main/java/net/minecraft/world/level/block/RedStoneOreBlock.java b/src/main/java/net/minecraft/world/level/block/RedStoneOreBlock.java
+index 06760ff3d20bcfdc30f3f3ee65bc2a0d12d28aff..6f998e381388775d52103487b1397c4370977d3b 100644
+--- a/src/main/java/net/minecraft/world/level/block/RedStoneOreBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/RedStoneOreBlock.java
+@@ -46,13 +46,13 @@ public class RedStoneOreBlock extends Block {
+             // CraftBukkit start
+             if (entity instanceof Player) {
+                 org.bukkit.event.player.PlayerInteractEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callPlayerInteractEvent((Player) entity, org.bukkit.event.block.Action.PHYSICAL, pos, null, null, null);
+-                if (!event.isCancelled()) {
++                if (!event.isCancelled() && !(weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this))) { // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+                     RedStoneOreBlock.interact(world.getBlockState(pos), world, pos, entity); // add entity
+                 }
+             } else {
+                 EntityInteractEvent event = new EntityInteractEvent(entity.getBukkitEntity(), world.getWorld().getBlockAt(pos.getX(), pos.getY(), pos.getZ()));
+                 world.getCraftServer().getPluginManager().callEvent(event);
+-                if (!event.isCancelled()) {
++                if (!event.isCancelled() && !(weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this))) { // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+                     RedStoneOreBlock.interact(world.getBlockState(pos), world, pos, entity); // add entity
+                 }
+             }
 diff --git a/src/main/java/net/minecraft/world/level/block/RedStoneWireBlock.java b/src/main/java/net/minecraft/world/level/block/RedStoneWireBlock.java
-index 70544dac18381ab3fa8ddfa7d276a4ef03f9b191..6fe157c9fda360adfb5a4cd5ecf2059b7df3d670 100644
+index 70544dac18381ab3fa8ddfa7d276a4ef03f9b191..dd8eaec791a47f56b315f799276ea74465fddcc2 100644
 --- a/src/main/java/net/minecraft/world/level/block/RedStoneWireBlock.java
 +++ b/src/main/java/net/minecraft/world/level/block/RedStoneWireBlock.java
 @@ -67,7 +67,7 @@ public class RedStoneWireBlock extends Block {
@@ -35164,7 +35509,15 @@ index 70544dac18381ab3fa8ddfa7d276a4ef03f9b191..6fe157c9fda360adfb5a4cd5ecf2059b
          int j = 0;
  
          if (i < 15) {
-@@ -545,12 +553,12 @@ public class RedStoneWireBlock extends Block {
+@@ -536,6 +544,7 @@ public class RedStoneWireBlock extends Block {
+             if (state.canSurvive(world, pos)) {
+                 this.updateSurroundingRedstone(world, pos, state, sourcePos); // Paper - Optimize redstone (Eigencraft)
+             } else {
++                if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(world, pos, this, () -> { dropResources(state, world, pos); return world.removeBlock(pos, false); }); return; } // Weft - lane - nobody else may break it once more between its item and its end
+                 dropResources(state, world, pos);
+                 world.removeBlock(pos, false);
+             }
+@@ -545,12 +554,12 @@ public class RedStoneWireBlock extends Block {
  
      @Override
      public int getDirectSignal(BlockState state, BlockGetter world, BlockPos pos, Direction direction) {
@@ -35179,7 +35532,7 @@ index 70544dac18381ab3fa8ddfa7d276a4ef03f9b191..6fe157c9fda360adfb5a4cd5ecf2059b
              int i = (Integer) state.getValue(RedStoneWireBlock.POWER);
  
              return i == 0 ? 0 : (direction != Direction.UP && !((RedstoneSide) this.getConnectionState(world, state, pos).getValue((Property) RedStoneWireBlock.PROPERTY_BY_DIRECTION.get(direction.getOpposite()))).isConnected() ? 0 : i);
-@@ -577,7 +585,7 @@ public class RedStoneWireBlock extends Block {
+@@ -577,7 +586,7 @@ public class RedStoneWireBlock extends Block {
  
      @Override
      public boolean isSignalSource(BlockState state) {
@@ -35275,6 +35628,31 @@ index 8a0cb287bec1c607278f7a333140afbecd45dea5..18e0b1e7307154b359741da09aaec172
                      StructureGrowEvent event = null;
                      if (treeType != null) {
                          event = new StructureGrowEvent(location, treeType, false, null, blocks);
+diff --git a/src/main/java/net/minecraft/world/level/block/ScaffoldingBlock.java b/src/main/java/net/minecraft/world/level/block/ScaffoldingBlock.java
+index e9358522e526505d5c200e19b193bbcf5ee10826..1fba63041d4279514e7cad9ac776f6d532629fa9 100644
+--- a/src/main/java/net/minecraft/world/level/block/ScaffoldingBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/ScaffoldingBlock.java
+@@ -102,7 +102,7 @@ public class ScaffoldingBlock extends Block implements SimpleWaterloggedBlock {
+             } else {
+                 world.destroyBlock(pos, true);
+             }
+-        } else if (state != iblockdata1) {
++        } else if (state != iblockdata1 && !(weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this))) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             world.setBlock(pos, iblockdata1, 3);
+         }
+ 
+diff --git a/src/main/java/net/minecraft/world/level/block/SculkSensorBlock.java b/src/main/java/net/minecraft/world/level/block/SculkSensorBlock.java
+index 2ccbf171089ed4d166428445fdfdf1262c1dd65d..61389d0e152decc596f6c1698baf0c378c7df0b2 100644
+--- a/src/main/java/net/minecraft/world/level/block/SculkSensorBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/SculkSensorBlock.java
+@@ -218,6 +218,7 @@ public class SculkSensorBlock extends BaseEntityBlock implements SimpleWaterlogg
+         BlockRedstoneEvent eventRedstone = new BlockRedstoneEvent(CraftBlock.at(world, pos), state.getValue(SculkSensorBlock.POWER), 0);
+         world.getCraftServer().getPluginManager().callEvent(eventRedstone);
+ 
++        if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         if (eventRedstone.getNewCurrent() > 0) {
+             world.setBlock(pos, state.setValue(SculkSensorBlock.POWER, eventRedstone.getNewCurrent()), 3);
+             return;
 diff --git a/src/main/java/net/minecraft/world/level/block/SculkSpreader.java b/src/main/java/net/minecraft/world/level/block/SculkSpreader.java
 index de90a216321f7d82310a0d1c915fefe64360534c..79590a7370df273a924a749a74482d82ebf759f5 100644
 --- a/src/main/java/net/minecraft/world/level/block/SculkSpreader.java
@@ -35338,6 +35716,58 @@ index 6142ea7b5d46a30b1a923a54410ca9de7cceb2bb..5dbc9cf704f10701a07be444ab12da51
          @Override
          public boolean stateCanBeReplaced(BlockGetter world, BlockPos pos, BlockPos growPos, Direction direction, BlockState state) {
              BlockState iblockdata1 = world.getBlockState(growPos.relative(direction));
+diff --git a/src/main/java/net/minecraft/world/level/block/SnowLayerBlock.java b/src/main/java/net/minecraft/world/level/block/SnowLayerBlock.java
+index 14e00c7feb1c051d56a3d27cd00dcef072dd771a..87dd38488219433623667a985a072cf1cb7712bd 100644
+--- a/src/main/java/net/minecraft/world/level/block/SnowLayerBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/SnowLayerBlock.java
+@@ -97,6 +97,7 @@ public class SnowLayerBlock extends Block {
+                 return;
+             }
+             // CraftBukkit end
++            if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(world, pos, this, () -> { dropResources(state, world, pos); return world.removeBlock(pos, false); }); return; } // Weft - lane - nobody else may break it once more between its item and its end
+             dropResources(state, world, pos);
+             world.removeBlock(pos, false);
+         }
+diff --git a/src/main/java/net/minecraft/world/level/block/StemBlock.java b/src/main/java/net/minecraft/world/level/block/StemBlock.java
+index d95d5cd224b229fc34e271b56ca1dc9be13d6268..7dc6e81d71cab9354728afdcf0fb67da2ac53662 100644
+--- a/src/main/java/net/minecraft/world/level/block/StemBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/StemBlock.java
+@@ -65,6 +65,14 @@ public class StemBlock extends BushBlock implements BonemealableBlock {
+                     BlockState iblockdata1 = world.getBlockState(blockposition1.below());
+ 
+                     if (world.getBlockState(blockposition1).isAir() && (iblockdata1.is(Blocks.FARMLAND) || iblockdata1.is(BlockTags.DIRT))) {
++                        // Weft start - lane - nobody else may take it between the event of its fruit and its own end
++                        if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockGrowEvent.getHandlerList())) {
++                            weft.lane.Steps.atBlock(world, pos, this, () -> world.getBlockState(blockposition1).isAir()
++                                && CraftEventFactory.handleBlockGrowEvent(world, blockposition1, this.fruit.defaultBlockState())
++                                && world.setBlockAndUpdate(pos, (BlockState) this.fruit.getAttachedStem().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, enumdirection)));
++                            return;
++                        }
++                        // Weft end - lane
+                         // CraftBukkit start
+                         if (!CraftEventFactory.handleBlockGrowEvent(world, blockposition1, this.fruit.defaultBlockState())) {
+                             return;
+diff --git a/src/main/java/net/minecraft/world/level/block/SugarCaneBlock.java b/src/main/java/net/minecraft/world/level/block/SugarCaneBlock.java
+index c3f500580d257e1397f2eb7c47b063a6fe6bb405..ef5fb686f20f1061fd8e532a2f7a69921e5dbe4e 100644
+--- a/src/main/java/net/minecraft/world/level/block/SugarCaneBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/SugarCaneBlock.java
+@@ -57,6 +57,16 @@ public class SugarCaneBlock extends Block {
+ 
+                 int modifier = world.spigotConfig.caneModifier; // Spigot - SPIGOT-7159: Better modifier resolution
+                 if (j >= 15 || (modifier != 100 && random.nextFloat() < (modifier / (100.0f * 16)))) { // Spigot - SPIGOT-7159: Better modifier resolution
++                    // Weft start - lane - nobody else may take it between the event of the place above it and its own end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockGrowEvent.getHandlerList())) {
++                        weft.lane.Steps.atBlock(world, pos, this, () -> {
++                            if (!world.isEmptyBlock(pos.above())) return false;
++                            org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(world, pos.above(), this.defaultBlockState());
++                            return world.setBlock(pos, (BlockState) state.setValue(SugarCaneBlock.AGE, 0), 4);
++                        });
++                        return;
++                    }
++                    // Weft end - lane
+                     org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(world, pos.above(), this.defaultBlockState()); // CraftBukkit
+                     world.setBlock(pos, (BlockState) state.setValue(SugarCaneBlock.AGE, 0), 4);
+                 } else if (modifier == 100 || random.nextFloat() < (modifier / (100.0f * 16))) { // Spigot - SPIGOT-7159: Better modifier resolution
 diff --git a/src/main/java/net/minecraft/world/level/block/SweetBerryBushBlock.java b/src/main/java/net/minecraft/world/level/block/SweetBerryBushBlock.java
 index 08a11888133b97e52535cb49cad218a1b6c6ac97..da30b670b54aea4950e0e14c3b8d9fdbf1a80b2b 100644
 --- a/src/main/java/net/minecraft/world/level/block/SweetBerryBushBlock.java
@@ -35354,8 +35784,20 @@ index 08a11888133b97e52535cb49cad218a1b6c6ac97..da30b670b54aea4950e0e14c3b8d9fdb
                  }
              }
  
+diff --git a/src/main/java/net/minecraft/world/level/block/TargetBlock.java b/src/main/java/net/minecraft/world/level/block/TargetBlock.java
+index 69eaf1341d282c4783dab84533ea2c053deed529..09221fd96c0f6ec61a2dd450d394101cad51a5ec 100644
+--- a/src/main/java/net/minecraft/world/level/block/TargetBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/TargetBlock.java
+@@ -90,6 +90,7 @@ public class TargetBlock extends Block {
+     }
+ 
+     private static void setOutputPower(LevelAccessor world, BlockState state, int power, BlockPos pos, int delay) {
++        if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         world.setBlock(pos, state.setValue(OUTPUT_POWER, Integer.valueOf(power)), 3);
+         world.scheduleTick(pos, state.getBlock(), delay);
+     }
 diff --git a/src/main/java/net/minecraft/world/level/block/TntBlock.java b/src/main/java/net/minecraft/world/level/block/TntBlock.java
-index d73589ac6076f82f516c368acb17d280fb3c47e5..5fdab1683ea5b156b417b5d82b0e5c6ac538a9d0 100644
+index d73589ac6076f82f516c368acb17d280fb3c47e5..6115c6268386899c7ccb3f200d1106e308bc8864 100644
 --- a/src/main/java/net/minecraft/world/level/block/TntBlock.java
 +++ b/src/main/java/net/minecraft/world/level/block/TntBlock.java
 @@ -41,6 +41,7 @@ public class TntBlock extends Block {
@@ -35378,10 +35820,56 @@ index d73589ac6076f82f516c368acb17d280fb3c47e5..5fdab1683ea5b156b417b5d82b0e5c6a
              Entity entity = projectile.getOwner();
  
              if (projectile.isOnFire() && projectile.mayInteract(world, blockposition)) {
-+                if (weft.lane.Steps.isPrime() || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { weft.lane.Steps.atBlock(world, blockposition, this, () -> { if (!projectile.isRemoved()) this.onProjectileHit(world, state, hit, projectile); return true; }); return; } // Weft - lane
++                if (weft.lane.Steps.isPrime() || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { final boolean gone = projectile.isRemoved(); weft.lane.Steps.atBlock(world, blockposition, this, () -> { if (gone || !projectile.isRemoved()) this.onProjectileHit(world, state, hit, projectile); return true; }); return; } // Weft - lane
                  // CraftBukkit start
                  if (!org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(projectile, blockposition, state.getFluidState().createLegacyBlock()) || !CraftEventFactory.callTNTPrimeEvent(world, blockposition, PrimeCause.PROJECTILE, projectile, null)) { // Paper - fix wrong block state
                      return;
+diff --git a/src/main/java/net/minecraft/world/level/block/TrapDoorBlock.java b/src/main/java/net/minecraft/world/level/block/TrapDoorBlock.java
+index b9e3c9cd709d42bced85436720ccc7b9c7e49552..a424844629d9d2b03cc9107c32fcb87da06a294c 100644
+--- a/src/main/java/net/minecraft/world/level/block/TrapDoorBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/TrapDoorBlock.java
+@@ -121,6 +121,7 @@ public class TrapDoorBlock extends HorizontalDirectionalBlock implements SimpleW
+                 if (oldPower == 0 ^ power == 0 || sourceBlock.defaultBlockState().isSignalSource()) {
+                     BlockRedstoneEvent eventRedstone = new BlockRedstoneEvent(bblock, oldPower, power);
+                     world.getCraftServer().getPluginManager().callEvent(eventRedstone);
++                    if (weft.lane.Lane.isCall() && !world.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                     flag1 = eventRedstone.getNewCurrent() > 0;
+                 }
+                 // CraftBukkit end
+diff --git a/src/main/java/net/minecraft/world/level/block/TripWireBlock.java b/src/main/java/net/minecraft/world/level/block/TripWireBlock.java
+index cb2ff8d94308c637a498d2737f86f6af4c9c1b83..763d1df9473d40089e9d4cc9a61912ee6d44beea 100644
+--- a/src/main/java/net/minecraft/world/level/block/TripWireBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/TripWireBlock.java
+@@ -152,6 +152,7 @@ public class TripWireBlock extends Block {
+ 
+     private void checkPressed(Level world, BlockPos pos) {
+         BlockState iblockdata = world.getBlockState(pos);
++        if (weft.lane.Lane.isCall() && !iblockdata.is(this)) return; // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+         boolean flag = (Boolean) iblockdata.getValue(TripWireBlock.POWERED);
+         boolean flag1 = false;
+         List<? extends Entity> list = world.getEntities((Entity) null, iblockdata.getShape(world, pos).bounds().move(pos));
+@@ -197,7 +198,7 @@ public class TripWireBlock extends Block {
+                 }
+             }
+ 
+-            if (!allowed) {
++            if (!allowed || weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 return;
+             }
+         }
+diff --git a/src/main/java/net/minecraft/world/level/block/TurtleEggBlock.java b/src/main/java/net/minecraft/world/level/block/TurtleEggBlock.java
+index 181e99e3f29c70568b6f28f8a5d3bb692f7abad8..b6beb1b092421a93beb1c102ce30a8b195f9c38a 100644
+--- a/src/main/java/net/minecraft/world/level/block/TurtleEggBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/TurtleEggBlock.java
+@@ -79,7 +79,7 @@ public class TurtleEggBlock extends Block {
+                     world.getCraftServer().getPluginManager().callEvent((EntityInteractEvent) cancellable);
+                 }
+ 
+-                if (cancellable.isCancelled()) {
++                if (cancellable.isCancelled() || weft.lane.Lane.isCall() && !world.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                     return;
+                 }
+                 // CraftBukkit end
 diff --git a/src/main/java/net/minecraft/world/level/block/WitherSkullBlock.java b/src/main/java/net/minecraft/world/level/block/WitherSkullBlock.java
 index 1aa0e921890d600c9274deb923da04e72b12bcc6..7dfd7e1a678db23caf82a18372b3f458e796f07f 100644
 --- a/src/main/java/net/minecraft/world/level/block/WitherSkullBlock.java
@@ -35599,6 +36087,26 @@ index c57efcb9a79337ec791e4e8f6671612f0a82b441..46b31f28df790fbcefdf2f60a78367fc
          ItemStack itemstack = (ItemStack) nonnulllist.get(3);
          InventoryHolder owner = tileentitybrewingstand.getOwner();
          List<org.bukkit.inventory.ItemStack> brewResults = new ArrayList<>(3);
+diff --git a/src/main/java/net/minecraft/world/level/block/entity/BrushableBlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/BrushableBlockEntity.java
+index 0425151e688966442340ea1cf892aff34ffe0791..b5e10bc6da919c093150190c8e596be5d43f20bb 100644
+--- a/src/main/java/net/minecraft/world/level/block/entity/BrushableBlockEntity.java
++++ b/src/main/java/net/minecraft/world/level/block/entity/BrushableBlockEntity.java
+@@ -68,6 +68,7 @@ public class BrushableBlockEntity extends BlockEntity {
+         if (worldTime >= this.coolDownEndsAtTick && this.level instanceof ServerLevel) {
+             this.coolDownEndsAtTick = worldTime + 10L;
+             this.unpackLootTable(player);
++            if (weft.lane.Lane.isCall() && this.isRemoved()) return false; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             int j = this.getCompletionState();
+ 
+             if (++this.brushCount >= 10) {
+@@ -124,6 +125,7 @@ public class BrushableBlockEntity extends BlockEntity {
+     }
+ 
+     private void brushingCompleted(Player player) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.block.BlockDropItemEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.brushingCompleted(player); }); return; } // Weft - lane - nobody else may take it between its item and its end
+         if (this.level != null && this.level.getServer() != null) {
+             this.dropContent(player);
+             BlockState iblockdata = this.getBlockState();
 diff --git a/src/main/java/net/minecraft/world/level/block/entity/CampfireBlockEntity.java b/src/main/java/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
 index 91feee1e284c929b008bc2df7ab548df898b3ef7..ce09b5c42c650c2da92eb42c5e24555688757e4b 100644
 --- a/src/main/java/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
@@ -36117,6 +36625,44 @@ index a743f36f2682a6b72ffa6644782fc081d1479eb7..4e62d27eda546ba44e4be9bb5abc8cc7
          } else {
              throw new IllegalArgumentException("Unknown tree generator " + worldgentreeabstract);
          }
+diff --git a/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+index 58d1f76544d7a8d196f75438579266664e5d7404..2817c454eb1665dce672ddc6b94d911ec87f73f6 100644
+--- a/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+@@ -335,6 +335,19 @@ public class PistonBaseBlock extends DirectionalBlock {
+         }
+     }
+ 
++    // Weft start - lane - the same as in the loop of moveBlocks
++    private static BlockState weft$breaks(Level world, BlockPos at, BlockPos piston) {
++        BlockState state = world.getBlockState(at);
++        dropResources(state, world, at, state.hasBlockEntity() ? world.getBlockEntity(at) : null, piston);
++        world.setBlock(at, Blocks.AIR.defaultBlockState(), 18);
++        world.gameEvent(GameEvent.BLOCK_DESTROY, at, GameEvent.Context.of(state));
++        if (!state.is(BlockTags.FIRE)) {
++            world.addDestroyBlockEffect(at, state);
++        }
++        return state;
++    }
++    // Weft end - lane
++
+     private boolean moveBlocks(Level world, BlockPos pos, Direction dir, boolean retract) {
+         BlockPos blockposition1 = pos.relative(dir);
+ 
+@@ -412,6 +425,13 @@ public class PistonBaseBlock extends DirectionalBlock {
+ 
+             for (k = list2.size() - 1; k >= 0; --k) {
+                 blockposition3 = (BlockPos) list2.get(k);
++                // Weft start - lane - nobody else may break it once more between its item and its end
++                if (weft.lane.Steps.isBreak(io.papermc.paper.event.block.BlockBreakBlockEvent.getHandlerList())) {
++                    final BlockPos breaks = blockposition3;
++                    aiblockdata[j++] = weft.lane.Lane.ask(() -> weft$breaks(world, breaks, pos));
++                    continue;
++                }
++                // Weft end - lane
+                 iblockdata1 = world.getBlockState(blockposition3);
+                 BlockEntity tileentity = iblockdata1.hasBlockEntity() ? world.getBlockEntity(blockposition3) : null;
+ 
 diff --git a/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java b/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
 index de4c1e4701236e7d5ec77339c51ad6a9d8288bb6..c0a4ffaffdbdd35f8d2429e406580d0713001767 100644
 --- a/src/main/java/net/minecraft/world/level/block/state/BlockBehaviour.java
@@ -44623,7 +45169,7 @@ index 0000000000000000000000000000000000000000..c85dfbb856ec1e3f2e463bdaf565f106
 +    }
 +}
 diff --git a/src/main/java/net/minecraft/world/level/material/FlowingFluid.java b/src/main/java/net/minecraft/world/level/material/FlowingFluid.java
-index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5a7c01d34 100644
+index 5502ad143fd2575f1346334b5b4fe7846628f54e..7f1105c4828bf21e9be1aa45983f4cfebe0c3eaf 100644
 --- a/src/main/java/net/minecraft/world/level/material/FlowingFluid.java
 +++ b/src/main/java/net/minecraft/world/level/material/FlowingFluid.java
 @@ -12,6 +12,7 @@ import java.util.Map;
@@ -44688,7 +45234,7 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
              FluidState fluid1 = this.getNewLiquid(world, blockposition1, iblockdata1);
  
              if (this.canSpreadTo(world, fluidPos, iblockdata, Direction.DOWN, blockposition1, iblockdata1, world.getFluidState(blockposition1), fluid1.getType())) {
-+                if (weft$isFlow(iblockdata1)) { if (!weft.lane.Lane.ask(() -> this.weft$flow(world, fluidPos, iblockdata, Direction.DOWN, blockposition1, iblockdata1, fluid1))) return; } else { // Weft - lane
++                if (weft$isFlow(iblockdata1)) { final weft$Around around = new weft$Around(world, fluidPos); final boolean[] flows = {false}; weft.lane.Lane.action(() -> flows[0] = this.weft$flow(world, fluidPos, iblockdata, around, Direction.DOWN, blockposition1, fluid1)); if (!flows[0]) return; } else { // Weft - lane
                  // CraftBukkit start
                  org.bukkit.block.Block source = CraftBlock.at(world, fluidPos);
                  BlockFromToEvent event = new BlockFromToEvent(source, BlockFace.DOWN);
@@ -44700,30 +45246,91 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
                  if (this.sourceNeighborCount(world, fluidPos) >= 3) {
                      this.spreadToSides(world, fluidPos, state, iblockdata);
                  }
-@@ -179,6 +220,7 @@ public abstract class FlowingFluid extends Fluid {
+@@ -169,6 +210,7 @@ public abstract class FlowingFluid extends Fluid {
+         if (i > 0) {
+             Map<Direction, FluidState> map = this.getSpread(world, pos, blockState);
+             Iterator iterator = map.entrySet().iterator();
++            weft$Around weftAround = null; // Weft - lane
+ 
+             while (iterator.hasNext()) {
+                 Entry<Direction, FluidState> entry = (Entry) iterator.next();
+@@ -179,6 +221,7 @@ public abstract class FlowingFluid extends Fluid {
                  if (iblockdata1 == null) continue; // Paper
  
                  if (this.canSpreadTo(world, pos, blockState, enumdirection, blockposition1, iblockdata1, world.getFluidState(blockposition1), fluid1.getType())) {
-+                    if (weft$isFlow(iblockdata1)) { weft.lane.Lane.call(() -> this.weft$flow(world, pos, blockState, enumdirection, blockposition1, iblockdata1, fluid1)); continue; } // Weft - lane
++                    if (weft$isFlow(iblockdata1)) { final weft$Around around = weftAround == null ? weftAround = new weft$Around(world, pos) : weftAround; weft.lane.Lane.action(() -> this.weft$flow(world, pos, blockState, around, enumdirection, blockposition1, fluid1)); continue; } // Weft - lane
                      // CraftBukkit start
                      org.bukkit.block.Block source = CraftBlock.at(world, pos);
                      BlockFromToEvent event = new BlockFromToEvent(source, org.bukkit.craftbukkit.block.CraftBlock.notchToBlockFace(enumdirection));
-@@ -195,6 +237,30 @@ public abstract class FlowingFluid extends Fluid {
+@@ -188,13 +231,83 @@ public abstract class FlowingFluid extends Fluid {
+                         continue;
+                     }
+                     // CraftBukkit end
++                    if (weftAround != null) weftAround.compare(); // Weft - lane
+                     this.spreadTo(world, blockposition1, iblockdata1, enumdirection, fluid1);
++                    if (weftAround != null) weftAround.look(); // Weft - lane
+                 }
+             }
+ 
          }
      }
  
 +    // Weft start - lane
-+    /** Whether the server thread has to do it as a whole, from the event until what stood there has fallen out and gone: nobody else may break it meanwhile. */
++    /**
++     * Whether the server thread has to do it as a whole, from the event until what stood there has fallen out and gone: nobody else may break it meanwhile. Also for those who only hear of the blocks around: the area would
++     * wait for them in the middle of the spread, and somebody could put a block where it flows to next.
++     */
 +    private static boolean weft$isFlow(BlockState state) {
-+        return state.isAir() || state.getBlock() instanceof LiquidBlockContainer ? weft.lane.Steps.isStep(BlockFromToEvent.getHandlerList())
-+            : weft.lane.Steps.isBreak(BlockFromToEvent.getHandlerList(), io.papermc.paper.event.block.BlockBreakBlockEvent.getHandlerList());
++        return weft.lane.Steps.isStep(BlockFromToEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())
++            || !state.isAir() && !(state.getBlock() instanceof LiquidBlockContainer) && weft.lane.Steps.isBreak(io.papermc.paper.event.block.BlockBreakBlockEvent.getHandlerList());
 +    }
 +
-+    /** The event and the flowing. If somebody has changed one of the two places while the area waited, it is what is there now that counts, as if he had come first. */
-+    private boolean weft$flow(Level world, BlockPos from, BlockState source, Direction direction, BlockPos to, BlockState state, FluidState fluid) {
-+        BlockState nowFrom = world.getBlockState(from);
++    /**
++     * What stands at the source and at the five places it can flow to behind the last thing that this spread has done itself, and which of them somebody else has changed since, for this direction or for one before. He can do that
++     * while the area waits for its turn, and also between the end of a turn and the moment when the area goes on. What the spread has changed itself does not count: water flows over the lava beside it also if that has just
++     * become obsidian by the direction before.
++     */
++    private static final class weft$Around {
++        private static final Direction[] TO = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
++        private final Level level;
++        private final BlockPos[] at = new BlockPos[TO.length + 1];
++        private final BlockState[] seen = new BlockState[TO.length + 1];
++        private int other;
++
++        private weft$Around(Level level, BlockPos from) {
++            this.level = level;
++            for (int i = 0; i < TO.length; ++i) this.at[i] = from.relative(TO[i]);
++            this.at[TO.length] = from;
++            this.look();
++        }
++
++        private void look() {
++            for (int i = 0; i < this.at.length; ++i) this.seen[i] = this.level.getBlockStateIfLoaded(this.at[i]);
++        }
++
++        private void compare() {
++            for (int i = 0; i < this.at.length; ++i) if (this.level.getBlockStateIfLoaded(this.at[i]) != this.seen[i]) this.other |= 1 << i;
++        }
++
++        private boolean isOther(BlockPos pos) {
++            for (int i = 0; i < this.at.length; ++i) if (this.at[i].equals(pos)) return (this.other & 1 << i) != 0;
++            return false;
++        }
++    }
++
++    /** The event and the flowing. If somebody else has changed one of the two places while the area waited, it is what is there now that counts, as if he had come first. */
++    private boolean weft$flow(Level world, BlockPos from, BlockState source, weft$Around around, Direction direction, BlockPos to, FluidState fluid) {
++        around.compare();
++        boolean flows = this.weft$flows(world, from, source, around, direction, to, fluid);
++        around.look();
++        return flows;
++    }
++
++    private boolean weft$flows(Level world, BlockPos from, BlockState source, weft$Around around, Direction direction, BlockPos to, FluidState fluid) {
 +        BlockState nowTo = world.getBlockState(to);
-+        if (nowFrom != source || nowTo != state) {
++        boolean otherFrom = around.isOther(from);
++        if (otherFrom || around.isOther(to)) {
++            BlockState nowFrom = otherFrom ? world.getBlockState(from) : source;
 +            if (!nowFrom.getFluidState().getType().isSame(this)) return false;
 +            fluid = this.getNewLiquid(world, to, nowTo);
 +            if (fluid.isEmpty() || !this.canSpreadTo(world, from, nowFrom, direction, to, nowTo, nowTo.getFluidState(), fluid.getType())) return false;
@@ -44739,7 +45346,7 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
      protected FluidState getNewLiquid(Level world, BlockPos pos, BlockState state) {
          int i = 0;
          int j = 0;
-@@ -240,6 +306,19 @@ public abstract class FlowingFluid extends Fluid {
+@@ -240,6 +353,19 @@ public abstract class FlowingFluid extends Fluid {
      }
  
      private boolean canPassThroughWall(Direction face, BlockGetter world, BlockPos pos, BlockState state, BlockPos fromPos, BlockState fromState) {
@@ -44759,7 +45366,7 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
          Object2ByteLinkedOpenHashMap object2bytelinkedopenhashmap;
  
          if (!state.getBlock().hasDynamicShape() && !fromState.getBlock().hasDynamicShape()) {
-@@ -279,13 +358,25 @@ public abstract class FlowingFluid extends Fluid {
+@@ -279,13 +405,25 @@ public abstract class FlowingFluid extends Fluid {
      public abstract Fluid getFlowing();
  
      public FluidState getFlowing(int level, boolean falling) {
@@ -44787,7 +45394,7 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
      }
  
      protected abstract boolean canConvertToSource(Level world);
-@@ -364,6 +455,61 @@ public abstract class FlowingFluid extends Fluid {
+@@ -364,6 +502,61 @@ public abstract class FlowingFluid extends Fluid {
          return j;
      }
  
@@ -44849,7 +45456,7 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
      private boolean isWaterHole(BlockGetter world, Fluid fluid, BlockPos pos, BlockState state, BlockPos fromPos, BlockState fromState) {
          return !this.canPassThroughWall(Direction.DOWN, world, pos, state, fromPos, fromState) ? false : (fromState.getFluidState().getType().isSame(this) ? true : this.canHoldFluid(world, fromPos, fromState, fluid));
      }
-@@ -400,6 +546,10 @@ public abstract class FlowingFluid extends Fluid {
+@@ -400,6 +593,10 @@ public abstract class FlowingFluid extends Fluid {
          Map<Direction, FluidState> map = Maps.newEnumMap(Direction.class);
          Short2ObjectMap<Pair<BlockState, FluidState>> short2objectmap = new Short2ObjectOpenHashMap();
          Short2BooleanOpenHashMap short2booleanopenhashmap = new Short2BooleanOpenHashMap();
@@ -44860,7 +45467,7 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
          Iterator iterator = Direction.Plane.HORIZONTAL.iterator();
  
          while (iterator.hasNext()) {
-@@ -421,19 +571,33 @@ public abstract class FlowingFluid extends Fluid {
+@@ -421,19 +618,33 @@ public abstract class FlowingFluid extends Fluid {
              FluidState fluid1 = this.getNewLiquid(world, blockposition1, iblockdata1);
  
              if (this.canPassThrough(world, fluid1.getType(), pos, state, enumdirection, blockposition1, iblockdata1, fluid)) {
@@ -44895,7 +45502,7 @@ index 5502ad143fd2575f1346334b5b4fe7846628f54e..538e8ddae75c32ecce9497d723725ad5
  
                  if (j < i) {
                      map.clear();
-@@ -521,8 +685,22 @@ public abstract class FlowingFluid extends Fluid {
+@@ -521,8 +732,22 @@ public abstract class FlowingFluid extends Fluid {
  
      @Override
      public VoxelShape getShape(FluidState state, BlockGetter world, BlockPos pos) {
@@ -45248,7 +45855,7 @@ index 9b2948b5150c8f039ca667a50765109721b93947..095935c19f54a9837e1fcea4505d7fcf
          this.usedAuxIds.put("map", i);
          this.setDirty();
 diff --git a/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java b/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-index 50713f03c783c63f93710d986d94af544be0615a..7bf55fbae809892583dab48764b6cd181eca6fa8 100644
+index 50713f03c783c63f93710d986d94af544be0615a..8bc944780b284396cc55d5066b35acf6c16fa656 100644
 --- a/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 +++ b/src/main/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 @@ -63,6 +63,30 @@ public class MapItemSavedData extends SavedData {
@@ -45500,7 +46107,7 @@ index 50713f03c783c63f93710d986d94af544be0615a..7bf55fbae809892583dab48764b6cd18
              this.carriedBy.add(worldmap_worldmaphumantracker);
          }
  
-+        this.carriedByPlayers.get(player).weft$seen = net.minecraft.server.MinecraftServer.currentTick; // Weft - state
++        if (!stack.isFramed()) this.carriedByPlayers.get(player).weft$seen = net.minecraft.server.MinecraftServer.currentTick; // Weft - state - who looks at it in a frame does not have it: no mark of him
          if (!player.getInventory().contains(stack)) {
              this.removeDecoration(player.getName().getString());
          }
@@ -45679,6 +46286,15 @@ index 50713f03c783c63f93710d986d94af544be0615a..7bf55fbae809892583dab48764b6cd18
          Iterator iterator = this.decorations.values().iterator();
  
          MapDecoration mapicon;
+@@ -577,7 +829,7 @@ public class MapItemSavedData extends SavedData {
+         // Paper start
+         private void addSeenPlayers(java.util.Collection<MapDecoration> icons) {
+             org.bukkit.entity.Player player = (org.bukkit.entity.Player) this.player.getBukkitEntity();
+-            MapItemSavedData.this.decorations.forEach((name, mapIcon) -> {
++            MapItemSavedData.this.weft$decorations().forEach((name, mapIcon) -> { // Weft - state
+                 // If this cursor is for a player check visibility with vanish system
+                 org.bukkit.entity.Player other = org.bukkit.Bukkit.getPlayerExact(name); // Spigot
+                 if (other == null || player.canSee(other)) {
 @@ -598,11 +850,65 @@ public class MapItemSavedData extends SavedData {
          private boolean dirtyDecorations = true;
          private int tick;
@@ -45745,14 +46361,24 @@ index 50713f03c783c63f93710d986d94af544be0615a..7bf55fbae809892583dab48764b6cd18
          private MapItemSavedData.MapPatch createPatch(byte[] buffer) { // CraftBukkit
              int i = this.minDirtyX;
              int j = this.minDirtyY;
-@@ -624,6 +930,7 @@ public class MapItemSavedData extends SavedData {
+@@ -624,14 +930,17 @@ public class MapItemSavedData extends SavedData {
              MapItemSavedData.MapPatch worldmap_b;
              if (!this.dirtyData && this.tick % 5 != 0) { this.tick++; return null; } // Paper - this won't end up sending, so don't render it!
              boolean vanillaMaps = shouldUseVanillaMap(); // Paper
 +            if (!vanillaMaps) MapItemSavedData.this.weft$foreignCode(); // Weft - one pass over the holders for all viewers of a framed map
              org.bukkit.craftbukkit.map.RenderData render = !vanillaMaps ? MapItemSavedData.this.mapView.render((org.bukkit.craftbukkit.entity.CraftPlayer) this.player.getBukkitEntity()) : MapItemSavedData.this.vanillaRender; // CraftBukkit // Paper
  
++            synchronized (MapItemSavedData.this) { // Weft - state
              if (this.dirtyData) {
+                 this.dirtyData = false;
+                 worldmap_b = this.createPatch(render.buffer); // CraftBukkit
+             } else {
+                 worldmap_b = null;
+             }
++            } // Weft - state
+ 
+             Collection collection;
+ 
 diff --git a/src/main/java/net/minecraft/world/level/storage/CommandStorage.java b/src/main/java/net/minecraft/world/level/storage/CommandStorage.java
 index 1e282739fe904d49c57cf09a554b3db6d78b7e47..a10e41eb0e8365831cccacbdfe821336c608d8bc 100644
 --- a/src/main/java/net/minecraft/world/level/storage/CommandStorage.java
@@ -52742,8 +53368,30 @@ index 548c3b288f2b3b711e1a75f1fc0d1e9713f47bcf..a2779f0781316de19cf0f4cc8cd7b1a0
          Preconditions.checkState(this.current != null, "next() not yet called");
  
          // Paper start - fix removing recipes
+diff --git a/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java b/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
+index 9683d7d103af66fffd68c11abc38fb4fd2f99482..b1c657261237c30cfbbc31c155c882c5784b5d43 100644
+--- a/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
++++ b/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
+@@ -34,14 +34,15 @@ public class CraftMapRenderer extends MapRenderer {
+             cursors.removeCursor(cursors.getCursor(0));
+         }
+ 
+-        for (String key : worldMap.decorations.keySet()) {
++        final java.util.Map<String, MapDecoration> decorations = worldMap.weft$decorations(); // Weft - state - as they are now: areas whose players hold the map change them meanwhile
++        for (String key : decorations.keySet()) {
+             // If this cursor is for a player check visibility with vanish system
+             Player other = Bukkit.getPlayerExact((String) key);
+             if (other != null && !player.canSee(other)) {
+                 continue;
+             }
+ 
+-            MapDecoration decoration = worldMap.decorations.get(key);
++            MapDecoration decoration = decorations.get(key);
+             cursors.addCursor(decoration.getX(), decoration.getY(), (byte) (decoration.getRot() & 15), decoration.getType().getIcon(), true, decoration.getName() == null ? null : io.papermc.paper.adventure.PaperAdventure.asAdventure(decoration.getName())); // Paper
+         }
+     }
 diff --git a/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java b/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
-index 115ac54d13a8ca189a69526b1b3baf48be8a64e9..549b06fadb5665f23b2853206e83313d564b9c7a 100644
+index 115ac54d13a8ca189a69526b1b3baf48be8a64e9..add436b2568ac4bd3e1b33cfbb66f3efe5832602 100644
 --- a/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
 +++ b/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
 @@ -53,6 +53,7 @@ public final class CraftMapView implements MapView {
@@ -52780,7 +53428,7 @@ index 115ac54d13a8ca189a69526b1b3baf48be8a64e9..549b06fadb5665f23b2853206e83313d
      }
  
      public RenderData render(CraftPlayer player) {
-+        if (!this.renderers.isEmpty() && weft.lane.Lane.isCall()) return weft.lane.Lane.ask(() -> this.render(player)); // Weft - lane
++        if (!this.renderers.isEmpty() && weft.lane.Lane.isCall()) return weft.lane.Lane.ask(() -> weft$copy(this.render(player))); // Weft - lane - the next one who asks draws over it
          boolean context = this.isContextual();
          RenderData render = this.renderCache.get(context ? player : null);
  
@@ -52806,7 +53454,7 @@ index 115ac54d13a8ca189a69526b1b3baf48be8a64e9..549b06fadb5665f23b2853206e83313d
                  byte color = buf[i];
                  // There are 248 valid color id's, 0 -> 127 and -128 -> -9
                  if (color >= 0 || color <= -9) render.buffer[i] = color;
-@@ -181,6 +199,30 @@ public final class CraftMapView implements MapView {
+@@ -181,6 +199,40 @@ public final class CraftMapView implements MapView {
          return render;
      }
  
@@ -52832,12 +53480,22 @@ index 115ac54d13a8ca189a69526b1b3baf48be8a64e9..549b06fadb5665f23b2853206e83313d
 +            }
 +        }
 +    }
++
++    /** There is one picture for all players, and the plugin moves its cursors when it draws for the next one. The thread of an area reads what it gets here while others may be asking already. */
++    private static RenderData weft$copy(final RenderData render) {
++        final RenderData copy = new RenderData();
++        System.arraycopy(render.buffer, 0, copy.buffer, 0, copy.buffer.length);
++        for (final org.bukkit.map.MapCursor cursor : render.cursors) {
++            copy.cursors.add(cursor == null ? null : new org.bukkit.map.MapCursor(cursor.getX(), cursor.getY(), cursor.getDirection(), cursor.getRawType(), cursor.isVisible(), cursor.caption()));
++        }
++        return copy;
++    }
 +    // Weft end - maps
 +
      @Override
      public boolean isTrackingPosition() {
          return worldMap.trackingPosition;
-@@ -188,6 +230,7 @@ public final class CraftMapView implements MapView {
+@@ -188,6 +240,7 @@ public final class CraftMapView implements MapView {
  
      @Override
      public void setTrackingPosition(boolean trackingPosition) {
@@ -52845,7 +53503,7 @@ index 115ac54d13a8ca189a69526b1b3baf48be8a64e9..549b06fadb5665f23b2853206e83313d
          worldMap.trackingPosition = trackingPosition;
      }
  
-@@ -198,6 +241,7 @@ public final class CraftMapView implements MapView {
+@@ -198,6 +251,7 @@ public final class CraftMapView implements MapView {
  
      @Override
      public void setUnlimitedTracking(boolean unlimited) {
@@ -52853,7 +53511,7 @@ index 115ac54d13a8ca189a69526b1b3baf48be8a64e9..549b06fadb5665f23b2853206e83313d
          worldMap.unlimitedTracking = unlimited;
      }
  
-@@ -208,6 +252,7 @@ public final class CraftMapView implements MapView {
+@@ -208,6 +262,7 @@ public final class CraftMapView implements MapView {
  
      @Override
      public void setLocked(boolean locked) {
@@ -59003,10 +59661,10 @@ index 0000000000000000000000000000000000000000..4a311ee2c863af303b0cee409154a2db
 +}
 diff --git a/src/main/java/weft/area/Area.java b/src/main/java/weft/area/Area.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..81fa1ca97a1db0ae1faafd531501edc0030e7d3c
+index 0000000000000000000000000000000000000000..d0f14c4f7a2e28b744bc530fa3c72837f5c26fff
 --- /dev/null
 +++ b/src/main/java/weft/area/Area.java
-@@ -0,0 +1,847 @@
+@@ -0,0 +1,850 @@
 +package weft.area;
 +
 +import io.papermc.paper.util.maplist.IteratorSafeOrderedReferenceSet;
@@ -59775,6 +60433,9 @@ index 0000000000000000000000000000000000000000..81fa1ca97a1db0ae1faafd531501edc0
 +            this.unsorted = true;
 +            this.countFrom(from); // who comes after it gets a greater number, also if somebody has set the tick back
 +            this.level.weft$areas.disordered = true;
++            if (entity instanceof net.minecraft.world.entity.item.PrimedTnt && !AreaRun.isBeside()) {
++                this.level.weft$areas.slate.moveTnt(from, this, entity.tickCount);
++            }
 +        }
 +        if (from.tracked.remove(entity)) {
 +            this.tracked.add(entity);
@@ -63271,12 +63932,13 @@ index 0000000000000000000000000000000000000000..24ca4a807760dce09293aa66234981a6
 +}
 diff --git a/src/main/java/weft/area/Budgets.java b/src/main/java/weft/area/Budgets.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..8c5d7eec5c9aaab97544698a9298569eb73ed736
+index 0000000000000000000000000000000000000000..f360bb457a51057a9e3633d834b766213d541c3b
 --- /dev/null
 +++ b/src/main/java/weft/area/Budgets.java
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,222 @@
 +package weft.area;
 +
++import it.unimi.dsi.fastutil.HashCommon;
 +import java.util.Arrays;
 +import javax.annotation.Nullable;
 +import net.minecraft.world.entity.Entity;
@@ -63286,7 +63948,7 @@ index 0000000000000000000000000000000000000000..8c5d7eec5c9aaab97544698a9298569e
 +/**
 + * The part that an area has of what a level may do in a tick: so many explosives, and so many inactive entities that wake up. The limits are few and for the whole level,
 + * so they are handed out at the front, most of it to those that had use for it in the last tick. The sum is the limit of the level, and who gets what does not depend on
-+ * which area is faster.
++ * which area is faster. Explosives have a rule of their own, see {@link #giveTnt}.
 + */
 +public final class Budgets {
 +
@@ -63299,6 +63961,9 @@ index 0000000000000000000000000000000000000000..8c5d7eec5c9aaab97544698a9298569e
 +
 +    private final int[] left = new int[KINDS];
 +    private final int[] asked = new int[KINDS]; // since the last front
++    /** Of the explosives that have asked first, not more than the level lets go in a tick: how old they are, in ticks. */
++    private int[] ages = {};
++    private int noted;
 +
 +    Budgets() {
 +    }
@@ -63320,6 +63985,57 @@ index 0000000000000000000000000000000000000000..8c5d7eec5c9aaab97544698a9298569e
 +        return this.takeNow(kind);
 +    }
 +
++    /**
++     * The same for explosives.
++     *
++     * @param age in ticks, also of those in which it had to stand still
++     * @param last whether it explodes if it may go on: then it needs no part of the next tick
++     * @param all so many may go on in a tick in the whole level
++     */
++    public boolean takeTnt(final int age, final boolean last, final int all) {
++        if (Team.isRunning()) {
++            synchronized (this) {
++                return this.takeTntNow(age, last, all);
++            }
++        }
++        return this.takeTntNow(age, last, all);
++    }
++
++    private boolean takeTntNow(final int age, final boolean last, final int all) {
++        if (!this.takeNow(TNT)) {
++            if (this.noted < all) {
++                this.note(age);
++            }
++            return false;
++        }
++        if (last) {
++            --this.asked[TNT];
++        } else if (this.noted < all) {
++            this.note(age);
++        }
++        return true;
++    }
++
++    private void note(final int age) {
++        if (this.noted == this.ages.length) {
++            this.ages = Arrays.copyOf(this.ages, Math.max(16, 2 * this.noted));
++        }
++        this.ages[this.noted++] = age;
++    }
++
++    /** Main thread at the front: one of the explosives of the other area belongs to this one from now on, and what it had use for. */
++    void takeOver(final Budgets other, final int age) {
++        for (int i = 0; i < other.noted; ++i) {
++            if (other.ages[i] == age) {
++                other.ages[i] = other.ages[--other.noted];
++                --other.asked[TNT];
++                this.note(age);
++                ++this.asked[TNT];
++                return;
++            }
++        }
++    }
++
 +    private boolean takeNow(final int kind) {
 +        ++this.asked[kind];
 +        if (this.left[kind] <= 0) {
@@ -63337,6 +64053,7 @@ index 0000000000000000000000000000000000000000..8c5d7eec5c9aaab97544698a9298569e
 +            this.left[kind] = slate.left[index * KINDS + kind];
 +            this.asked[kind] = 0;
 +        }
++        this.noted = 0;
 +    }
 +
 +    /** At its end: what it had use for, and what is left. */
@@ -63345,19 +64062,65 @@ index 0000000000000000000000000000000000000000..8c5d7eec5c9aaab97544698a9298569e
 +            slate.left[index * KINDS + kind] = this.left[kind];
 +            slate.asked[index * KINDS + kind] = this.asked[kind];
 +        }
++        slate.ages[index] = this.ages;
++        slate.noted[index] = this.noted;
 +    }
 +
 +    /** Main thread at the front, after Paper has counted up what the level may do. */
 +    static void give(final Level level, final Slate slate, final int tick) {
-+        give(slate, TNT, Math.max(0, level.spigotConfig.maxTntTicksPerTick), tick);
-+        give(slate, ANIMALS, level.wakeupInactiveRemainingAnimals, tick);
-+        give(slate, VILLAGERS, level.wakeupInactiveRemainingVillagers, tick);
-+        give(slate, FLYING, level.wakeupInactiveRemainingFlying, tick);
-+        give(slate, MONSTERS, level.wakeupInactiveRemainingMonsters, tick);
++        giveTnt(slate, Math.max(0, level.spigotConfig.maxTntTicksPerTick));
++        final int first = first(tick);
++        give(slate, ANIMALS, level.wakeupInactiveRemainingAnimals, first);
++        give(slate, VILLAGERS, level.wakeupInactiveRemainingVillagers, first);
++        give(slate, FLYING, level.wakeupInactiveRemainingFlying, first);
++        give(slate, MONSTERS, level.wakeupInactiveRemainingMonsters, first);
 +        Arrays.fill(slate.asked, 0, slate.count * KINDS, 0); // of those that will not run in this tick
++        Arrays.fill(slate.noted, 0, slate.count, 0);
 +    }
 +
-+    static void give(final Slate slate, final int kind, final int all, final int tick) {
++    /**
++     * Explosives. In Paper the first ones in the list of the level go on, as many as the limit says, and the others stand still for that tick. A cannon lights all its charges in one tick, and they have to burn
++     * down together, or they do not explode together. So each area gets what it had use for in the last tick, and the whole rest too: nobody knows where the next ones are lit. If that happens in several areas in
++     * one tick, it can be more than the limit, in this one tick. If there are more than the limit, it is the oldest ones of the level that go on, as in Paper: some cannons as a whole and the others later, and
++     * not a part of each.
++     */
++    static void giveTnt(final Slate slate, final int all) {
++        long asked = 0L;
++        for (int i = 0; i < slate.count; ++i) {
++            asked += Math.min(slate.asked[i * KINDS + TNT], all);
++        }
++        if (asked <= all) {
++            for (int i = 0; i < slate.count; ++i) {
++                slate.left[i * KINDS + TNT] = Math.min(slate.asked[i * KINDS + TNT], all) + (int)(all - asked);
++            }
++            return;
++        }
++        int count = 0;
++        for (int i = 0; i < slate.count; ++i) {
++            count += slate.noted[i];
++        }
++        final long[] oldest = new long[count];
++        count = 0;
++        for (int i = 0; i < slate.count; ++i) {
++            for (int k = 0; k < slate.noted[i]; ++k) {
++                oldest[count++] = (long)-slate.ages[i][k] << 32 | i; // of the same age those of the first area
++            }
++            slate.left[i * KINDS + TNT] = 0;
++        }
++        Arrays.sort(oldest);
++        for (int k = 0; k < Math.min(count, all); ++k) {
++            ++slate.left[(int)oldest[k] * KINDS + TNT];
++        }
++    }
++
++    /**
++     * Which area is the first one, not simply one after the other: whoever sleeps asks every 20 ticks. With 20 areas, or 40, it would be the same ones each time, and the mobs of the others would seldom wake up.
++     */
++    static int first(final int tick) {
++        return HashCommon.mix(tick) >>> 1;
++    }
++
++    static void give(final Slate slate, final int kind, final int all, final int first) {
 +        final int end = slate.count * KINDS;
 +        long weights = 0L;
 +        for (int i = kind; i < end; i += KINDS) {
@@ -63365,7 +64128,7 @@ index 0000000000000000000000000000000000000000..8c5d7eec5c9aaab97544698a9298569e
 +        }
 +        long before = 0L;
 +        int given = 0;
-+        int next = tick % slate.count * KINDS + kind; // another one is the first each time: the rest of the divisions goes around
++        int next = first % slate.count * KINDS + kind; // another one is the first each time: the rest of the divisions goes around
 +        for (int i = 0; i < slate.count; ++i) {
 +            before += weight(slate.asked[next], all);
 +            final int share = (int)(all * before / weights) - given;
@@ -65782,10 +66545,10 @@ index 0000000000000000000000000000000000000000..f6f57f594a0d9094271e83211dad6dbf
 +}
 diff --git a/src/main/java/weft/area/PacketRound.java b/src/main/java/weft/area/PacketRound.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a5284c09c1a6231306ac1a1377993a1c842610ec
+index 0000000000000000000000000000000000000000..f96013e5942a1fba54a63c393f709fdd72d1bce5
 --- /dev/null
 +++ b/src/main/java/weft/area/PacketRound.java
-@@ -0,0 +1,570 @@
+@@ -0,0 +1,577 @@
 +package weft.area;
 +
 +import com.mojang.logging.LogUtils;
@@ -65880,23 +66643,30 @@ index 0000000000000000000000000000000000000000..a5284c09c1a6231306ac1a1377993a1c
 +
 +        @Override
 +        public void run() {
++            if (!this.hands || !Here.onAreaThread()) {
++                this.handle();
++            } else if (Steps.isHands()) {
++                Lane.call(() -> { // as a whole: no listener for somebody else comes between the event and what is written after it
++                    Lane.reach(this.listener.player);
++                    this.handle(); // unless a listener has sent him to another area while this thread waited, and the thread of that one has handled it, with what he has sent after it
++                });
++            } else {
++                final Here here = Here.now();
++                here.hands = true;
++                try {
++                    this.handle();
++                } finally {
++                    here.hands = false;
++                }
++            }
++        }
++
++        private void handle() {
 +            final Runnable handler = this.handler;
 +            if (handler != null) {
 +                this.handler = null;
 +                this.listener.weft$packets.remove(this); // the first one
-+                if (!this.hands || !Here.onAreaThread()) {
-+                    handler.run();
-+                } else if (Steps.isHands()) {
-+                    Lane.call(handler); // as a whole: no listener for somebody else comes between the event and what is written after it
-+                } else {
-+                    final Here here = Here.now();
-+                    here.hands = true;
-+                    try {
-+                        handler.run();
-+                    } finally {
-+                        here.hands = false;
-+                    }
-+                }
++                handler.run();
 +            }
 +        }
 +    }
@@ -66358,10 +67128,10 @@ index 0000000000000000000000000000000000000000..a5284c09c1a6231306ac1a1377993a1c
 +}
 diff --git a/src/main/java/weft/area/Slate.java b/src/main/java/weft/area/Slate.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..dc83e638dff4d77f6d925227976b9669955b6f2c
+index 0000000000000000000000000000000000000000..9275e1c7f81cd7f7fcfda28fed4be89e5b754a50
 --- /dev/null
 +++ b/src/main/java/weft/area/Slate.java
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,135 @@
 +package weft.area;
 +
 +import java.util.Arrays;
@@ -66380,6 +67150,9 @@ index 0000000000000000000000000000000000000000..dc83e638dff4d77f6d925227976b9669
 +    /** See {@link Budgets}: {@code KINDS} numbers for each area. */
 +    int[] asked = {};
 +    int[] left = {};
++    /** See {@link Budgets#giveTnt}. */
++    int[][] ages = {};
++    int[] noted = {};
 +    /** So many ids of entities the area wants to be given, or 0. */
 +    int[] ids = {};
 +    int[] rows = {};
@@ -66400,6 +67173,8 @@ index 0000000000000000000000000000000000000000..dc83e638dff4d77f6d925227976b9669
 +            final int length = this.count + (this.count >> 1) + 8;
 +            this.asked = new int[length * Budgets.KINDS];
 +            this.left = new int[length * Budgets.KINDS];
++            this.ages = new int[length][];
++            this.noted = new int[length];
 +            this.ids = new int[length];
 +            this.rows = new int[length];
 +            this.subTicks = new long[length];
@@ -66428,6 +67203,17 @@ index 0000000000000000000000000000000000000000..dc83e638dff4d77f6d925227976b9669
 +        this.seconds[index] = area.tookSecond;
 +        this.ticked[index] = area.ticked;
 +        this.loud[index] = area.loud.isAny() || Allot.isRiddle(area);
++    }
++
++    /** Main thread at the front: one of the explosives goes from one area to another. */
++    void moveTnt(final Area from, final Area to, final int age) {
++        to.budgets.takeOver(from.budgets, age);
++        if (from.index >= 0) {
++            from.budgets.writeTo(this, from.index);
++        }
++        if (to.index >= 0) {
++            to.budgets.writeTo(this, to.index);
++        }
 +    }
 +
 +    /** Main thread at the front: the number of chunks that tick in all areas. */
@@ -87728,10 +88514,10 @@ index 0000000000000000000000000000000000000000..1a09e343cf6273b2261466f92421dc91
 +}
 diff --git a/src/main/java/weft/lane/Lane.java b/src/main/java/weft/lane/Lane.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..e0ffcd980865f0a22d740626df29555ffde4f4c4
+index 0000000000000000000000000000000000000000..be4e6021e2c865ab69703cb223d2ac7f608f5bc4
 --- /dev/null
 +++ b/src/main/java/weft/lane/Lane.java
-@@ -0,0 +1,1358 @@
+@@ -0,0 +1,1384 @@
 +package weft.lane;
 +
 +import com.mojang.logging.LogUtils;
@@ -87877,6 +88663,8 @@ index 0000000000000000000000000000000000000000..e0ffcd980865f0a22d740626df29555f
 +        /** For {@link weft.area.Trace}: the event, if it is one. */
 +        @Nullable
 +        Object what;
++        /** No event, but listeners run in it: see {@link #action}. */
++        boolean action;
 +        /** Only for {@link LaneTrace}. */
 +        String name;
 +        long began;
@@ -87931,9 +88719,14 @@ index 0000000000000000000000000000000000000000..e0ffcd980865f0a22d740626df29555f
 +                Steps.heard(event);
 +            }
 +            final Entity subject = here.ofAreaThread ? Steps.subject(event) : null;
++            final Steps.Ground ground = here.ofAreaThread ? Steps.ground(event) : null;
 +            call(here, () -> {
 +                if (subject != null && subject.isRemoved()) {
 +                    ((org.bukkit.event.Cancellable)event).setCancelled(true); // it has gone while this thread waited: then this has never happened
++                    return;
++                }
++                if (ground != null && ground.isOther()) {
++                    ground.refuse(event); // the same if somebody else has taken the block that it is about, or put another one there
 +                    return;
 +                }
 +                Bukkit.getPluginManager().callEvent(event);
@@ -87971,6 +88764,25 @@ index 0000000000000000000000000000000000000000..e0ffcd980865f0a22d740626df29555f
 +            task.run();
 +        } else {
 +            call(here, task);
++        }
++    }
++
++    /**
++     * {@link #call(Runnable)} for one of several steps of a turn whose listeners belong together, as the directions in which water flows: until the turn is over, listeners run for nobody else, as after an event. It is not
++     * given as an event, because then the others of a team would go on beside it, and it writes.
++     */
++    public static void action(final Runnable task) {
++        final Here here = Here.orNull();
++        if (here == null || !here.ofAreaThread) {
++            task.run();
++            return;
++        }
++        final Call call = new Call(here, task, null);
++        call.action = true;
++        if (LaneTrace.ON) call.name = LaneTrace.name(null);
++        send(call);
++        if (call.thrown != null) {
++            throw Lane.<RuntimeException>unchecked(call.thrown);
 +        }
 +    }
 +
@@ -88817,7 +89629,7 @@ index 0000000000000000000000000000000000000000..e0ffcd980865f0a22d740626df29555f
 +        Api.caller(caller);
 +        if (!call.done) {
 +            call.here.served += System.nanoTime() - began;
-+            if (call.what != null && ACTIONS.on() && !STEADY.contains(call.what.getClass())) {
++            if ((call.action || call.what != null && !STEADY.contains(call.what.getClass())) && ACTIONS.on()) {
 +                call.here.speaks = true;
 +            }
 +            answer(call);
@@ -91401,12 +92213,14 @@ index 0000000000000000000000000000000000000000..832ab8607ad5f0ce77d7d128a3b50fe8
 +}
 diff --git a/src/main/java/weft/lane/Steps.java b/src/main/java/weft/lane/Steps.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..aeddeae805acb2a7abe5700cd794b5a7d2665297
+index 0000000000000000000000000000000000000000..de4b602bee991563aaa9c2a55fcc6461200894de
 --- /dev/null
 +++ b/src/main/java/weft/lane/Steps.java
-@@ -0,0 +1,254 @@
+@@ -0,0 +1,363 @@
 +package weft.lane;
 +
++import java.util.ArrayList;
++import java.util.List;
 +import java.util.function.BooleanSupplier;
 +import javax.annotation.Nullable;
 +import net.minecraft.core.BlockPos;
@@ -91419,6 +92233,9 @@ index 0000000000000000000000000000000000000000..aeddeae805acb2a7abe5700cd794b5a7
 +import net.minecraft.world.level.Level;
 +import net.minecraft.world.level.block.Block;
 +import net.minecraft.world.level.block.entity.BlockEntity;
++import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.material.PushReaction;
++import org.bukkit.craftbukkit.block.CraftBlock;
 +import org.bukkit.craftbukkit.entity.CraftEntity;
 +import org.bukkit.event.Cancellable;
 +import org.bukkit.event.Event;
@@ -91459,7 +92276,8 @@ index 0000000000000000000000000000000000000000..aeddeae805acb2a7abe5700cd794b5a7
 +        org.bukkit.event.player.PlayerItemBreakEvent.getHandlerList(), io.papermc.paper.event.entity.EntityDamageItemEvent.getHandlerList(),
 +        org.bukkit.event.player.PlayerStatisticIncrementEvent.getHandlerList(), org.bukkit.event.world.GenericGameEvent.getHandlerList(),
 +        com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent.getHandlerList(), io.papermc.paper.event.player.PlayerItemCooldownEvent.getHandlerList(), // of a shield that is disabled
-+        org.bukkit.event.player.PlayerBedLeaveEvent.getHandlerList() // who sleeps wakes up first
++        org.bukkit.event.player.PlayerBedLeaveEvent.getHandlerList(), org.bukkit.event.entity.EntityPoseChangeEvent.getHandlerList(), // who sleeps wakes up first
++        org.bukkit.event.block.BlockReceiveGameEvent.getHandlerList() // a sensor that hears the hit
 +    };
 +
 +    /** Whether the main thread has to do a hit, because somebody listens to one of its events. In front of the lambda. */
@@ -91532,7 +92350,10 @@ index 0000000000000000000000000000000000000000..aeddeae805acb2a7abe5700cd794b5a7
 +        io.papermc.paper.event.block.BeaconDeactivatedEvent.getHandlerList(), org.bukkit.event.entity.EnderDragonChangePhaseEvent.getHandlerList(),
 +        org.bukkit.event.server.MapInitializeEvent.getHandlerList(), org.bukkit.event.world.ChunkLoadEvent.getHandlerList(), org.bukkit.event.world.ChunkPopulateEvent.getHandlerList(),
 +        org.bukkit.event.world.EntitiesLoadEvent.getHandlerList(), com.destroystokyo.paper.event.entity.EntityTransformedEvent.getHandlerList(),
-+        io.papermc.paper.event.entity.EntityDyeEvent.getHandlerList(), io.papermc.paper.event.world.StructuresLocateEvent.getHandlerList()
++        io.papermc.paper.event.entity.EntityDyeEvent.getHandlerList(), io.papermc.paper.event.world.StructuresLocateEvent.getHandlerList(),
++        // found by the probes of the other versions: a bed, the grid in his inventory
++        org.bukkit.event.entity.EntityPoseChangeEvent.getHandlerList(), org.bukkit.event.inventory.PrepareItemCraftEvent.getHandlerList(),
++        com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent.getHandlerList()
 +    };
 +
 +    /**
@@ -91602,10 +92423,12 @@ index 0000000000000000000000000000000000000000..aeddeae805acb2a7abe5700cd794b5a7
 +
 +    /** Whether the main thread has to break a block as a whole, from the look at it until it has gone, because somebody listens to the event or to what falls out. In front of the lambda. */
 +    public static boolean isBreak(final HandlerList event) {
++        return isStep(event) || isBreak();
++    }
++
++    /** The same for a block that has no event of its own. */
++    public static boolean isBreak() {
 +        if (Lane.isCall()) {
-+            if (event.getRegisteredListeners().length != 0) {
-+                return true;
-+            }
 +            for (final HandlerList listeners : OF_WHAT_FALLS_OUT) {
 +                if (listeners.getRegisteredListeners().length != 0) {
 +                    return true;
@@ -91645,6 +92468,104 @@ index 0000000000000000000000000000000000000000..aeddeae805acb2a7abe5700cd794b5a7
 +        final org.bukkit.entity.Entity about = event instanceof final EntityEvent of ? of.getEntity() : event instanceof final VehicleEvent of ? of.getVehicle() : event instanceof final HangingEvent of ? of.getEntity() : null;
 +        final Entity entity = about instanceof final CraftEntity made ? made.getHandle() : null;
 +        return entity == null || entity instanceof Player || !entity.valid || entity.isRemoved() ? null : entity;
++    }
++
++    /** A place that an event is about, and what the area thread has seen there; what a piston moves, a tree or a sponge writes beside it. */
++    record Ground(Level level, BlockPos pos, BlockState state, List<Ground> moved) {
++
++        /** Main thread, when the turn of the event has come: whether somebody else has changed it while the area waited. */
++        boolean isOther() {
++            if (this.level.getBlockState(this.pos) != this.state) {
++                return true;
++            }
++            for (int i = 0; i < this.moved.size(); ++i) {
++                if (this.moved.get(i).isOther()) {
++                    return true;
++                }
++            }
++            return false;
++        }
++
++        /** What this event announces does not happen. */
++        void refuse(final Event event) {
++            if (event instanceof final org.bukkit.event.block.BlockRedstoneEvent current) { // it can not be cancelled. A rod that is struck looks only whether there is any
++                current.setNewCurrent(this.state.getBlock() instanceof net.minecraft.world.level.block.LightningRodBlock ? 0 : current.getOldCurrent());
++            } else {
++                ((Cancellable)event).setCancelled(true);
++            }
++        }
++    }
++
++    /**
++     * The place of an event that announces a block and is followed by writing it: a crop that grows, coral that dies, an ore that goes out, what a mob takes or puts down. If a listener for somebody else has taken
++     * the old block before the turn of the event comes, it would be written back, and be there twice; if he has put another one there, that would be lost. After the event nobody comes in between, see {@link Lane}.
++     * Only those where nothing is lost if they do not happen. Blocks that break, and that fall and land, are steps of their own. Doors, trapdoors, daylight detectors, detector rails, sculk sensors that calm down and
++     * the wires of Alternate Current write themselves whatever the current is: they look once more themselves.
++     */
++    @Nullable
++    static Ground ground(final Event event) {
++        final org.bukkit.block.Block about;
++        List<org.bukkit.block.Block> moved = List.of();
++        List<org.bukkit.block.BlockState> written = List.of();
++        if (event instanceof final org.bukkit.event.block.BlockEvent of) { // what forms and what spreads are growing too
++            about = event instanceof org.bukkit.event.block.BlockGrowEvent || event instanceof org.bukkit.event.block.BlockFadeEvent || event instanceof org.bukkit.event.block.BlockRedstoneEvent
++                || event instanceof org.bukkit.event.block.BlockIgniteEvent || event instanceof org.bukkit.event.block.BlockBurnEvent || event instanceof org.bukkit.event.block.BlockPistonEvent
++                || event instanceof org.bukkit.event.block.MoistureChangeEvent || event instanceof org.bukkit.event.block.FluidLevelChangeEvent || event instanceof org.bukkit.event.block.CauldronLevelChangeEvent || event instanceof org.bukkit.event.block.SpongeAbsorbEvent ? of.getBlock() : null;
++            if (event instanceof final org.bukkit.event.block.BlockPistonExtendEvent piston) {
++                moved = piston.getBlocks();
++            } else if (event instanceof final org.bukkit.event.block.BlockPistonRetractEvent piston) {
++                moved = piston.getBlocks();
++            } else if (event instanceof final org.bukkit.event.block.SpongeAbsorbEvent sponge) {
++                written = sponge.getBlocks();
++            } else if (event instanceof final org.bukkit.event.block.BlockSpreadEvent spread) {
++                moved = List.of(spread.getSource()); // nothing grows from what has gone
++            }
++        } else if (event instanceof final org.bukkit.event.entity.EntityChangeBlockEvent of) {
++            about = of.getBlock();
++        } else if (event instanceof final org.bukkit.event.entity.EntityEnterBlockEvent of) {
++            about = of.getBlock();
++        } else if (event instanceof final org.bukkit.event.entity.EntityInteractEvent of) { // a door that a villager opens, eggs that a zombie takes
++            about = of.getBlock();
++        } else if (event instanceof final io.papermc.paper.event.entity.EntityInsideBlockEvent of) { // a cauldron that puts somebody out, a tripwire
++            about = of.getBlock();
++        } else if (event instanceof final org.bukkit.event.world.StructureGrowEvent of) {
++            about = of.getLocation().getBlock();
++            written = of.getBlocks();
++        } else {
++            about = null;
++        }
++        if (!(about instanceof final CraftBlock block) || !(block.getHandle() instanceof final Level level)) {
++            return null;
++        }
++        final org.bukkit.block.BlockFace to = event instanceof final org.bukkit.event.block.BlockPistonEvent piston && (!moved.isEmpty() || piston instanceof org.bukkit.event.block.BlockPistonExtendEvent) ? piston.getDirection() : null;
++        final List<Ground> also = to == null && moved.isEmpty() && written.isEmpty() ? List.of() : new ArrayList<>(2 * moved.size() + written.size() + 1);
++        if (event instanceof org.bukkit.event.block.BlockPistonExtendEvent) {
++            goes(also, level, block.getPosition(), to); // the head
++        }
++        for (int i = 0; i < moved.size(); ++i) {
++            final BlockPos pos = ((CraftBlock)moved.get(i)).getPosition();
++            final BlockState state = level.getBlockState(pos);
++            if (!(event instanceof org.bukkit.event.block.BlockPistonEvent) || state.getPistonPushReaction() != PushReaction.DESTROY) { // those are looked at once more when they break
++                also.add(new Ground(level, pos, state, List.of()));
++                if (to != null) {
++                    goes(also, level, pos, to);
++                }
++            }
++        }
++        for (int i = 0; i < written.size(); ++i) { // the leaves of a tree, the water around a sponge: a chest that somebody else has put there meanwhile would be lost
++            final BlockPos pos = ((org.bukkit.craftbukkit.block.CraftBlockState)written.get(i)).getPosition();
++            also.add(new Ground(level, pos, level.getBlockState(pos), List.of()));
++        }
++        return new Ground(level, block.getPosition(), level.getBlockState(block.getPosition()), also);
++    }
++
++    /** What a piston moves is written where it goes to, whatever stands there by then. What breaks there is looked at once more when it breaks. */
++    private static void goes(final List<Ground> also, final Level level, final BlockPos from, final org.bukkit.block.BlockFace to) {
++        final BlockPos pos = from.offset(to.getModX(), to.getModY(), to.getModZ());
++        final BlockState state = level.getBlockState(pos);
++        if (state.getPistonPushReaction() != PushReaction.DESTROY) {
++            also.add(new Ground(level, pos, state, List.of()));
++        }
 +    }
 +
 +    private static boolean isGone(final Container container) {
@@ -170622,10 +171543,10 @@ index 0000000000000000000000000000000000000000..76fd01c279aaeafca14cb99477f61347
 +}
 diff --git a/src/test/java/weft/area/ActionTest.java b/src/test/java/weft/area/ActionTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..032ff78735bbfbafb7b91a28b3fa09411f69d2b2
+index 0000000000000000000000000000000000000000..418bdbc32352d5371519cb5f0c2fe790bc40a380
 --- /dev/null
 +++ b/src/test/java/weft/area/ActionTest.java
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,101 @@
 +package weft.area;
 +
 +import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -170652,6 +171573,16 @@ index 0000000000000000000000000000000000000000..032ff78735bbfbafb7b91a28b3fa0941
 +
 +    @Test
 +    void theEventsOfATurnComeOneAfterTheOther() throws InterruptedException {
++        this.runs(false);
++    }
++
++    /** Water that flows in three directions calls its event and writes its block in one step each: nobody else comes between those either. */
++    @Test
++    void theStepsOfATurnComeOneAfterTheOther() throws InterruptedException {
++        this.runs(true);
++    }
++
++    private void runs(final boolean steps) throws InterruptedException {
 +        assumeTrue(Areas.ENABLED && Boolean.parseBoolean(System.getProperty("weft.lane.actions", "true")), "needs -Dweft.areas=true");
 +        final AtomicReference<Throwable> thrown = new AtomicReference<>();
 +        final Thread main = new TickThread(() -> {
@@ -170676,7 +171607,11 @@ index 0000000000000000000000000000000000000000..032ff78735bbfbafb7b91a28b3fa0941
 +                        for (int turn = 0; turn < TURNS; ++turn) {
 +                            Lane.between(here);
 +                            final long action = (long)own << 32 | turn;
-+                            Lane.call(here, () -> ActionTest.this.last = action, "damage");
++                            if (steps) {
++                                Lane.action(() -> ActionTest.this.last = action);
++                            } else {
++                                Lane.call(here, () -> ActionTest.this.last = action, "damage");
++                            }
 +                            for (int i = random.nextInt(200); i > 0; --i) {
 +                                Thread.onSpinWait();
 +                            }
@@ -172240,10 +173175,10 @@ index 0000000000000000000000000000000000000000..43505024da81b07e43c23a4cb7a88bf1
 +}
 diff --git a/src/test/java/weft/area/HandsTest.java b/src/test/java/weft/area/HandsTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e9da89d43
+index 0000000000000000000000000000000000000000..d4795c94dd6ea6bab3357d741946fe7a7bb950f9
 --- /dev/null
 +++ b/src/test/java/weft/area/HandsTest.java
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,274 @@
 +package weft.area;
 +
 +import com.destroystokyo.paper.event.block.BlockDestroyEvent;
@@ -172257,20 +173192,31 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +import java.util.concurrent.ConcurrentLinkedQueue;
 +import java.util.concurrent.atomic.AtomicBoolean;
 +import java.util.concurrent.atomic.AtomicReference;
++import javax.annotation.Nullable;
 +import net.minecraft.SharedConstants;
 +import net.minecraft.core.BlockPos;
 +import net.minecraft.server.Bootstrap;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
 +import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import net.minecraft.world.entity.item.FallingBlockEntity;
 +import net.minecraft.world.level.Level;
 +import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.state.BlockState;
 +import org.bukkit.Bukkit;
++import org.bukkit.craftbukkit.block.CraftBlock;
 +import org.bukkit.event.Event;
 +import org.bukkit.event.EventPriority;
 +import org.bukkit.event.HandlerList;
 +import org.bukkit.event.Listener;
++import org.bukkit.event.block.BlockFadeEvent;
++import org.bukkit.event.block.BlockReceiveGameEvent;
++import org.bukkit.event.entity.EntityChangeBlockEvent;
 +import org.bukkit.event.entity.EntityDamageEvent;
++import org.bukkit.event.entity.EntityPoseChangeEvent;
 +import org.bukkit.event.entity.EntityResurrectEvent;
 +import org.bukkit.event.entity.EntitySpawnEvent;
++import org.bukkit.event.inventory.PrepareItemCraftEvent;
 +import org.bukkit.event.player.PlayerBedLeaveEvent;
 +import org.bukkit.event.player.PlayerMoveEvent;
 +import org.bukkit.event.player.PlayerStatisticIncrementEvent;
@@ -172278,6 +173224,7 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +import org.bukkit.plugin.RegisteredListener;
 +import org.junit.jupiter.api.Test;
 +import org.mockito.Mockito;
++import org.spigotmc.SpigotWorldConfig;
 +import weft.entity.Unsafely;
 +import weft.lane.Lane;
 +import weft.lane.Steps;
@@ -172299,14 +173246,20 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +        Bootstrap.bootStrap();
 +        final ServerGamePacketListenerImpl listener = Mockito.mock(ServerGamePacketListenerImpl.class);
 +        Unsafely.set(ServerGamePacketListenerImpl.class, "weft$packets", listener, new ConcurrentLinkedQueue<>());
++        listener.player = Mockito.mock(ServerPlayer.class);
 +        final AtomicReference<Throwable> failure = new AtomicReference<>();
 +        final Thread main = new TickThread(() -> {
 +            assertEquals(List.of("hands area", "move area"), run(listener, null));
 +            assertEquals(List.of("hands area", "move area"), run(listener, PlayerMoveEvent.getHandlerList()), "that has nothing to do with the hands");
 +            assertEquals(List.of("hands server", "move area"), run(listener, PlayerSwapHandItemsEvent.getHandlerList()));
++            for (final HandlerList part : List.of(EntityPoseChangeEvent.getHandlerList(), PrepareItemCraftEvent.getHandlerList(), PlayerAttackEntityCooldownResetEvent.getHandlerList())) {
++                assertEquals(List.of("hands server", "move area"), run(listener, part), "from the first time on");
++            }
 +            assertEquals(List.of("hands area", "hands server"), called(listener), "an event that is not in the list is in it from the first time on");
++            assertEquals(List.of("first", "second"), handledElsewhere(listener), "once, and in the order in which he has sent them");
 +            for (final HandlerList part : List.of(EntityDamageEvent.getHandlerList(), PlayerStatisticIncrementEvent.getHandlerList(), PlayerAttackEntityCooldownResetEvent.getHandlerList(),
-+                PlayerItemCooldownEvent.getHandlerList(), PlayerBedLeaveEvent.getHandlerList(), EntityKnockbackByEntityEvent.getHandlerList(), EntityResurrectEvent.getHandlerList())) {
++                PlayerItemCooldownEvent.getHandlerList(), PlayerBedLeaveEvent.getHandlerList(), EntityKnockbackByEntityEvent.getHandlerList(), EntityResurrectEvent.getHandlerList(),
++                EntityPoseChangeEvent.getHandlerList(), BlockReceiveGameEvent.getHandlerList())) {
 +                assertEquals(List.of(true), isHit(listener, part), "a hit is one step whoever listens to one of its events");
 +            }
 +            assertEquals(List.of(false), isHit(listener, PlayerMoveEvent.getHandlerList()));
@@ -172316,6 +173269,13 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +            }
 +            assertEquals(List.of("area", "true", "area", "true"), breaks(listener, PlayerMoveEvent.getHandlerList()));
 +            assertEquals(List.of("area", "true", "area", "true"), breaks(listener, null));
++            try {
++                assertEquals(List.of("event server", "gone"), falls(listener, EntityChangeBlockEvent.getHandlerList()), "sand that begins to fall is one step, and only if it is there still");
++                assertEquals(List.of("event area", "event area"), falls(listener, null));
++            } catch (final NoSuchFieldException renamed) {
++                throw new AssertionError(renamed);
++            }
++            assertEquals(List.of("called", "never"), fades(listener));
 +        }, "test main");
 +        main.setUncaughtExceptionHandler((thread, thrown) -> failure.set(thrown));
 +        main.start();
@@ -172348,13 +173308,13 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +                assertNull(Bukkit.getServer(), "only because there is no server here that could call it");
 +            }
 +        };
-+        run(listener, Unknown.HANDLERS, List.of(new PacketRound.Queued(listener, true, true, packet), new PacketRound.Queued(listener, true, true, packet)));
++        run(listener, Unknown.HANDLERS, List.of(new PacketRound.Queued(listener, true, true, packet), new PacketRound.Queued(listener, true, true, packet)), null);
 +        return ran;
 +    }
 +
 +    private static List<Boolean> isHit(final ServerGamePacketListenerImpl listener, final HandlerList heard) {
 +        final List<Boolean> answers = new ArrayList<>();
-+        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, () -> answers.add(Steps.isHit()))));
++        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, () -> answers.add(Steps.isHit()))), null);
 +        return answers;
 +    }
 +
@@ -172370,7 +173330,50 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +            ran.add(step ? "server" : "area");
 +            ran.add(String.valueOf(step ? Steps.atBlock(level, BlockPos.ZERO, Blocks.CACTUS, () -> Thread.currentThread() == server && end.getAsBoolean()) : end.getAsBoolean()));
 +        };
-+        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, breaks), new PacketRound.Queued(listener, true, false, breaks)));
++        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, breaks), new PacketRound.Queued(listener, true, false, breaks)), null);
++        return ran;
++    }
++
++    /** Sand that begins to fall, twice. The second time a listener for somebody else has taken it before. */
++    private static List<String> falls(final ServerGamePacketListenerImpl listener, final HandlerList heard) throws NoSuchFieldException {
++        final Thread server = Thread.currentThread();
++        final List<String> ran = new ArrayList<>();
++        final ServerLevel level = Mockito.mock(ServerLevel.class);
++        Unsafely.set(Level.class, "spigotConfig", level, Mockito.mock(SpigotWorldConfig.class));
++        Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(Blocks.SAND.defaultBlockState(), Blocks.AIR.defaultBlockState());
++        Mockito.when(level.getWorld()).thenAnswer(event -> { // the event asks for it first, and here it ends
++            ran.add("event " + (Thread.currentThread() == server ? "server" : "area"));
++            throw new UnsupportedOperationException();
++        });
++        final Runnable falls = () -> {
++            try {
++                assertTrue(FallingBlockEntity.fall(level, BlockPos.ZERO, Blocks.SAND.defaultBlockState()) != null);
++                ran.add("gone");
++            } catch (final UnsupportedOperationException reached) {
++                // it has got as far as the event
++            }
++        };
++        run(listener, heard, List.of(new PacketRound.Queued(listener, true, false, falls), new PacketRound.Queued(listener, true, false, falls)), null);
++        Mockito.verify(level, Mockito.never()).setBlock(Mockito.any(), Mockito.any(), Mockito.anyInt());
++        return ran;
++    }
++
++    /** Coral that dies, twice. The second time somebody else has taken it before the server thread comes to the event. */
++    private static List<String> fades(final ServerGamePacketListenerImpl listener) {
++        final Level level = Mockito.mock(Level.class);
++        final BlockState coral = Blocks.TUBE_CORAL_BLOCK.defaultBlockState();
++        Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(coral, coral, coral, Blocks.AIR.defaultBlockState());
++        final List<String> ran = new ArrayList<>();
++        final Runnable fades = () -> {
++            final BlockFadeEvent event = new BlockFadeEvent(CraftBlock.at(level, BlockPos.ZERO), null);
++            try {
++                Lane.call(Here.now(), event);
++                ran.add(event.isCancelled() ? "never" : "nobody was there");
++            } catch (final NullPointerException none) {
++                ran.add("called"); // there is no server here that could call it
++            }
++        };
++        run(listener, BlockFadeEvent.getHandlerList(), List.of(new PacketRound.Queued(listener, true, false, fades), new PacketRound.Queued(listener, true, false, fades)), null);
 +        return ran;
 +    }
 +
@@ -172381,11 +173384,26 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +        for (final boolean hands : new boolean[] {true, false}) {
 +            packets.add(new PacketRound.Queued(listener, true, hands, () -> ran.add((hands ? "hands " : "move ") + (Thread.currentThread() == server ? "server" : "area"))));
 +        }
-+        run(listener, heard, packets);
++        run(listener, heard, packets, null);
 +        return ran;
 +    }
 +
-+    private static void run(final ServerGamePacketListenerImpl listener, final HandlerList heard, final List<PacketRound.Queued> packets) {
++    /** While an area thread waits with a packet, a listener for somebody else takes the player to another area, and there it is handled with the next one before the server thread answers. */
++    private static List<String> handledElsewhere(final ServerGamePacketListenerImpl listener) {
++        final List<String> ran = new ArrayList<>();
++        final PacketRound.Queued first = new PacketRound.Queued(listener, true, true, () -> ran.add("first"));
++        final PacketRound.Queued second = new PacketRound.Queued(listener, true, true, () -> ran.add("second"));
++        listener.weft$packets.add(first);
++        listener.weft$packets.add(second);
++        run(listener, PlayerSwapHandItemsEvent.getHandlerList(), List.of(first, second), () -> {
++            for (PacketRound.Queued next; (next = (PacketRound.Queued)listener.weft$packets.peek()) != null; ) {
++                next.run(); // this is the server thread, but the same happens on that of the other area
++            }
++        });
++        return ran;
++    }
++
++    private static void run(final ServerGamePacketListenerImpl listener, final HandlerList heard, final List<PacketRound.Queued> packets, @Nullable final Runnable whileItWaits) {
 +        final Area area = new Area(null, 0, false);
 +        final AtomicReference<Throwable> thrown = new AtomicReference<>();
 +        final AtomicBoolean done = new AtomicBoolean();
@@ -172417,6 +173435,12 @@ index 0000000000000000000000000000000000000000..bc9af66c72aa682da97030df6648397e
 +                    }
 +                }
 +            }, 1);
++            if (whileItWaits != null) {
++                while (!Lane.isCalled() && !done.get()) {
++                    Thread.onSpinWait();
++                }
++                whileItWaits.run();
++            }
 +            Lane.serveUntil(done::get);
 +        } finally {
 +            Crew.withdraw();
@@ -174019,20 +175043,30 @@ index 0000000000000000000000000000000000000000..779e5bd8a91ae6464e22b3af7b447875
 +}
 diff --git a/src/test/java/weft/area/SlateTest.java b/src/test/java/weft/area/SlateTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a752a213f30f71e9680019cb706ef6d8385ac453
+index 0000000000000000000000000000000000000000..846812eec791d1d92509800c58a86fb3cacd0894
 --- /dev/null
 +++ b/src/test/java/weft/area/SlateTest.java
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,441 @@
 +package weft.area;
 +
 +import io.papermc.paper.util.TickThread;
 +import java.lang.management.ManagementFactory;
 +import java.lang.management.ThreadMXBean;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.List;
++import java.util.Map;
 +import java.util.SplittableRandom;
++import java.util.TreeMap;
 +import java.util.concurrent.atomic.AtomicInteger;
 +import java.util.concurrent.atomic.AtomicReference;
++import net.minecraft.world.level.Level;
 +import org.junit.jupiter.api.Test;
++import org.mockito.Mockito;
 +import org.opentest4j.TestAbortedException;
++import org.spigotmc.SpigotWorldConfig;
++import weft.TestServer;
++import weft.entity.Unsafely;
 +
 +import static org.junit.jupiter.api.Assertions.assertEquals;
 +import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -174046,6 +175080,8 @@ index 0000000000000000000000000000000000000000..a752a213f30f71e9680019cb706ef6d8
 +        slate.count = areas;
 +        slate.asked = new int[areas * Budgets.KINDS + 3];
 +        slate.left = new int[areas * Budgets.KINDS + 3];
++        slate.ages = new int[areas][];
++        slate.noted = new int[areas];
 +        return slate;
 +    }
 +
@@ -174079,6 +175115,286 @@ index 0000000000000000000000000000000000000000..a752a213f30f71e9680019cb706ef6d8
 +            }
 +            assertEquals(all, given);
 +        }
++    }
++
++    /**
++     * A mob that sleeps far from all players asks every 20 ticks whether it may wake up for a while. However many areas there are, and whichever tick is its own, it gets its turn, about as often as
++     * those of the other areas. And together they never get more than there is, in the same order each time.
++     */
++    @Test
++    void whoAsksEveryTwentyTicksGetsItsTurn() {
++        for (int areas = 1; areas <= 120; ++areas) {
++            final Slate slate = slate(areas);
++            final Slate again = slate(areas);
++            Arrays.fill(again.left, 77);
++            final int[][] woke = new int[20][areas];
++            for (int tick = 1_000; tick < 21_000; ++tick) {
++                Budgets.give(slate, Budgets.ANIMALS, 4, Budgets.first(tick)); // so many are there again after 20 ticks
++                int sum = 0;
++                for (int area = 0; area < areas; ++area) {
++                    final int left = slate.left[area * Budgets.KINDS + Budgets.ANIMALS];
++                    assertTrue(left >= 0);
++                    sum += left;
++                    woke[tick % 20][area] += Math.min(left, 1);
++                }
++                assertEquals(4, sum);
++                if (tick % 97 == 0) {
++                    Budgets.give(again, Budgets.ANIMALS, 4, Budgets.first(tick));
++                    for (int i = Budgets.ANIMALS; i < areas * Budgets.KINDS; i += Budgets.KINDS) {
++                        assertEquals(slate.left[i], again.left[i]);
++                    }
++                }
++            }
++            final int expected = 1_000 * Math.min(areas, 4) / areas; // asked a thousand times
++            for (int own = 0; own < 20; ++own) {
++                for (int area = 0; area < areas; ++area) {
++                    assertTrue(woke[own][area] >= expected / 3, woke[own][area] + " times instead of " + expected + ", area " + area + " of " + areas + ", tick " + own + " of 20");
++                }
++            }
++        }
++    }
++
++    /** One of the explosives: in which area it burns, when it was lit, and when it has exploded. */
++    private static final class Charge {
++        final int area;
++        final int lit;
++        int fuse = FUSE;
++        int fusePaper = FUSE;
++        int gone = -1;
++        int gonePaper = -1;
++
++        Charge(final int area, final int lit) {
++            this.area = area;
++            this.lit = lit;
++        }
++    }
++
++    private static final int FUSE = 20;
++
++    /**
++     * Cannons that are all in areas of their own, beside Paper, where the first ones in the list of the level burn down.
++     *
++     * @param cannons for each: the area, the tick, how many charges
++     * @return the most that have burned in one tick that was not the first one of a cannon
++     */
++    private static int burnDown(final int areas, final int all, final int[][] cannons, final List<List<Charge>> burned) {
++        final Slate slate = slate(areas);
++        final Budgets[] budgets = new Budgets[areas];
++        for (int i = 0; i < areas; ++i) {
++            budgets[i] = new Budgets();
++        }
++        final List<Charge> list = new ArrayList<>(); // in the order in which they were lit, as in the list of a level
++        int most = 0;
++        for (int tick = 0; tick < 4000; ++tick) {
++            boolean isFirst = false;
++            for (final int[] cannon : cannons) {
++                if (cannon[1] == tick) {
++                    isFirst = true;
++                    final List<Charge> charges = new ArrayList<>();
++                    for (int i = 0; i < cannon[2]; ++i) {
++                        charges.add(new Charge(cannon[0], tick));
++                    }
++                    burned.add(charges);
++                    list.addAll(charges);
++                }
++            }
++            Budgets.giveTnt(slate, all);
++            Arrays.fill(slate.asked, 0);
++            int now = 0;
++            int nowPaper = 0;
++            for (int i = 0; i < areas; ++i) {
++                budgets[i].readFrom(slate, i);
++            }
++            for (final Charge charge : list) {
++                if (charge.gone < 0 && budgets[charge.area].takeTnt(tick - charge.lit, charge.fuse <= 1, all)) {
++                    ++now;
++                    if (--charge.fuse == 0) {
++                        charge.gone = tick;
++                    }
++                }
++                if (charge.gonePaper < 0 && ++nowPaper <= all && --charge.fusePaper == 0) {
++                    charge.gonePaper = tick;
++                }
++            }
++            for (int i = 0; i < areas; ++i) {
++                budgets[i].writeTo(slate, i);
++            }
++            if (!isFirst) {
++                most = Math.max(most, now);
++            }
++            list.removeIf(charge -> charge.gone >= 0 && charge.gonePaper >= 0);
++        }
++        assertTrue(list.isEmpty(), () -> list.size() + " never explode");
++        return most;
++    }
++
++    private static Map<Integer, Integer> ticks(final List<Charge> charges, final boolean paper) {
++        final Map<Integer, Integer> ticks = new TreeMap<>();
++        for (final Charge charge : charges) {
++            ticks.merge(paper ? charge.gonePaper : charge.gone, 1, Integer::sum);
++        }
++        return ticks;
++    }
++
++    /** All charges of a cannon are lit in one tick, and only if they explode in one tick too does the shot fly as far as in Paper. */
++    @Test
++    void theChargesOfACannonBurnDownTogether() {
++        for (int areas = 1; areas <= 40; ++areas) {
++            for (final int charges : new int[] {2, 32, 99, 100}) {
++                final List<List<Charge>> burned = new ArrayList<>();
++                burnDown(areas, 100, new int[][] {{areas / 2, 3, charges}, {areas - 1, 60, charges}}, burned);
++                for (final List<Charge> cannon : burned) {
++                    assertEquals(ticks(cannon, true), ticks(cannon, false), charges + " charges in one of " + areas + " areas");
++                }
++            }
++            // several in one tick that are no more than the limit together
++            final List<List<Charge>> burned = new ArrayList<>();
++            assertTrue(burnDown(areas, 100, new int[][] {{0, 5, 32}, {areas / 2, 5, 32}, {areas - 1, 5, 32}}, burned) <= 100);
++            for (final List<Charge> cannon : burned) {
++                assertEquals(Map.of(5 + FUSE - 1, 32), ticks(cannon, false), "three cannons in " + areas + " areas");
++            }
++        }
++    }
++
++    /** More than the limit: some cannons burn down as a whole and the others later, and not a part of each. */
++    @Test
++    void ifThereAreTooManyTheOldestExplosivesGoFirst() {
++        final List<List<Charge>> burned = new ArrayList<>();
++        final int most = burnDown(12, 100, new int[][] {{1, 0, 32}, {3, 0, 32}, {4, 0, 32}, {7, 0, 32}, {9, 0, 32}}, burned);
++        assertEquals(100, most);
++        for (int i = 0; i < 3; ++i) {
++            assertEquals(Map.of(FUSE - 1, 32), ticks(burned.get(i), false), "cannon " + i);
++        }
++        assertEquals(List.of(4, 28), List.copyOf(ticks(burned.get(3), true).values()), "Paper parts the fourth");
++        assertEquals(List.of(4, 28), List.copyOf(ticks(burned.get(3), false).values()));
++        assertEquals(List.of(32), List.copyOf(ticks(burned.get(4), false).values()));
++        // at random, in the order of the areas if some fire in the same tick
++        final SplittableRandom random = new SplittableRandom(11);
++        int cannons = 0;
++        int whole = 0;
++        int wholeInPaper = 0;
++        for (int round = 0; round < 300; ++round) {
++            final int count = 1 + random.nextInt(8);
++            final int[][] fire = new int[count][];
++            int tick = 0;
++            for (int i = 0; i < count; ++i) {
++                tick += random.nextInt(3) == 0 ? 0 : random.nextInt(15);
++                fire[i] = new int[] {i, tick, 1 + random.nextInt(60)};
++            }
++            burned.clear();
++            assertTrue(burnDown(count + random.nextInt(20), 100, fire, burned) <= 100);
++            for (final List<Charge> cannon : burned) {
++                ++cannons;
++                whole += ticks(cannon, false).size() == 1 ? 1 : 0;
++                wholeInPaper += ticks(cannon, true).size() == 1 ? 1 : 0;
++            }
++        }
++        final String result = whole + " of " + cannons + " cannons as a whole, in Paper " + wholeInPaper;
++        assertTrue(whole >= wholeInPaper * 97 / 100, result);
++    }
++
++    /** One cannon or one heap alone with more than the limit: the first ones of it go on, as in Paper, and never more than the limit. */
++    @Test
++    void oneAreaAloneKeepsTheLimitToo() {
++        for (int areas = 1; areas <= 21; areas += 4) {
++            for (final int charges : new int[] {101, 150, 300, 1000}) {
++                final List<List<Charge>> burned = new ArrayList<>();
++                final int most = burnDown(areas, 100, new int[][] {{areas / 2, 3, charges}}, burned);
++                assertEquals(100, most, charges + " in one of " + areas + " areas");
++                assertEquals(ticks(burned.get(0), true), ticks(burned.get(0), false), charges + " in one of " + areas + " areas");
++            }
++        }
++        // several at random, each with up to 250
++        final SplittableRandom random = new SplittableRandom(12);
++        for (int round = 0; round < 300; ++round) {
++            final int count = 1 + random.nextInt(5);
++            final int[][] fire = new int[count][];
++            int tick = 0;
++            for (int i = 0; i < count; ++i) {
++                tick += random.nextInt(3) == 0 ? 0 : random.nextInt(40);
++                fire[i] = new int[] {i, tick, 1 + random.nextInt(250)};
++            }
++            final int most = burnDown(count + random.nextInt(20), 100, fire, new ArrayList<>());
++            assertTrue(most <= 100, most + " in one tick");
++        }
++    }
++
++    /** max-tnt-per-tick is there to protect a server: it also holds if all explosives are in one area, and if it is 0. */
++    @Test
++    void theLimitHoldsForOneAreaAlone() {
++        for (final int areas : new int[]{1, 2, 7}) {
++            for (final int all : new int[]{0, 1, 5, 100}) {
++                final Slate slate = slate(areas);
++                final Budgets budgets = new Budgets();
++                for (int tick = 0; tick < 50; ++tick) {
++                    Budgets.giveTnt(slate, all);
++                    Arrays.fill(slate.asked, 0);
++                    Arrays.fill(slate.noted, 0);
++                    budgets.readFrom(slate, areas - 1);
++                    int now = 0;
++                    for (int i = 0; i < 500; ++i) {
++                        if (budgets.takeTnt(tick, false, all)) {
++                            ++now;
++                        }
++                    }
++                    budgets.writeTo(slate, areas - 1);
++                    assertEquals(all, now, areas + " areas, tick " + tick);
++                }
++            }
++        }
++    }
++
++    /** Three heaps, and the oldest one stands in an area that does not run for a while. It must not keep the places of the others. */
++    @Test
++    void whoDoesNotRunHasNoPlaceAmongTheOldestExplosives() throws NoSuchFieldException {
++        TestServer.start();
++        final Level level = Mockito.mock(Level.class);
++        final SpigotWorldConfig config = Mockito.mock(SpigotWorldConfig.class);
++        config.maxTntTicksPerTick = 100;
++        Unsafely.set(Level.class, "spigotConfig", level, config);
++        final Slate slate = slate(3);
++        final Budgets[] budgets = {new Budgets(), new Budgets(), new Budgets()};
++        for (int tick = 0; tick < 5; ++tick) {
++            Budgets.give(level, slate, tick);
++            final int[] gone = new int[3];
++            for (int i = tick < 2 ? 0 : 1; i < 3; ++i) { // the first area runs twice
++                budgets[i].readFrom(slate, i);
++                for (int k = 0; k < (i == 0 ? 100 : 60); ++k) {
++                    if (budgets[i].takeTnt((i == 0 ? 50 : 10) + tick, false, 100)) {
++                        ++gone[i];
++                    }
++                }
++                budgets[i].writeTo(slate, i);
++            }
++            if (tick == 1 || tick == 2) { // in the second one nobody knows yet that it does not run
++                assertEquals(100, slate.left[Budgets.TNT] + gone[0], "the oldest ones, tick " + tick);
++            } else if (tick > 2) {
++                assertEquals(List.of(60, 40), List.of(gone[1], gone[2]), "tick " + tick);
++            }
++        }
++    }
++
++    /** The land of a cannon goes to another area while it burns. */
++    @Test
++    void whatGoesToAnotherAreaTakesItsPartAlong() {
++        final Slate slate = slate(3);
++        final Budgets from = new Budgets();
++        final Budgets to = new Budgets();
++        final Budgets full = new Budgets();
++        for (int i = 0; i < 60; ++i) {
++            from.takeTnt(7, false, 100);
++            full.takeTnt(9, false, 100);
++        }
++        for (int i = 0; i < 30; ++i) {
++            to.takeOver(from, 7);
++        }
++        to.takeOver(from, 8); // that is not one of them
++        from.writeTo(slate, 0);
++        to.writeTo(slate, 1);
++        full.writeTo(slate, 2);
++        assertEquals(List.of(30, 30, 60), List.of(slate.asked[Budgets.TNT], slate.asked[Budgets.KINDS + Budgets.TNT], slate.asked[2 * Budgets.KINDS + Budgets.TNT]));
++        Budgets.giveTnt(slate, 100);
++        assertEquals(List.of(30, 10, 60), List.of(slate.left[Budgets.TNT], slate.left[Budgets.KINDS + Budgets.TNT], slate.left[2 * Budgets.KINDS + Budgets.TNT]), "the oldest ones first");
 +    }
 +
 +    @Test
@@ -180246,17 +181562,41 @@ index 0000000000000000000000000000000000000000..0b9a603945e8161aea6a771a9125bbbd
 +}
 diff --git a/src/test/java/weft/lane/StepsTest.java b/src/test/java/weft/lane/StepsTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..4d5dc8fc4a63de85f34910ed4ac3732a9085b3f9
+index 0000000000000000000000000000000000000000..d4fb3ed4ae38f42f1d5cd71d11dd26d78080d701
 --- /dev/null
 +++ b/src/test/java/weft/lane/StepsTest.java
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,131 @@
 +package weft.lane;
 +
++import java.util.List;
 +import net.minecraft.SharedConstants;
++import net.minecraft.core.BlockPos;
 +import net.minecraft.server.Bootstrap;
 +import net.minecraft.world.entity.vehicle.Boat;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.material.PushReaction;
++import org.bukkit.block.BlockFace;
++import org.bukkit.block.data.BlockData;
++import org.bukkit.craftbukkit.block.CraftBlock;
 +import org.bukkit.craftbukkit.entity.CraftBoat;
 +import org.bukkit.craftbukkit.entity.CraftLivingEntity;
++import org.bukkit.event.Cancellable;
++import org.bukkit.event.Event;
++import org.bukkit.event.block.BlockDropItemEvent;
++import org.bukkit.event.block.BlockFadeEvent;
++import org.bukkit.event.block.BlockFormEvent;
++import org.bukkit.event.block.BlockGrowEvent;
++import org.bukkit.event.block.BlockPhysicsEvent;
++import org.bukkit.event.block.BlockPistonExtendEvent;
++import org.bukkit.event.block.BlockPistonRetractEvent;
++import org.bukkit.event.block.BlockRedstoneEvent;
++import org.bukkit.event.block.BlockSpreadEvent;
++import org.bukkit.event.block.FluidLevelChangeEvent;
++import org.bukkit.event.block.MoistureChangeEvent;
++import org.bukkit.event.block.SpongeAbsorbEvent;
++import org.bukkit.event.entity.EntityChangeBlockEvent;
 +import org.bukkit.event.vehicle.VehicleDestroyEvent;
 +import org.bukkit.event.vehicle.VehicleExitEvent;
 +import org.junit.jupiter.api.Test;
@@ -180264,8 +181604,10 @@ index 0000000000000000000000000000000000000000..4d5dc8fc4a63de85f34910ed4ac3732a
 +import org.spigotmc.event.entity.EntityDismountEvent;
 +import weft.entity.Unsafely;
 +
++import static org.junit.jupiter.api.Assertions.assertFalse;
 +import static org.junit.jupiter.api.Assertions.assertNull;
 +import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertTrue;
 +
 +class StepsTest {
 +
@@ -180282,6 +181624,77 @@ index 0000000000000000000000000000000000000000..4d5dc8fc4a63de85f34910ed4ac3732a
 +        assertSame(boat, Steps.subject(new VehicleDestroyEvent(vehicle, null)));
 +        assertNull(Steps.subject(new VehicleExitEvent(vehicle, rider)));
 +        assertNull(Steps.subject(new EntityDismountEvent(vehicle, vehicle)));
++    }
++
++    /** What is announced for a block does not happen if somebody else has taken the block before the turn of the event comes: the old one would be written back. */
++    @Test
++    void whatIsAnnouncedForABlockThatHasGoneDoesNotHappen() {
++        SharedConstants.tryDetectVersion();
++        Bootstrap.bootStrap();
++        final Level level = Mockito.mock(Level.class);
++        final CraftBlock block = CraftBlock.at(level, BlockPos.ZERO);
++        for (final Event event : List.of(new BlockGrowEvent(block, null), new BlockFormEvent(block, null), new BlockSpreadEvent(block, block, null), new BlockFadeEvent(block, null), new MoistureChangeEvent(block, null), new FluidLevelChangeEvent(block, Mockito.mock(BlockData.class)),
++            new SpongeAbsorbEvent(block, List.of()), new EntityChangeBlockEvent(Mockito.mock(org.bukkit.entity.Entity.class), block, Mockito.mock(BlockData.class)), new org.bukkit.event.entity.EntityInteractEvent(Mockito.mock(org.bukkit.entity.Entity.class), block), new io.papermc.paper.event.entity.EntityInsideBlockEvent(Mockito.mock(org.bukkit.entity.Entity.class), block), new BlockRedstoneEvent(block, 0, 15))) {
++            Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(Blocks.COPPER_BLOCK.defaultBlockState());
++            final Steps.Ground ground = Steps.ground(event);
++            assertFalse(ground.isOther(), event::getEventName);
++            Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(Blocks.AIR.defaultBlockState());
++            assertTrue(ground.isOther(), event::getEventName);
++            ground.refuse(event);
++            assertTrue(event instanceof final BlockRedstoneEvent current ? current.getNewCurrent() == 0 : ((Cancellable)event).isCancelled(), event::getEventName);
++        }
++        // what a piston moves was looked at before its event as well: gold that has been taken would be there again one block further
++        final BlockPos front = BlockPos.ZERO.east();
++        final BlockState gold = Mockito.mock(BlockState.class);
++        Mockito.when(gold.getPistonPushReaction()).thenReturn(PushReaction.NORMAL);
++        Mockito.when(level.getBlockState(front)).thenReturn(gold);
++        final BlockState nothing = Mockito.mock(BlockState.class); // air
++        Mockito.when(nothing.getPistonPushReaction()).thenReturn(PushReaction.NORMAL);
++        Mockito.when(level.getBlockState(front.east())).thenReturn(nothing);
++        final Steps.Ground pushes = Steps.ground(new BlockPistonExtendEvent(block, List.of(CraftBlock.at(level, front)), BlockFace.EAST));
++        assertFalse(pushes.isOther());
++        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
++        assertTrue(pushes.isOther());
++        // and where it goes to: a chest that somebody else has put there meanwhile would be written over
++        Mockito.when(level.getBlockState(front)).thenReturn(gold);
++        assertFalse(pushes.isOther());
++        Mockito.when(level.getBlockState(front.east())).thenReturn(Blocks.CHEST.defaultBlockState());
++        assertTrue(pushes.isOther());
++        final BlockPos head = BlockPos.ZERO.west();
++        Mockito.when(level.getBlockState(head)).thenReturn(nothing);
++        final Steps.Ground extendsOnly = Steps.ground(new BlockPistonExtendEvent(block, List.of(), BlockFace.WEST)); // the head goes there
++        assertFalse(extendsOnly.isOther());
++        Mockito.when(level.getBlockState(head)).thenReturn(Blocks.CHEST.defaultBlockState());
++        assertTrue(extendsOnly.isOther());
++        Mockito.when(level.getBlockState(head)).thenReturn(nothing);
++        final BlockPos far = head.west(); // the piston looks to the west and pulls to the east
++        Mockito.when(level.getBlockState(far)).thenReturn(gold);
++        final Steps.Ground pulls = Steps.ground(new BlockPistonRetractEvent(block, List.of(CraftBlock.at(level, far)), BlockFace.EAST));
++        assertFalse(pulls.isOther());
++        Mockito.when(level.getBlockState(head)).thenReturn(Blocks.CHEST.defaultBlockState());
++        assertTrue(pulls.isOther());
++        assertFalse(Steps.ground(new BlockPistonRetractEvent(block, List.of(), BlockFace.WEST)).isOther(), "it writes nothing in front of it");
++        // what a tree or a sponge writes beside its own place
++        final org.bukkit.craftbukkit.block.CraftBlockState leaves = Mockito.mock(org.bukkit.craftbukkit.block.CraftBlockState.class);
++        Mockito.when(leaves.getPosition()).thenReturn(front);
++        final org.bukkit.World world = Mockito.mock(org.bukkit.World.class);
++        final org.bukkit.Location trunk = new org.bukkit.Location(world, 0, 0, 0);
++        Mockito.when(world.getBlockAt(trunk)).thenReturn(block);
++        for (final Event event : List.of(new org.bukkit.event.world.StructureGrowEvent(trunk, org.bukkit.TreeType.TREE, false, null, List.of(leaves)), new SpongeAbsorbEvent(block, List.of(leaves)))) {
++            Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
++            final Steps.Ground writes = Steps.ground(event);
++            assertFalse(writes.isOther(), event::getEventName);
++            Mockito.when(level.getBlockState(front)).thenReturn(Blocks.CHEST.defaultBlockState());
++            assertTrue(writes.isOther(), event::getEventName);
++        }
++        // from where something spreads: also a flower that a piston would break
++        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.CHORUS_FLOWER.defaultBlockState());
++        final Steps.Ground spreads = Steps.ground(new BlockSpreadEvent(block, CraftBlock.at(level, front), null));
++        assertFalse(spreads.isOther());
++        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
++        assertTrue(spreads.isOther());
++        assertNull(Steps.ground(new BlockPhysicsEvent(block, Mockito.mock(BlockData.class))), "that writes nothing by itself");
++        assertNull(Steps.ground(new BlockDropItemEvent(block, null, null, List.of())), "the items would be lost");
 +    }
 +}
 diff --git a/src/test/java/weft/net/BitsWalkTest.java b/src/test/java/weft/net/BitsWalkTest.java
@@ -180496,16 +181909,17 @@ index 0000000000000000000000000000000000000000..c902f440a5d57bccaf6f49bd9d0b5534
 +}
 diff --git a/src/test/java/weft/net/BroadcastTest.java b/src/test/java/weft/net/BroadcastTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..f36170b90471d5ea96ae4768783f6d74644efd25
+index 0000000000000000000000000000000000000000..9d8eaee15f70b0c4a94c8e3de10528acbb302c05
 --- /dev/null
 +++ b/src/test/java/weft/net/BroadcastTest.java
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,94 @@
 +package weft.net;
 +
 +import java.util.List;
 +import java.util.concurrent.CopyOnWriteArrayList;
 +import net.minecraft.SharedConstants;
 +import net.minecraft.core.particles.ParticleTypes;
++import net.minecraft.network.chat.Component;
 +import net.minecraft.network.protocol.Packet;
 +import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 +import net.minecraft.server.Bootstrap;
@@ -180514,7 +181928,9 @@ index 0000000000000000000000000000000000000000..f36170b90471d5ea96ae4768783f6d74
 +import net.minecraft.server.level.ServerPlayer;
 +import net.minecraft.server.network.ServerGamePacketListenerImpl;
 +import net.minecraft.server.players.PlayerList;
++import net.minecraft.world.entity.player.Player;
 +import net.minecraft.world.level.Level;
++import net.minecraft.world.scores.PlayerTeam;
 +import org.junit.jupiter.api.BeforeAll;
 +import org.junit.jupiter.api.Test;
 +import org.mockito.Mockito;
@@ -180542,8 +181958,20 @@ index 0000000000000000000000000000000000000000..f36170b90471d5ea96ae4768783f6d74
 +        Bootstrap.bootStrap();
 +    }
 +
++    private interface Sends {
++        void to(PlayerList list, Packet<?> packet, Component message);
++    }
++
 +    @Test
 +    void somebodyLeavesTheListMeanwhile() throws Exception {
++        final ServerPlayer dead = Mockito.mock(ServerPlayer.class);
++        Mockito.when(dead.getTeam()).thenReturn(Mockito.mock(PlayerTeam.class));
++        everybodyGets((list, packet, message) -> list.broadcast(null, 0.0, 0.0, 0.0, 16.0, Level.OVERWORLD, packet), false);
++        everybodyGets((list, packet, message) -> list.broadcastAll(packet, (Player)null), false);
++        everybodyGets((list, packet, message) -> list.broadcastSystemToAllExceptTeam(dead, message), true);
++    }
++
++    private static void everybodyGets(final Sends sends, final boolean isMessage) throws Exception {
 +        final ServerLevel level = Mockito.mock(ServerLevel.class);
 +        Mockito.when(level.dimension()).thenReturn(Level.OVERWORLD);
 +        final List<ServerPlayer> players = new OneLeaves();
@@ -180557,9 +181985,14 @@ index 0000000000000000000000000000000000000000..f36170b90471d5ea96ae4768783f6d74
 +        final PlayerList list = Unsafely.allocate(DedicatedPlayerList.class);
 +        Unsafely.set(PlayerList.class, "players", list, players);
 +        final Packet<?> packet = new ClientboundRemoveEntitiesPacket(1);
-+        list.broadcast(null, 0.0, 0.0, 0.0, 16.0, Level.OVERWORLD, packet);
++        final Component message = Component.literal("dead");
++        sends.to(list, packet, message);
 +        for (final ServerPlayer player : before) {
-+            Mockito.verify(player.connection).send(packet);
++            if (isMessage) {
++                Mockito.verify(player).sendSystemMessage(message);
++            } else {
++                Mockito.verify(player.connection).send(packet);
++            }
 +        }
 +    }
 +
