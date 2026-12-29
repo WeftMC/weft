@@ -8,15 +8,26 @@
          this.tradingPlayer = player;
      }
  
-@@ -192,12 +_,20 @@
+@@ -125,6 +_,7 @@
+             throw new IllegalStateException("Cannot load Villager offers on the client");
+         } else {
+             if (this.offers == null) {
++                if (weft.Weft.VERIFY) weft.save.WholeSave.makes(this::toString); // Weft - areas
+                 this.offers = new MerchantOffers();
+                 this.updateTrades();
+             }
+@@ -192,11 +_,22 @@
          this.makeSound(SoundEvents.VILLAGER_CELEBRATE);
      }
  
 +    // Weft start - areas
-+    /** Null for one whom nobody has asked for his trades yet, if the thread of an area saves him: to make them calls an event, and a save does not wait for that. {@link #getOffers} makes them later, also after a load. */
-+    @Nullable
++    /**
++     * Who has no trades yet gets them now, as on Paper: later he could be out of the world, and then no listener is asked. The thread of an area does not make them, whether somebody listens or not (a map to a treasure asks for land, too).
++     * Its save ends here, before {@link #getOffers} gives him an empty list, and the server thread does it from the beginning.
++     */
 +    private MerchantOffers weft$offersToSave() {
-+        return this.offers == null && weft.save.WholeSave.isSaving() ? null : this.getOffers();
++        if (this.offers == null) weft.save.WholeSave.beforeMaking();
++        return this.getOffers();
 +    }
 +    // Weft end - areas
 +
@@ -25,9 +36,7 @@
          super.addAdditionalSaveData(compound);
          if (!this.level().isClientSide) {
 -            MerchantOffers offers = this.getOffers();
--            if (!offers.isEmpty()) {
 +            MerchantOffers offers = this.weft$offersToSave(); // Weft - areas
-+            if (offers != null && !offers.isEmpty()) { // Weft - areas
+             if (!offers.isEmpty()) {
                  compound.put("Offers", MerchantOffers.CODEC.encodeStart(this.registryAccess().createSerializationContext(NbtOps.INSTANCE), offers).getOrThrow());
              }
-         }

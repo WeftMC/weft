@@ -90,10 +90,21 @@ public final class WholeSave {
         }
     }
 
-    /** Whether this is the thread of an area in the middle of a save. For what is not only read there but made, and would ask somebody. */
-    public static boolean isSaving() {
+    /**
+     * Before something is not only read in a save but made there, and somebody is asked about it, as the trades of a villager. Does not return if the thread of an area saves: the server thread makes it in the save that it does then.
+     * To be called before anything of it is changed, because nobody takes that back.
+     */
+    public static void beforeMaking() {
         final Here here = Here.orNull();
-        return here != null && here.saving != NO;
+        if (here != null) {
+            beforeWaiting(here);
+        }
+    }
+
+    /** With -Dweft.verify=true, where it is made: nobody has come here in the save of an area. */
+    public static void makes(final Supplier<String> what) {
+        final Here here = Here.orNull();
+        Verify.check("trades made in the save of an area", here == null || here.saving == NO, what);
     }
 
     /** Before something is written, or marked as saved: does not return if the save has ended already and somebody has caught that. */

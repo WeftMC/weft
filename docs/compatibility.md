@@ -36,11 +36,12 @@ On a Mac that had other work too, with bots and with plugins made for these test
 | | Chests wrong in the world files | Chests wrong when their land came back | Armor stands gone |
 |---|---|---|---|
 | Build 6, 3 runs, one of them slow | 50, 56 and 60 of 1,050 | 164 of 21,210 | 28 of 2,863, counted in one run |
-| Build 7, 5 runs, two of them slow | 0 of 1,050 in each | 0 of 38,920 | 0 of 19,460 |
+| Build 7, 5 runs, one of them slow | 0 of 1,050 in each | 0 of 38,920 | 0 of 19,460 |
 | Paper, 2 runs, one of them slow | 0 of 1,050 in each | 0 of 15,568 | 0 of 7,784 |
 
-- **The same moments by chance:** a plugin that builds, fills chests, moves and removes things at random in land that comes and goes. Four runs with build 7, 18,306 chests compared in the world files, nothing lost. Build 6 lost nothing in runs like these either, so this fault needs a test that aims at it.
-- **Trades of villagers:** 300 villagers who get new jobs all the time, while every chunk is saved twice per second. 8,700 villagers and 1,392 wandering traders were asked, and all of them had their trades. Plugins heard of as many new trades as on Paper, 25,752.
+- **The same moments by chance:** a plugin that builds, fills chests, moves and removes things at random in land that comes and goes. Four runs with build 7, 18,323 chests compared in the world files, nothing lost. Build 6 lost nothing in runs like these either, so this fault needs a test that aims at it.
+- **Trades of villagers:** 96 villagers and 12 wandering traders whom nobody asks for their trades, and a plugin that changes every new trade. The plugin heard of all of them, as on Paper: with the default settings, with a save every five seconds, on slow processors, when it forbids the trades, and when it looks at the land around.
+- **Many new trades:** 300 villagers who get new jobs all the time, while every chunk is saved twice per second. 8,700 villagers and 1,392 wandering traders were asked, and all of them had their trades. Plugins heard of as many new trades as on Paper, 25,752.
 
 **Very many chunks,** with 3 GB of memory:
 
@@ -53,9 +54,9 @@ On a Mac that had other work too, with bots and with plugins made for these test
 
 The numbers of build 6 are from a run of their own. Those of build 7 in this table, and under "Few chunks" below, were made before the repair of the chests and not repeated since. In the first row build 7 loaded 7,280 chunks per second, build 6 3,315 and Paper 643, so more of them wait than on Paper. One run each. The first row was repeated six times: at most 2,567 MB after a cleanup, never out of memory, 19.8 ticks per second or more.
 
-- **Chunks that go and come back:** six fields of 64 chunks with 1,536 items, 768 cows, 768 armor stands and 384 chests, many of them on the border of a chunk. Parts of the fields were unloaded and loaded again 60 times, 12,418 chunks in all, while items flew over the borders and up to 50 other chunks were on the way. Then the server was stopped in the middle of it and started again. Everything was there once, before and after the stop, as on Paper. It was the same with the world split into many areas and all of Weft's own checks on, while every chunk was saved every two seconds (744 million comparisons, no difference).
-- **40 bots with plugins, scripts and all of Weft's own checks on,** three to four minutes each: a town, bots spread far apart, half of them in the Nether and half in the End, and a fight. 8.37 billion comparisons with the original code, no difference, and always on several threads.
-- **Weft's own tests:** of 467 tests, 450 ran to the end with the default settings, 441 with all comparisons switched on, and 399 with one thread. The others were left out in that mode. None failed.
+- **Chunks that go and come back:** six fields of 64 chunks with 1,536 items, 768 cows, 768 armor stands and 384 chests, many of them on the border of a chunk. Parts of the fields were unloaded and loaded again 60 times, 12,418 chunks in all, while items flew over the borders and up to 50 other chunks were on the way. Then the server was stopped in the middle of it and started again. Everything was there once, before and after the stop, as on Paper. It was the same with the world split into many areas and all of Weft's own checks on, while every chunk was saved every two seconds (774 million comparisons, no difference).
+- **40 bots with plugins, scripts and all of Weft's own checks on,** three to four minutes each: a town, bots spread far apart, half of them in the Nether and half in the End, and a fight. 10.36 billion comparisons with the original code, no difference, and always on several threads.
+- **Weft's own tests:** of 468 tests, 451 ran to the end with the default settings, 442 with all comparisons switched on, and 399 with one thread. The others were left out in that mode. None failed.
 - **Few chunks:** with 100 and 1,000 chunks per second that come and go, a tick took 0.6 and 0.8 ms on average, as with build 6 (0.6 and 0.9 ms). On Paper it was 0.3 and 0.6 ms.
 - **Starts:** a new world, the same world again, and a world made by build 6: a chest with items and an armor stand were still there. Also `one-thread=true` and everything switched off. No errors.
 
@@ -275,7 +276,6 @@ All of this was done with bots. No run lasted for hours, and there were no real 
 - `Bukkit.getName()` returns `Weft`, not `Paper`.
 - If a plugin edits chunk data directly through server internals, random ticks may notice the changed blocks late, after up to about 13 seconds.
 - If the disk cannot keep up, Weft saves chunks a little later. A villager without offers draws them when it is saved, so with the same seed the offers can differ from Paper's. This was seen on 2 processors. `-Dweft.savegate=false` turns it off.
-- With several tick threads, a villager whom nobody has asked for his trades yet is saved without them by the automatic save. He draws them when somebody asks for them, or when his land is unloaded. On Paper he draws them at the first automatic save, so a plugin that listens to `VillagerAcquireTradeEvent` can hear of it later than there.
 - While helper threads are at work, events of places far from each other can come in another order. `one-thread=true` in `config/weft.properties` turns this off.
 - If a mob throws an exception while several threads tick, it stays in the world at first, and Weft ticks on one thread for 5 seconds to look whether it happens there too. Paper removes it at once.
 - Between two ticks, what others look and sound like (arm swings, sounds, particles, block cracks) can arrive up to about 25 ms later than on Paper, up to 50 ms when a network thread is nearly full. The order of the packets stays the same, and answers to a player's own actions are not held back.

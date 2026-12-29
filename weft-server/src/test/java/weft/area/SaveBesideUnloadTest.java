@@ -5,39 +5,71 @@ import ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkData;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.EntityLookup;
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.HolderPeer;
+import com.mojang.serialization.DataResult;
 import io.papermc.paper.configuration.WorldConfiguration;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import net.kyori.adventure.util.TriState;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.vehicle.AbstractBoat;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTickList;
+import net.minecraft.world.phys.Vec3;
+import org.bukkit.Bukkit;
+import org.bukkit.Server;
+import org.bukkit.craftbukkit.CraftWorld;
+import org.bukkit.craftbukkit.entity.CraftWanderingTrader;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
+import org.bukkit.event.entity.VillagerAcquireTradeEvent;
+import org.bukkit.inventory.MerchantRecipe;
+import org.bukkit.plugin.PluginManager;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockSettings;
 import org.mockito.Mockito;
+import org.mockito.stubbing.Answer;
 import org.spigotmc.SpigotWorldConfig;
 import weft.entity.Unsafely;
 import weft.lane.Lane;
@@ -261,46 +293,143 @@ class SaveBesideUnloadTest {
         assertTrue(peer.hasPointsToSave(), "the points are due once more");
     }
 
-    /** To make the trades of a villager is to ask listeners. If the save ended there, he would keep an empty list and never have any. */
-    @Test
-    void whoHasNoTradesYetIsSavedWithoutThemAndGetsThemLater() throws InterruptedException, ReflectiveOperationException {
-        assumeTrue(WholeSave.isOn());
-        final Method toSave = AbstractVillager.class.getDeclaredMethod("weft$offersToSave");
-        toSave.setAccessible(true);
-        final ServerLevel level = Mockito.mock(ServerLevel.class);
-        final AtomicInteger asked = new AtomicInteger();
-        final WanderingTrader trader = Mockito.mock(WanderingTrader.class, Mockito.withSettings().defaultAnswer(call -> switch (call.getMethod().getName()) {
-            case "level" -> level;
-            case "weft$offersToSave", "getOffers" -> call.callRealMethod();
-            case "updateTrades" -> {
-                Lane.call(asked::incrementAndGet); // the listener
-                ((AbstractVillager) call.getMock()).getOffers().add(null);
-                yield null;
+    /** Real code from the save of a boat to the event for the one who sits in it: both of them and the chunk have a catch for everything. */
+    private static final class Passenger {
+        final List<String> events = new CopyOnWriteArrayList<>();
+        final WanderingTrader trader;
+        final AbstractBoat boat;
+        final Server server = Mockito.mock(Server.class);
+
+        Passenger(final boolean cancels) throws ReflectiveOperationException {
+            final CraftWorld world = Mockito.mock(CraftWorld.class);
+            Mockito.when(world.getUID()).thenReturn(new UUID(1L, 2L));
+            final ServerLevel level = Mockito.mock(ServerLevel.class);
+            Mockito.when(level.getWorld()).thenReturn(world);
+            Mockito.when(level.enabledFeatures()).thenReturn(FeatureFlags.VANILLA_SET);
+            final RegistryAccess registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+            final AttributeMap attributes = Mockito.mock(AttributeMap.class);
+            Mockito.when(attributes.save()).thenReturn(new ListTag());
+            final CraftWanderingTrader bukkit = Mockito.mock(CraftWanderingTrader.class);
+            final PluginManager plugins = Mockito.mock(PluginManager.class);
+            Mockito.when(this.server.getPluginManager()).thenReturn(plugins);
+            Mockito.doAnswer(call -> {
+                final VillagerAcquireTradeEvent event = call.getArgument(0);
+                this.events.add(Thread.currentThread().getName());
+                event.setCancelled(cancels);
+                final MerchantRecipe recipe = new MerchantRecipe(CraftItemStack.asCraftMirror(new ItemStack(Items.DIAMOND)), 7);
+                recipe.setIngredients(List.of(CraftItemStack.asCraftMirror(new ItemStack(Items.EMERALD))));
+                event.setRecipe(recipe);
+                return null;
+            }).when(plugins).callEvent(Mockito.any());
+            this.trader = Mockito.mock(WanderingTrader.class, real(level, registries, call -> switch (call.getMethod().getName()) {
+                case "weft$offersToSave", "getOffers", "updateTrades", "addOffersFromItemListings" -> call.callRealMethod();
+                case "getEncodeId" -> "minecraft:wandering_trader";
+                case "getBukkitEntity" -> bukkit;
+                case "getAttributes" -> attributes;
+                case "getInventory" -> new SimpleContainer(8);
+                default -> null;
+            }));
+            final Brain<?> brain = Mockito.mock(Brain.class);
+            Mockito.when(brain.serializeStart(Mockito.any())).thenReturn(DataResult.success(new CompoundTag()));
+            Unsafely.set(Entity.class, "random", this.trader, RandomSource.create(5L));
+            Unsafely.set(Entity.class, "valid", this.trader, true); // he is in the world
+            Unsafely.set(LivingEntity.class, "frictionState", this.trader, TriState.NOT_SET);
+            Unsafely.set(LivingEntity.class, "activeEffects", this.trader, Map.of());
+            Unsafely.set(LivingEntity.class, "brain", this.trader, brain);
+            Unsafely.set(Mob.class, "armorItems", this.trader, NonNullList.create());
+            Unsafely.set(Mob.class, "handItems", this.trader, NonNullList.create());
+            Unsafely.set(Mob.class, "armorDropChances", this.trader, new float[0]);
+            Unsafely.set(Mob.class, "handDropChances", this.trader, new float[0]);
+            Unsafely.set(Mob.class, "bodyArmorItem", this.trader, ItemStack.EMPTY);
+            Unsafely.set(Mob.class, "lootTable", this.trader, Optional.empty());
+            this.boat = Mockito.mock(AbstractBoat.class, real(level, registries, call -> switch (call.getMethod().getName()) {
+                case "getEncodeId" -> "minecraft:oak_boat";
+                case "isVehicle" -> true;
+                case "getPassengers" -> List.of(this.trader);
+                default -> null;
+            }));
+            for (final Entity entity : List.of(this.trader, this.boat)) {
+                Unsafely.set(Entity.class, "level", entity, level);
+                Unsafely.set(Entity.class, "tags", entity, Set.of());
+                Unsafely.set(Entity.class, "persist", entity, true);
             }
-            default -> Mockito.RETURNS_DEFAULTS.answer(call);
-        }));
-        final List<Object> saved = new CopyOnWriteArrayList<>();
-        final HolderPeer.Reader reader = part -> {
-            if (part.equals("entities")) {
+        }
+
+        private static MockSettings real(final ServerLevel level, final RegistryAccess registries, final Answer<Object> own) {
+            return Mockito.withSettings().defaultAnswer(call -> switch (call.getMethod().getName()) {
+                case "save", "saveAsPassenger", "saveWithoutId", "addAdditionalSaveData", "newDoubleList", "newFloatList" -> call.callRealMethod();
+                case "level" -> level;
+                case "registryAccess" -> registries;
+                case "getDeltaMovement" -> Vec3.ZERO;
+                case "getUUID" -> new UUID(3L, 4L);
+                default -> {
+                    final Object value = own.answer(call);
+                    yield value != null ? value : Mockito.RETURNS_DEFAULTS.answer(call);
+                }
+            });
+        }
+
+        @Nullable
+        Object offers() {
+            try {
+                return Unsafely.get(AbstractVillager.class, "offers", this.trader);
+            } catch (final NoSuchFieldException e) {
+                throw new AssertionError(e);
+            }
+        }
+    }
+
+    /** To make the trades of a villager is to ask listeners, and they are asked only while he is in the world. So the area does not leave them out: its save ends before he has a list, and the server thread makes them at once. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void whoHasNoTradesYetGetsThemInTheSaveOfTheServerThread(final boolean cancels) throws InterruptedException, ReflectiveOperationException {
+        assumeTrue(Areas.ENABLED && WholeSave.isOn());
+        final Passenger passenger = new Passenger(cancels);
+        final Field server = Bukkit.class.getDeclaredField("server");
+        server.setAccessible(true);
+        final Object before = server.get(null);
+        server.set(null, passenger.server);
+        try {
+            final List<String> tries = new CopyOnWriteArrayList<>();
+            final List<CompoundTag> saved = new CopyOnWriteArrayList<>();
+            final HolderPeer.Reader reader = part -> {
+                if (!part.equals("entities")) {
+                    return;
+                }
+                final String who = Here.onAreaThread() ? "area" : "server";
+                final CompoundTag tag = new CompoundTag();
                 try {
-                    saved.add(String.valueOf(toSave.invoke(trader)));
-                } catch (final ReflectiveOperationException e) {
-                    if (e.getCause() instanceof final Error error) {
-                        throw error;
-                    }
-                    throw new AssertionError(e);
+                    assertTrue(passenger.boat.save(tag));
+                } catch (final Throwable thrown) {
+                    tries.add(who + " ended, " + (passenger.offers() == null ? "no list" : "a list") + ", " + passenger.events.size() + " events");
+                    throw thrown;
+                }
+                tries.add(who + " saved");
+                saved.add(tag);
+            };
+            final long again = WholeSave.again();
+            final HolderPeer first = run(false, reader, (made, area, over) -> { });
+            assertEquals(List.of("area ended, no list, 0 events", "server saved"), tries);
+            assertEquals(again + 1, WholeSave.again());
+            assertEquals(PARTS.size(), first.written.size(), () -> "what was written before the end is not written once more: " + first.written);
+            assertEquals(Collections.nCopies(6, "test main"), passenger.events, "one for each trade");
+            final HolderPeer second = run(false, reader, (made, area, over) -> { });
+            assertEquals(List.of("area ended, no list, 0 events", "server saved", "area saved"), tries, "once for him");
+            assertEquals(again + 1, WholeSave.again());
+            assertEquals(PARTS.size(), second.written.size());
+            assertEquals(6, passenger.events.size());
+            for (final CompoundTag tag : saved) {
+                final CompoundTag he = tag.getList("Passengers", Tag.TAG_COMPOUND).getCompound(0);
+                assertEquals("minecraft:wandering_trader", he.getString("id"));
+                final ListTag trades = he.getCompound("Offers").getList("Recipes", Tag.TAG_COMPOUND);
+                assertEquals(cancels ? 0 : 6, trades.size());
+                for (int i = 0; i < trades.size(); ++i) {
+                    assertEquals("minecraft:diamond", trades.getCompound(i).getCompound("sell").getString("id"), "what the listener wants");
                 }
             }
-        };
-        final HolderPeer peer = run(false, reader, (made, area, over) -> { });
-        assertEquals(PARTS.size(), peer.written.size(), () -> "each part once: " + peer.written);
-        assertEquals(List.of("null"), saved, "no trades, and the save went on");
-        assertEquals(0, asked.get());
-        assertEquals(1, trader.getOffers().size(), "the first one who asks him gets them");
-        assertEquals(1, asked.get());
-        run(false, reader, (made, area, over) -> { });
-        assertEquals(List.of("null", "[null]"), saved, "and now they are saved");
-        assertEquals(1, asked.get());
+        } finally {
+            server.set(null, before);
+        }
     }
 
     /** The server thread comes at any moment: it gets the chunk when the area is done with it. */
