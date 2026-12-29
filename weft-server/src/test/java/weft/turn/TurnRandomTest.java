@@ -20,6 +20,12 @@ class TurnRandomTest {
 
     private static final int IDS = 1_000_000;
 
+    @org.junit.jupiter.api.BeforeAll
+    static void start() { // the generators ask the class of entities with the checks on, and that needs the registries
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     private interface Draw {
         double next(Turn turn);
     }
@@ -177,6 +183,53 @@ class TurnRandomTest {
         final ThreadUnsafeRandom alone = new ThreadUnsafeRandom(5L);
         for (int i = 0; i < each; ++i) {
             assertEquals(Mth.createInsecureUUID(alone), made[0][i], "the workers took numbers from the server thread");
+        }
+    }
+
+    /** The reward of an advancement does {@code random reset} and {@code random value} in the middle of a turn: the numbers are those of the sequence, as on Paper. What a mob drops takes those of its turn. */
+    @Test
+    void aCommandInATurnTakesTheNamedSequence() throws Exception {
+        assumeTrue(Turns.ANY, "needs -Dweft.entityRandom=true or -Dweft.areas=true");
+        final net.minecraft.resources.ResourceLocation name = net.minecraft.resources.ResourceLocation.parse("pk:r");
+        final net.minecraft.world.RandomSequences sequences = new net.minecraft.world.RandomSequences(5L);
+        final java.lang.reflect.Field running = net.minecraft.commands.Commands.class.getDeclaredField("CURRENT_EXECUTION_CONTEXT");
+        running.setAccessible(true);
+        @SuppressWarnings("unchecked") final ThreadLocal<Object> command = (ThreadLocal<Object>)running.get(null);
+        final java.lang.reflect.Field shared = weft.state.Shared.class.getDeclaredField("shared");
+        shared.setAccessible(true);
+        sequences.reset(name);
+        final int[] expected = new int[20]; // nothing runs beside it, as at the start of the server
+        for (int i = 0; i < expected.length; ++i) {
+            expected[i] = sequences.get(name).nextInt(1000);
+        }
+        final Turn same = new Turn();
+        same.seed(3L, 4);
+        final AtomicReference<Throwable> failure = new AtomicReference<>();
+        Turns.useOwnRandom(true);
+        shared.setBoolean(null, true);
+        final Thread ticking = new TickThread(() -> {
+            final Turn turn = Here.now().turn;
+            turn.seed(3L, 4);
+            turn.ownRandom = true;
+            command.set(org.mockito.Mockito.mock(net.minecraft.commands.execution.ExecutionContext.class));
+            sequences.reset(name);
+            for (final int number : expected) {
+                assertEquals(number, sequences.get(name).nextInt(1000));
+            }
+            command.remove();
+            assertEquals(same.random.nextInt(1000), sequences.get(name).nextInt(1000), "outside of a command it is the turn");
+            turn.end();
+        }, "test main");
+        ticking.setUncaughtExceptionHandler((thread, thrown) -> failure.set(thrown));
+        try {
+            ticking.start();
+            ticking.join();
+        } finally {
+            shared.setBoolean(null, false);
+            Turns.useOwnRandom(false);
+        }
+        if (failure.get() != null) {
+            throw new AssertionError(failure.get());
         }
     }
 }

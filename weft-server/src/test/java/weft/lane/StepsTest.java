@@ -22,8 +22,10 @@ import org.bukkit.event.block.BlockFormEvent;
 import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockRedstoneEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.block.FluidLevelChangeEvent;
 import org.bukkit.event.block.MoistureChangeEvent;
 import org.bukkit.event.block.SpongeAbsorbEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
@@ -63,8 +65,8 @@ class StepsTest {
         Bootstrap.bootStrap();
         final Level level = Mockito.mock(Level.class);
         final CraftBlock block = CraftBlock.at(level, BlockPos.ZERO);
-        for (final Event event : List.of(new BlockGrowEvent(block, null), new BlockFormEvent(block, null), new BlockSpreadEvent(block, block, null), new BlockFadeEvent(block, null), new MoistureChangeEvent(block, null),
-            new SpongeAbsorbEvent(block, List.of()), new EntityChangeBlockEvent(Mockito.mock(org.bukkit.entity.Entity.class), block, Mockito.mock(BlockData.class)), new BlockRedstoneEvent(block, 0, 15))) {
+        for (final Event event : List.of(new BlockGrowEvent(block, null), new BlockFormEvent(block, null), new BlockSpreadEvent(block, block, null), new BlockFadeEvent(block, null), new MoistureChangeEvent(block, null), new FluidLevelChangeEvent(block, Mockito.mock(BlockData.class)),
+            new SpongeAbsorbEvent(block, List.of()), new EntityChangeBlockEvent(Mockito.mock(org.bukkit.entity.Entity.class), block, Mockito.mock(BlockData.class)), new org.bukkit.event.entity.EntityInteractEvent(Mockito.mock(org.bukkit.entity.Entity.class), block), new io.papermc.paper.event.entity.EntityInsideBlockEvent(Mockito.mock(org.bukkit.entity.Entity.class), block), new BlockRedstoneEvent(block, 0, 15))) {
             Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(Blocks.COPPER_BLOCK.defaultBlockState());
             final Steps.Ground ground = Steps.ground(event);
             assertFalse(ground.isOther(), event::getEventName);
@@ -78,10 +80,51 @@ class StepsTest {
         final BlockState gold = Mockito.mock(BlockState.class);
         Mockito.when(gold.getPistonPushReaction()).thenReturn(PushReaction.NORMAL);
         Mockito.when(level.getBlockState(front)).thenReturn(gold);
+        final BlockState nothing = Mockito.mock(BlockState.class); // air
+        Mockito.when(nothing.getPistonPushReaction()).thenReturn(PushReaction.NORMAL);
+        Mockito.when(level.getBlockState(front.east())).thenReturn(nothing);
         final Steps.Ground pushes = Steps.ground(new BlockPistonExtendEvent(block, List.of(CraftBlock.at(level, front)), BlockFace.EAST));
         assertFalse(pushes.isOther());
         Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
         assertTrue(pushes.isOther());
+        // and where it goes to: a chest that somebody else has put there meanwhile would be written over
+        Mockito.when(level.getBlockState(front)).thenReturn(gold);
+        assertFalse(pushes.isOther());
+        Mockito.when(level.getBlockState(front.east())).thenReturn(Blocks.CHEST.defaultBlockState());
+        assertTrue(pushes.isOther());
+        final BlockPos head = BlockPos.ZERO.west();
+        Mockito.when(level.getBlockState(head)).thenReturn(nothing);
+        final Steps.Ground extendsOnly = Steps.ground(new BlockPistonExtendEvent(block, List.of(), BlockFace.WEST)); // the head goes there
+        assertFalse(extendsOnly.isOther());
+        Mockito.when(level.getBlockState(head)).thenReturn(Blocks.CHEST.defaultBlockState());
+        assertTrue(extendsOnly.isOther());
+        Mockito.when(level.getBlockState(head)).thenReturn(nothing);
+        final BlockPos far = head.west(); // the piston looks to the west and pulls to the east
+        Mockito.when(level.getBlockState(far)).thenReturn(gold);
+        final Steps.Ground pulls = Steps.ground(new BlockPistonRetractEvent(block, List.of(CraftBlock.at(level, far)), BlockFace.EAST));
+        assertFalse(pulls.isOther());
+        Mockito.when(level.getBlockState(head)).thenReturn(Blocks.CHEST.defaultBlockState());
+        assertTrue(pulls.isOther());
+        assertFalse(Steps.ground(new BlockPistonRetractEvent(block, List.of(), BlockFace.WEST)).isOther(), "it writes nothing in front of it");
+        // what a tree or a sponge writes beside its own place
+        final org.bukkit.craftbukkit.block.CraftBlockState leaves = Mockito.mock(org.bukkit.craftbukkit.block.CraftBlockState.class);
+        Mockito.when(leaves.getPosition()).thenReturn(front);
+        final org.bukkit.World world = Mockito.mock(org.bukkit.World.class);
+        final org.bukkit.Location trunk = new org.bukkit.Location(world, 0, 0, 0);
+        Mockito.when(world.getBlockAt(trunk)).thenReturn(block);
+        for (final Event event : List.of(new org.bukkit.event.world.StructureGrowEvent(trunk, org.bukkit.TreeType.TREE, false, null, List.of(leaves)), new SpongeAbsorbEvent(block, List.of(leaves)))) {
+            Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
+            final Steps.Ground writes = Steps.ground(event);
+            assertFalse(writes.isOther(), event::getEventName);
+            Mockito.when(level.getBlockState(front)).thenReturn(Blocks.CHEST.defaultBlockState());
+            assertTrue(writes.isOther(), event::getEventName);
+        }
+        // from where something spreads: also a flower that a piston would break
+        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.CHORUS_FLOWER.defaultBlockState());
+        final Steps.Ground spreads = Steps.ground(new BlockSpreadEvent(block, CraftBlock.at(level, front), null));
+        assertFalse(spreads.isOther());
+        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
+        assertTrue(spreads.isOther());
         assertNull(Steps.ground(new BlockPhysicsEvent(block, Mockito.mock(BlockData.class))), "that writes nothing by itself");
         assertNull(Steps.ground(new BlockDropItemEvent(block, null, null, List.of())), "the items would be lost");
     }

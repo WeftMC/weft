@@ -3,6 +3,7 @@ package weft.net;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.SharedConstants;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.server.Bootstrap;
@@ -11,7 +12,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.scores.PlayerTeam;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -39,8 +42,20 @@ class BroadcastTest {
         Bootstrap.bootStrap();
     }
 
+    private interface Sends {
+        void to(PlayerList list, Packet<?> packet, Component message);
+    }
+
     @Test
     void somebodyLeavesTheListMeanwhile() throws Exception {
+        final ServerPlayer dead = Mockito.mock(ServerPlayer.class);
+        Mockito.when(dead.getTeam()).thenReturn(Mockito.mock(PlayerTeam.class));
+        everybodyGets((list, packet, message) -> list.broadcast(null, 0.0, 0.0, 0.0, 16.0, Level.OVERWORLD, packet), false);
+        everybodyGets((list, packet, message) -> list.broadcastAll(packet, (Player)null), false);
+        everybodyGets((list, packet, message) -> list.broadcastSystemToAllExceptTeam(dead, message), true);
+    }
+
+    private static void everybodyGets(final Sends sends, final boolean isMessage) throws Exception {
         final ServerLevel level = Mockito.mock(ServerLevel.class);
         Mockito.when(level.dimension()).thenReturn(Level.OVERWORLD);
         final List<ServerPlayer> players = new OneLeaves();
@@ -54,9 +69,14 @@ class BroadcastTest {
         final PlayerList list = Unsafely.allocate(DedicatedPlayerList.class);
         Unsafely.set(PlayerList.class, "players", list, players);
         final Packet<?> packet = new ClientboundRemoveEntitiesPacket(1);
-        list.broadcast(null, 0.0, 0.0, 0.0, 16.0, Level.OVERWORLD, packet);
+        final Component message = Component.literal("dead");
+        sends.to(list, packet, message);
         for (final ServerPlayer player : before) {
-            Mockito.verify(player.connection).send(packet);
+            if (isMessage) {
+                Mockito.verify(player).sendSystemMessage(message);
+            } else {
+                Mockito.verify(player.connection).send(packet);
+            }
         }
     }
 }

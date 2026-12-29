@@ -24,6 +24,16 @@ class ActionTest {
 
     @Test
     void theEventsOfATurnComeOneAfterTheOther() throws InterruptedException {
+        this.runs(false);
+    }
+
+    /** Water that flows in three directions calls its event and writes its block in one step each: nobody else comes between those either. */
+    @Test
+    void theStepsOfATurnComeOneAfterTheOther() throws InterruptedException {
+        this.runs(true);
+    }
+
+    private void runs(final boolean steps) throws InterruptedException {
         assumeTrue(Areas.ENABLED && Boolean.parseBoolean(System.getProperty("weft.lane.actions", "true")), "needs -Dweft.areas=true");
         final AtomicReference<Throwable> thrown = new AtomicReference<>();
         final Thread main = new TickThread(() -> {
@@ -48,7 +58,11 @@ class ActionTest {
                         for (int turn = 0; turn < TURNS; ++turn) {
                             Lane.between(here);
                             final long action = (long)own << 32 | turn;
-                            Lane.call(here, () -> ActionTest.this.last = action, "damage");
+                            if (steps) {
+                                Lane.action(() -> ActionTest.this.last = action);
+                            } else {
+                                Lane.call(here, () -> ActionTest.this.last = action, "damage");
+                            }
                             for (int i = random.nextInt(200); i > 0; --i) {
                                 Thread.onSpinWait();
                             }
