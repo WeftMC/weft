@@ -1,12 +1,10 @@
 # Status
 
-This is the first **test version** for Minecraft 26.3, made from Paper 26.3 build 278. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches.
-
-It is a test version and not a beta because it is new: nobody has played on it yet, there were no runs of many hours, and it has not been measured.
+This is Weft for Minecraft 26.3, made from Paper 26.3 build 278. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches. What was tested with a release is in its notes.
 
 ## What is in it
 
-The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 has the same code, and with their later repairs. The generation of new land was written anew for 26.3.
+The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 does not do the same by itself, with all repairs that were known on the evening of 29 December 2026. The generation of new land was written anew for 26.3.
 
 | Feature | Default |
 |---|---|
@@ -18,20 +16,41 @@ The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 has the same co
 | Player files and `level.dat` saved on another thread | on |
 | Cheaper mob pathfinding (same results as Paper) | on |
 | Less work for the network threads: packets that no plugin acts on go past it, shortcuts for GrimAC 2.3.74, ViaVersion 5.13.2 and ProtocolLib 5.4.0 | on |
+| Fixes for slow spots on servers with a lot of Skript (2.17.1 and 2.17.2) | on |
+| Compiled Skript triggers (the same releases) | on |
 | Less memory in use, and memory given back when nobody is online | on |
 | Fewer long ticks when chunks load and when many players join or leave | on |
 
+What is still open is in [Compatibility](compatibility.md#known-and-open).
+
+## Repaired since the first release for 26.3
+
+The first release (`26.3-test.1`, 29 December 2026) has these faults. Whoever runs it should change to a newer one.
+
+- **Items and blocks could be there twice, or be lost,** when two things happened to the same one in the same moment, or when a plugin took it in just the wrong moment: mobs that pick up items, endermen that take a block, cushions, item frames, boats and carts that break, hives and composters that are taken away, falling sand, pressure plates, plants that grow, berries, sponges and suspicious sand.
+- **Who was killed or sent away by a plugin** could still pick up the item he stood on, hit somebody or be hit.
+- **Players could get stuck** "using an item" until they joined again, when an anticheat changed the same value in the same moment.
+- **Players could be thrown out** when a map that a plugin draws on was seen from several places at once, or for flying although they had landed, when the network threads were full.
+- **Packets could come in the wrong order** when a player was teleported between two ticks.
+- **Pistons** could stand still or go back without their block when a plugin changed a block in front of them.
+- **TNT cannons** shot too short, because their charges did not go off together.
+- **Two villagers** could own the same bed or the same workplace, and several animals on leads at one fence got a knot each.
+- **Mobs far away from all players** woke up less often than on Paper when there were many areas.
+- **A mob on a lead** in a crowd filled the log with errors.
+- **`/random` with a named sequence** gave other numbers than Paper when a function ran it in the middle of a tick.
+- The log no longer warns about `sun.misc.Unsafe` after the start, and the start line shows the time of the build.
+
+New since then: the faster ways for Skript 2.17.1 and 2.17.2.
+
 ## What is not there yet
 
-- **Faster ways for Skript.** The releases for 26.3, 2.17.1 and 2.17.2, are not known to Weft. They run unchanged, as on Paper. On 1.21.4 Weft knows 24 releases, up to 2.16.2.
 - **Measurements.** Nobody knows how much faster than Paper 26.3 it is.
-- **Tests with real players,** with clients of 26.3, on Windows, and over hours or days. [What was tested](compatibility.md#what-was-checked-with-263)
-- **Citizens, SkBee and others** that had no release for 26.3 at hand have not been tried.
+- **Tests with real players** and with real clients, on Windows, and with plugins that had no release for 26.3 at hand, such as Citizens and SkBee. [What was tested](compatibility.md#what-was-checked-with-263)
 
 ## What is different from Weft for older versions
 
 - **Java 25** is needed, as for Paper 26.3.
-- **New things of 26.3** (sulfur blocks, geysers and the like) work as on Paper, but are not made faster.
+- **New things of 26.3** (sulfur blocks, geysers and the like) work as on Paper. Most of them are not made faster.
 - **Shortcuts for plugins** are for exactly the plugin files named above. Other files, also newer ones of the same plugins, are left as they are.
 
 ## Other branches

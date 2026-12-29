@@ -25,7 +25,7 @@ With 4 or more processors, Weft ticks the world on several threads. They are at 
 | `-Dweft.threads=<n>` | This many helper threads beside the main thread. Default: 2 with 4 processors, 3 with 5 to 7, 5 with 8 or more |
 | `-Dweft.team.threads=<n>` | At most this many threads, the main thread included, work together on one crowded place. Default: 3 with 4 processors, otherwise 4 |
 
-- **It is meant for players who are spread out.** In one big fight with many plugins it brought little with other versions of Weft, and `one-thread=true` can be faster there. With 26.3 nobody has measured it.
+- **It is meant for players who are spread out.** In one big fight with many plugins it brought little with Weft for 1.21.4, and `one-thread=true` can be faster there. With 26.3 nobody has measured it.
 - **Plugin code stays on the main thread**, one listener at a time. While helpers are at work, listeners can hear the events of places far from each other in another order than on Paper. If a plugin behaves oddly, try `one-thread=true` first.
 - **If something goes wrong** on several threads, Weft says so in the console and goes on with one thread until the next restart. If a single mob or block throws an exception, Weft first looks for 100 ticks whether the same happens on one thread too, because then the threads are not the reason.
 
@@ -38,9 +38,13 @@ With 4 or more processors, Weft ticks the world on several threads. They are at 
 | `-Dweft.net.streamHandlers=<names>` | For handlers next to the socket that only count bytes: several packets may reach them in one buffer. If this helps, Weft names the handler in the log |
 | `-Dweft.via.pass=false` | Packets that need no translation go through ViaVersion again. Weft knows only version 5.13.2 |
 
-Weft uses as many network threads as half of the processors, at least 4 and at most 16, unless `netty-threads` in `spigot.yml` says another number than 4. With about 160 players or more on 8 processors, set it to 6 or more: with 4 threads, a test with Weft for 1.21.11 had packets that came seconds late.
+## Network threads
 
-## Long ticks and memory (on by default)
+Weft uses as many network threads as half of the processors, at least 4 and at most 16, unless `netty-threads` in `spigot.yml` says another number than 4. `/weft net` shows how busy they are and how long packets wait.
+
+In a fight of about 130 players or more on 8 processors, 4 threads were not enough, and packets waited for many seconds. In one try with `netty-threads` at 6 the wait was shorter but still several seconds, and the ticks took longer, probably because no processor was left. So raise it only if the machine has processors to spare. These tests were made with Weft for 1.21.11, whose code is the same there. When the threads are full, the log says so, at most once an hour.
+
+## Long ticks, memory and Skript (on by default)
 
 | Option | What it does |
 |---|---|
@@ -49,9 +53,10 @@ Weft uses as many network threads as half of the processors, at least 4 and at m
 | `-Dweft.saves.confirmlater=false` | The main thread waits again until the disk has confirmed each player file |
 | `-Dweft.chunkloader.pace=false` | Land far from the players comes at full speed again, even if ticks are long and at least 8 players wait for land |
 | `-Dweft.leave.queue=false` | All players who leave at once are handled in the same tick again |
-| `-Dweft.join.queue=false` | All players who are ready to join at once are let in in the same tick again, not one in each tick |
+| `-Dweft.join.queue=false` | All players who are ready to join at once are let in in the same tick again, not spread over several |
 | `-Dweft.gen.giveway.short=false` | World generation no longer steps back when the main thread lacks a processor |
 | `-Dweft.giveback=false` | No garbage collection to give memory back when nobody is online (30 seconds after the start, 2 minutes after the last player left). It only works if `-Xms` is smaller than `-Xmx` |
+| `-Dweft.skript=false` | Leaves Skript as it is. Weft knows 2.17.1 and 2.17.2, the releases for 26.3 |
 
 ## Checking
 
