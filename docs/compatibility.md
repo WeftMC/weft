@@ -30,9 +30,9 @@ On a Mac with 18 processors and Java 21, unless it says Linux. Weft ran with sev
 - **TNT cannons:** 18 shots of 32 charges, while other places were busy. All charges went off in the same tick in every shot, as on Paper, and the shots flew about as far (143, 138 and 134 blocks in three runs, on Paper 161, 135 and 133).
 - **A fixed fight with 21 plugins and 169 scripts** of Skript 2.14.3: the clients got the same 856 lines, and the 33,534 variables of the scripts were the same.
 
-**With 40 bots and all comparisons switched on,** a few minutes each: a town, players far apart, the Nether and the End, players who die, are sent elsewhere and fall out of the world, many things at once, a fight, and one thread. 12.4 billion comparisons, 3.8 billion of them with the code of this release, no crash, and never back to one thread. Two single comparisons differed, both with the code of this release, and both were looked into: the inner note of a resting item that it touches a wall, which is neither sent nor saved, and the list of who carries a map, asked while one of them died. Neither changes anything that a player sees.
+**With 40 bots and all comparisons switched on,** a few minutes each: a town, players far apart, the Nether and the End, players who die, are sent elsewhere and fall out of the world, many things at once, a fight, and one thread. 23.6 billion comparisons, no crash, and never back to one thread. With the code of this release and the build before none differed. With an earlier build, two single comparisons differed, and both were looked into: the inner note of a resting item that it touches a wall, which is neither sent nor saved, and the list of who carries a map, asked while one of them died. Neither changes anything that a player sees.
 
-**In a fight with 21 plugins and 169 scripts** the scripts counted all kills and deaths right: 40 bots for three minutes, and 100 bots for ten minutes with 1,228 kills. No marked item was there twice. 18 of 331 marked items were gone, each time because a script cancelled the drop of a player with a full inventory. That happens on Paper too.
+**In a fight with 21 plugins and 169 scripts** the scripts counted all kills and deaths right: 40 bots for three minutes, and 100 bots for ten minutes with 1,228 kills. No marked item was there twice. 18 of 331 marked items were gone, each time because a script cancelled the drop of a player with a full inventory. That happens on Paper too. With the build before this one 40 bots fought once more for three minutes: all 195 deaths in the arena were counted, and none of 140 marked items was there twice. 5 were gone, 4 of them in the same way. The fifth was on the mouse cursor of a player who died. Paper puts such an item back into the inventory after it has made the drops, and then empties the inventory.
 
 **Two at the same thing in the same moment, and plugins that take or change something in just the wrong moment.** These are the places where several threads could go wrong. The tests provoke them on purpose:
 
@@ -51,14 +51,19 @@ On a Mac with 18 processors and Java 21, unless it says Linux. Weft ran with sev
 | Armor stands, item frames, placed blocks, campfires, the same way | came back or too many: 0 of 3,567, 0 of 11,644, 0 of 225,344 and 0 of 6,339 |
 | Blocks that break or fall by themselves, 12 kinds | twice or lost: 0 |
 
+**A plugin that forbids or changes the trades of villagers** (`VillagerAcquireTradeEvent`) is asked about each trade, as on Paper. 120 villagers and 48 wandering traders, whom nobody had asked for their trades, were saved, unloaded and loaded with their land. Once each chunk was saved every 5 seconds, once every 5 minutes. A plugin that changes all trades, one that forbids them and one that reads blocks meanwhile were asked about all 168 each time, and no other trade was in the files after the stop. With 40 bots in a village, villagers without a job found one: at the stop 98 of them had trades, all from the plugin. The same with 40 bots who each sat in a boat with a farmer, who is saved with the player.
+
 **Skript:** see [below](#skript).
 
 **Worlds on the disk:**
 
-- A plugin moves, changes and takes away about 400 animals, items, boats and carts and 6,700 blocks for a minute, while land is unloaded and saved all the time and worlds come and go. Then the server stops, and a new start counts everything: nothing lost, nothing twice in three runs. With the process killed right after `save-all flush`, 11 things were missing that had been teleported in the last seconds, on Paper 17.
+- Land with chests and armor stands is unloaded and loaded again all the time, while the server saves it. With an earlier build, 40 of 6,734 chests had lost what was in them in one run and 42 of 6,650 in another, and 20 and 21 armor stands were gone. Since the repair nothing was lost in any run, with normal and with slowed processors, on Paper nothing in two. 7,784 chests and 3,892 armor stands were looked at in each of these.
+- A plugin moves, changes and takes away about 400 animals, items, boats and carts and 6,700 blocks for a minute, while land is unloaded and saved all the time and worlds come and go. Then the server stops, and a new start counts everything: nothing twice in nine runs with the build before this one, and nothing lost in eight of them. In the other one, 1 of 400 was not found, a pig that had been teleported 6 ticks before the stop. Most likely that was the test: it did not open land that was never generated, and could overlook what had been sent there, on Paper too. It opens such land now, and nothing was lost in three runs since. In another test 900 pigs were teleported in the last 10 ticks before a stop, 300 of them to such land, and all were there after the new start. With the process killed right after `save-all flush`, 11 things were missing that had been teleported in the last seconds, on Paper 17.
+- 3,072 numbered items, cows and armor stands and 384 chests stood at the borders of 384 chunks. These were unloaded and loaded again up to 32 times each, while a plugin loaded other land all the time. Then the server stopped in the middle of it, and a new start counted. In two runs with the build before this one everything was there once, nothing lost, nothing twice.
+- **A plugin that loads very many chunks without a break,** with 3 GB of memory, for 30 to 90 seconds each: 500 chunks in every tick, new land and land that exists already with 50 on the way at a time, the same with 200, and a plugin that asks again and again whether a chunk exists. Before the repair up to 293,000 chunks waited to be unloaded, the memory was full, and the server went down to 3 ticks per second. Now it stays at 20. At most 40,500 chunks waited, on Paper 9,500, and at most 1.8 GB were in use after a garbage collection, on Paper 1.2 GB.
 - 96 pieces of data that plugins keep in worlds, chunks and things, and 6,244 points of interest (beds, workplaces, bells): as on Paper after a stop and after a kill.
 - Worlds of 1.20.1 and 1.21.4 opened by both: the same, apart from a few blocks of water, lava and plants that also differ between two runs of Paper. A world made by Weft 1.21.4 looked the same to Weft and to Paper.
-- A world of the build before was opened by this one and then by Paper: chests, signs, spawners, animals, scores, boss bars and the world border were as before.
+- A world of an earlier build was opened by the build before this one and then by Paper: chests, signs, spawners, animals, scores, boss bars and the world border were as before.
 - Starts with a new world, with `one-thread=true` and with `-Dweft.all=false`: no errors.
 
 **On Linux** with 8 virtual processors, an earlier build, the bots on the same machine:
@@ -70,13 +75,19 @@ On a Mac with 18 processors and Java 21, unless it says Linux. Weft ran with sev
 - 40 bots with all comparisons on, in a fight and in a town: 4.3 billion comparisons. One differed, in a check that counts how often helper threads are woken. The check was wrong and is repaired.
 - 100 bots joined within 20 seconds and left at once, three times: nobody was left over.
 
-**Weft's own tests:** 482 tests with the default settings, with all comparisons, and with one thread. None failed. Tests of something that is switched off stand aside: 1 with the default settings, 7 with all comparisons, 32 with one thread.
+**Weft's own tests:** 513 tests with the default settings, with all comparisons, and with one thread. One test, about how fast a waiting thread wakes up, failed once while the machine had far too much to do, and passed in 6 repeats. No other failed. Tests of something that is switched off stand aside: 1 with the default settings, 7 with all comparisons, 55 with one thread.
 
 ### Which build
 
-With the code of this release: the world state, what clients get, the town, the Nether and the End and the many things at once with 40 bots, the starts, the world of the build before, beds and workplaces, leads, players and mobs that pick something up, pistons, and Weft's own tests. After these runs only one thing was changed: how often the log says that the network threads are full.
+With the code of this release: villagers and their trades, 40 bots in a village, in boats and far apart, land that is saved while it is unloaded, starts, and Weft's own tests.
 
-With the build right before the last repair, which was about pistons: the other runs with 40 bots, TNT cannons, maps, endermen, foxes and the other rows about two at the same thing.
+With the build before: 40 bots in a town, far apart, in the Nether and the End and in a fight with 21 plugins and 169 scripts, the starts, the world of an earlier build, moving things while land is unloaded, and the chunk borders. After that two things were changed: a villager who has no trades yet gets them while his chunk is saved, as on Paper, and Weft reads a list of Skript again if it changes meanwhile.
+
+With an earlier one: the plugin that loads very many chunks. After that only the saving of a chunk and of a player was changed.
+
+With the one before that: the world state, what clients get, the many things at once with 40 bots, beds and workplaces, leads, players and mobs that pick something up, and pistons. After these runs three more things were changed: how often the log says that the network threads are full, how many chunks are unloaded in a tick when very many wait, and that a chunk that has just been loaded waits until its area has finished its turn, also while the main thread waits for a chunk of another world.
+
+With a still earlier one, which did not have the repair about pistons yet: the other runs with 40 bots, TNT cannons, maps, endermen, foxes and the other rows about two at the same thing.
 
 Everything else was made with earlier builds of 28 and 29 December. Nearly all that was changed since then are repairs.
 
@@ -117,7 +128,9 @@ Other files, also newer ones of the same plugins, get no shortcuts and are left 
 
 ## Known and open
 
-- **Very big fights:** with more than about 130 players in one fight on 8 processors, the network threads are full. The ticks go on, but packets wait, up to 25 seconds in a test, players who have died can respawn late, and some lose the connection. In the same test some were also kicked for flying, because their landing waited too. That is repaired, but the repair was tried on a server only with Weft for 1.21.4 and a network thread that was held up on purpose, not in such a fight. `/weft net` shows how long packets wait. More about it in [Options](options.md#network-threads).
+- **Repaired in this build:** chests could lose what was in them, and armor stands and other entities could be gone, when the server saved a piece of land at the moment in which it was unloaded.
+- **Repaired in this build:** a plugin that loads very many chunks without a break, for example to draw a map of a whole world, could fill the server's memory until the server was very slow, because land that nobody needed any more was unloaded too slowly.
+- **Very big fights with many items on the ground:** then the network threads can be full. What counts is players times items, not the number of players alone, because the server sends every item to everybody near it. It was seen with 130 to 160 players in one fight on 8 processors. The ticks go on, but packets wait, up to 25 seconds in a test, players who have died can respawn late, and some lose the connection. With Weft for 1.21.4, which sends items in the same way, it was over within half a minute when the items were cleared. More network threads (`netty-threads` in `spigot.yml`) only help if the machine has processors to spare. In the same test some were also kicked for flying, because their landing waited too. That is repaired, but the repair was tried on a server only with Weft for 1.21.4 and a network thread that was held up on purpose, not in such a fight. `/weft net` shows how long packets wait. More about it in [Options](options.md#network-threads).
 - **A plugin that replaces a block in the event about that same block,** for example farmland that a mob tramples: the block of the plugin stays. Paper writes its own over it. Only with several tick threads.
 - **Mobs far from all players** wake up for a moment now and then. If a world is split into many areas, they may do that a little less often than on Paper. With Weft for 1.21.4 it was up to 17 % less for mobs that move, and up to a third less for mobs that stand still. It was not counted with 1.21.11.
 - **Somebody who really flies** and also fills his network thread is thrown out up to 30 seconds later than on Paper.
@@ -136,7 +149,7 @@ Other files, also newer ones of the same plugins, get no shortcuts and are left 
 - The internal numbers of entities (`getEntityId`) are handed out in blocks of 16 for each area, so they do not simply count up.
 - After a respawn or a far teleport the first chunks arrive 1 to 3 ticks earlier than on Paper.
 - If a plugin edits chunk data directly through server internals, random ticks may notice the changed blocks a few seconds late.
-- If the disk cannot keep up, Weft saves chunks a little later. A villager without offers draws them when it is saved, so with the same seed the offers can differ from Paper's. `-Dweft.savegate=false` turns it off.
+- If very many chunks are no longer needed at once, or the disk cannot keep up, Weft unloads and saves them a little later than Paper. A villager without offers draws them when it is saved, so with the same seed the offers can differ from Paper's. `-Dweft.savegate=false` turns this off.
 - If a mob throws an exception while several threads tick, it stays in the world at first, and Weft ticks on one thread for 5 seconds to look whether it happens there too. Paper removes it at once.
 - Between two ticks, what others look and sound like (arm swings, sounds, particles, block cracks) can arrive up to about 25 ms later than on Paper, up to 50 ms when a network thread is nearly full. The order of the packets stays the same, and answers to a player's own actions are not held back.
 - The locator bar is brought up to date once in a tick, not after each step of a move. The last position is the same.

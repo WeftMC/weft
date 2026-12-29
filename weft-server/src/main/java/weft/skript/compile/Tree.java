@@ -1,14 +1,17 @@
 package weft.skript.compile;
 
+import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import weft.skript.line.Line;
 import weft.skript.line.Releases;
@@ -163,13 +166,11 @@ final class Tree {
             return;
         }
         if (target instanceof final Collection<?> collection) {
-            new ArrayList<>(collection).forEach(to);
+            whole(collection).forEach(to);
             return;
         }
         if (target instanceof final Map<?, ?> map) {
-            final List<Object> all = new ArrayList<>(map.keySet());
-            all.addAll(map.values());
-            all.forEach(to);
+            whole(map).forEach(to);
             return;
         }
         for (Class<?> type = target.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
@@ -191,6 +192,74 @@ final class Tree {
                 }
             }
         }
+    }
+
+    /** So often, with a millisecond in between, a list or a map is read that the server thread changes meanwhile. */
+    private static final int READINGS = 40;
+
+    /**
+     * What is in a collection, or the keys and then the values of a map. The server thread may change it at the same time: a property of Skript puts the class of a value into its map when it meets it for the first time. So
+     * it is read until two readings are the same and as long as they should be. Nobody waits for this thread but the next trigger.
+     */
+    static List<Object> whole(final Object target) {
+        List<Object> last = null;
+        RuntimeException changed = null;
+        for (int i = 0; i < READINGS; ++i) {
+            if (i != 0) {
+                LockSupport.parkNanos(1_000_000L);
+            }
+            try {
+                final List<Object> first = read(target);
+                VarHandle.fullFence();
+                last = read(target);
+                if (isSame(first, last)) {
+                    return last;
+                }
+            } catch (final RuntimeException e) { // what comes of it depends on the moment: there are more or fewer than it says, or a place that is still empty
+                changed = e;
+            }
+        }
+        if (last != null) { // it is made anew each time, or changes all the time and can be read all the same
+            return last;
+        }
+        throw changed;
+    }
+
+    private static List<Object> read(final Object target) {
+        final List<Object> all = new ArrayList<>();
+        final int size;
+        if (target instanceof final Map<?, ?> map) {
+            final List<Object> values = new ArrayList<>();
+            for (final Map.Entry<?, ?> entry : map.entrySet()) {
+                all.add(entry.getKey());
+                values.add(entry.getValue());
+            }
+            all.addAll(values);
+            size = 2 * map.size();
+        } else {
+            final Collection<?> collection = (Collection<?>) target;
+            for (final Object part : collection) {
+                all.add(part);
+            }
+            size = collection.size();
+        }
+        if (all.size() != size) {
+            throw new ConcurrentModificationException(all.size() + " of " + size + " in " + target.getClass().getName());
+        }
+        return all;
+    }
+
+    private static boolean isSame(final List<Object> first, final List<Object> second) {
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int i = 0; i < first.size(); ++i) {
+            final Object one = first.get(i), other = second.get(i);
+            if (one != other && !(one instanceof Number && one.equals(other))) { // a map of numbers makes them anew
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

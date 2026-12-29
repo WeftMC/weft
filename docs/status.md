@@ -4,7 +4,7 @@ This is Weft for Minecraft 1.21.11, made from Paper 1.21.11 build 133. Each vers
 
 ## What is in it
 
-The optimizations of Weft for 1.21.4, as far as 1.21.11 does not do the same by itself, with all repairs that were known on 29 December 2026.
+The optimizations of Weft for 1.21.4, as far as 1.21.11 does not do the same by itself, with all repairs that were known on 30 December 2026.
 
 | Feature | Default |
 |---|---|

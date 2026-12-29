@@ -698,6 +698,7 @@ turn	weft/text/LegacyText$Writer	*	of one call
 safe	weft/save/Unchanged	diskFailed	volatile, goes from false to true once and stays
 tool	weft/save/Unchanged	FILES	only with -Dweft.verify, a map for several threads
 main	weft/save/SaveFlow	nanosPerChunk|lastBytes|lastMove	only the unloads of the server thread ask and tell
+main	weft/save/SaveFlow$Queue	*	the chunks of one level that wait for their unload: only the unloads of the server thread ask and tell
 turn	weft/save/SaveFlow$Load	before	set under the lock of the table with the tasks of the file, read by the one who ends the task, after he took it out of the table
 turn	weft/save/SaveFlow$Load	packer|pack	of the thread that makes the NBT. Others compare packer with themselves and never find themselves
 turn	weft/save/SaveFlow$Pack	*	filled by who schedules the save, handed over by the queue of the executor, emptied by the one thread that runs it

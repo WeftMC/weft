@@ -8,3 +8,11 @@
          this.tradingPlayer = player;
      }
  
+@@ -186,6 +_,7 @@
+     protected void addAdditionalSaveData(ValueOutput output) {
+         super.addAdditionalSaveData(output);
+         if (!this.level().isClientSide()) {
++            if (this.offers == null) weft.save.WholeSave.beforeMaking(); // Weft - areas - he gets his trades here and plugins hear of it: the server thread does that, and the whole save with it
+             MerchantOffers offers = this.getOffers();
+             if (!offers.isEmpty()) {
+                 output.store("Offers", MerchantOffers.CODEC, offers);

@@ -196,12 +196,62 @@ public final class SaveFlow {
     }
 
     /**
+     * The chunks of one level that wait for their unload. When players leave they become many at once and then fewer, and the time for them stays what it is. But if they do not become fewer, for example
+     * because a plugin loads one chunk after the other or asks for hundreds in each tick, more go in each tick, up to what Paper does: else they would fill the heap in the end. Main thread only.
+     */
+    public static final class Queue {
+
+        /** After so many ticks in which they have not become fewer twice as many go as the time and the disk allow. */
+        private static final double GREW = 50.0;
+        /** They become fewer if one of so many goes in each tick, so that half of them are gone after 22 seconds. */
+        private static final double FALLS = 640.0;
+        /** So long it is not said that they do not become fewer, only because no more have come. */
+        private static final int LONG = 100;
+
+        /** So many wait if they become fewer as slowly as that. Chunks come in bursts: in most ticks fewer wait than in the one before, also while they become more and more. */
+        private double most;
+        /** Ticks since so many or more have waited. */
+        private int since;
+        private int grew;
+
+        /** Nobody waits. */
+        public void empty() {
+            this.most = 0.0;
+            this.since = 0;
+            this.grew = 0;
+        }
+
+        /** How many times as much as usual may be done in this tick. */
+        private double times(final int waiting, final int paper) {
+            final double usual = Math.min(TICK_NANOS / nanosPerChunk, (double)(MOST / CHUNK));
+            ++this.since;
+            if (usual >= paper) {
+                this.grew = Math.max(0, this.grew - 1);
+            }
+            if (waiting >= this.most) {
+                if (this.most > 0.0 && usual * (1.0 + this.grew / GREW) < paper) { // more than Paper does would not help
+                    this.grew += Math.min(this.since, LONG);
+                }
+                this.most = waiting;
+                this.since = 0;
+            } else {
+                this.most -= this.most / FALLS;
+                if (this.since > LONG) {
+                    this.grew = Math.max(0, this.grew - 1);
+                }
+            }
+            return 1.0 + this.grew / GREW;
+        }
+    }
+
+    /**
      * How many chunks are unloaded in this tick.
      *
+     * @param waiting how many wait
      * @param paper what Paper does: a part of those that wait (5 %), and at least some
      * @param least how many Paper unloads at least, by its config (50): here too, however long that takes
      */
-    public static int unloads(final int paper, final int least) {
+    public static int unloads(final Queue queue, final int waiting, final int paper, final int least) {
         if (!GATE.on()) {
             return paper;
         }
@@ -209,8 +259,9 @@ public final class SaveFlow {
         if (bytes < MOST) {
             lastBytes = bytes;
             lastMove = 0L;
-            final int inTime = Math.max(Math.max(1, least), (int)Math.min(paper, TICK_NANOS / nanosPerChunk)); // never none, or the time per chunk would stay as it is for ever
-            return (int)Math.min(Math.min(paper, inTime), 1L + (MOST - bytes) / CHUNK);
+            final double times = queue.times(waiting, paper);
+            final int inTime = Math.max(Math.max(1, least), (int)Math.min(paper, TICK_NANOS * times / nanosPerChunk)); // never none, or the time per chunk would stay as it is for ever
+            return (int)Math.min(Math.min(paper, inTime), 1L + (long)((MOST - bytes) / CHUNK * times)); // the bytes are looked at again after each group of chunks, see full()
         }
         // the disk is behind
         final long now = System.nanoTime();

@@ -3,11 +3,15 @@ package weft.save;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SaveFlowTest {
 
@@ -33,41 +37,96 @@ class SaveFlowTest {
 
     @Test
     void noUnloadsWhileTooMuchIsOnTheWay() {
+        assumeTrue(weft.Switch.of("savegate", true).on());
         final List<SaveFlow.Load> loads = new ArrayList<>();
         SaveFlow.unloaded(1000, 1_000_000L); // quick ones
         int last = Integer.MAX_VALUE;
         while (!SaveFlow.full()) {
-            final int now = SaveFlow.unloads(1500, 50);
+            final int now = unloads(1500, 50);
             assertTrue(now > 0 && now <= last);
             last = now;
             loads.add(SaveFlow.load(tag(1 << 20)));
         }
         assertTrue(SaveFlow.bytes() <= SaveFlow.MOST + (2 << 20));
-        assertEquals(0, SaveFlow.unloads(1500, 50));
+        assertEquals(0, unloads(1500, 50));
         SaveFlow.Load.gone(loads.removeLast());
         assertFalse(SaveFlow.full());
-        assertTrue(SaveFlow.unloads(1500, 50) > 0);
+        assertTrue(unloads(1500, 50) > 0);
         loads.forEach(SaveFlow.Load::gone);
     }
 
     @Test
     void asManyAsThereIsTimeFor() {
+        assumeTrue(weft.Switch.of("savegate", true).on());
         for (int i = 0; i < 40; ++i) {
             SaveFlow.unloaded(1000, 1000L * 1_000_000L); // 1 ms for each
         }
-        assertEquals(50, SaveFlow.unloads(1500, 50), "what Paper does at least");
-        assertEquals(20, SaveFlow.unloads(20, 50));
-        assertEquals(300, SaveFlow.unloads(1500, 300), "as the configuration says");
+        assertEquals(50, unloads(1500, 50), "what Paper does at least");
+        assertEquals(20, unloads(20, 50));
+        assertEquals(300, unloads(1500, 300), "as the configuration says");
         for (int i = 0; i < 40; ++i) {
             SaveFlow.unloaded(1000, 1000L * 20_000_000L); // longer than there is time in a tick
         }
-        assertEquals(1, SaveFlow.unloads(1500, 0));
-        assertEquals(0, SaveFlow.unloads(0, 0));
+        assertEquals(1, unloads(1500, 0));
+        assertEquals(0, unloads(0, 0));
         for (int i = 0; i < 40; ++i) {
             SaveFlow.unloaded(1000, 1000L * 20_000L);
         }
-        final int now = SaveFlow.unloads(1500, 50);
+        final int now = unloads(1500, 50);
         assertTrue(now > 100 && now < 400, () -> now + " chunks of 20 microseconds in 5 ms");
+    }
+
+    private static int unloads(final int paper, final int least) {
+        return SaveFlow.unloads(new SaveFlow.Queue(), paper * 20, paper, least);
+    }
+
+    /** What one tick after the other does with a queue that so many chunks come into, always so many ticks' worth at once, 50 microseconds for each that goes. */
+    private static int waiting(final SaveFlow.Queue queue, int waiting, final int come, final int burst, final int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            waiting += i % burst == 0 ? come * burst : 0;
+            if (waiting == 0) {
+                queue.empty();
+                continue;
+            }
+            waiting -= Math.min(waiting, SaveFlow.unloads(queue, waiting, Math.max(50, waiting / 20), 50));
+        }
+        return waiting;
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 8, 30}) // one after the other, and in bursts: then fewer wait in most ticks than in the one before
+    void asManyGoAsComeInTheLongRun(final int burst) {
+        assumeTrue(weft.Switch.of("savegate", true).on());
+        for (int i = 0; i < 40; ++i) {
+            SaveFlow.unloaded(1000, 1000L * 50_000L);
+        }
+        final SaveFlow.Queue queue = new SaveFlow.Queue();
+        final int soon = waiting(queue, 0, 400, burst, 1_000); // 100 of them in 5 ms
+        final int late = waiting(queue, soon, 400, burst, 20_000);
+        assertTrue(soon < 25_000 && late < 25_000, () -> soon + " chunks wait after 1000 ticks, " + late + " after 21000"); // 8000 with what Paper does
+        assertEquals(0, waiting(queue, late, 0, 1, 5_000), "none is left when no more come");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 103", "60, 230"}) // Paper: 2205 in the first tick
+    void whoLeavesDoesNotTakeMuchMoreTime(final int ticks, final int most) {
+        assumeTrue(weft.Switch.of("savegate", true).on());
+        for (int i = 0; i < 40; ++i) {
+            SaveFlow.unloaded(1000, 1000L * 50_000L);
+        }
+        final SaveFlow.Queue queue = new SaveFlow.Queue();
+        int waiting = 0;
+        for (int i = 0; i < 1_500; ++i) {
+            waiting += i < ticks ? 44_100 / ticks : 0; // the land of a hundred players
+            if (waiting == 0) {
+                return;
+            }
+            final int now = SaveFlow.unloads(queue, waiting, Math.max(50, waiting / 20), 50);
+            assertTrue(now <= most, () -> now + " chunks in a tick");
+            waiting -= Math.min(waiting, now);
+        }
+        final int left = waiting;
+        assertEquals(0, left, "after 75 seconds");
     }
 
     @Test
