@@ -1,6 +1,6 @@
 # Benchmarks
 
-All numbers were measured with bots, at night with many mobs. There is no controlled measurement yet on a server with many real players. Two values are two runs. Unless a table says otherwise, the main tick ran on one thread, which was the default up to beta 3. The large comparison with Paper, Folia and Leaf was made with the first beta. What changed since then is in the next sections. **Beta 5 has not been measured**, the newest numbers are from beta 4 and from test builds after it.
+All numbers were measured with bots, at night with many mobs. There is no controlled measurement yet on a server with many real players. Two values are two runs. Unless a table says otherwise, the main tick ran on one thread, which was the default up to beta 3. The large comparison with Paper, Folia and Leaf was made with the first beta. What changed since then is in the next sections. **Beta 5 and build 6 have not been measured**, the newest numbers are from beta 4 and from test builds after it.
 
 ## Numbers in the video
 
