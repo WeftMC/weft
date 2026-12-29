@@ -6,12 +6,19 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.SharedConstants;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Leashable;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.entity.vehicle.boat.Boat;
@@ -127,6 +134,56 @@ class CardsTest {
         list.add(owner);
         cards.isAsBefore();
         assertTrue(!plan.follow(2, 1) || CardPlan.missedBy(plan, 2) == 0);
+    }
+
+    /** The thread that makes the plan ahead is none of those that tick: asking the level for the holder of a lead is an error there, and with a mob on a lead no plan was made ahead any more. */
+    @Test
+    void aThreadThatPlansDoesNotAskTheLevelWhoHoldsALead() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
+        final ServerLevel level = Mockito.mock(ServerLevel.class);
+        Mockito.when(level.getEntity(Mockito.anyInt())).thenThrow(new IllegalStateException("asked on another thread"));
+        final Cow cow = entity(level, Cow.class, EntityTypes.COW);
+        final SynchedEntityData data = Mockito.mock(SynchedEntityData.class);
+        Mockito.when(data.get(Mockito.any())).thenReturn(10.0F); // the health
+        Unsafely.set(Entity.class, "entityData", cow, data);
+        cow.setId(1);
+        Unsafely.set(Mob.class, "goalSelector", cow, new GoalSelector());
+        Unsafely.set(Mob.class, "targetSelector", cow, new GoalSelector());
+        Unsafely.set(LivingEntity.class, "brain", cow, Mockito.mock(Brain.class));
+        final ItemEntity holder = entity(level, ItemEntity.class, EntityTypes.ITEM); // too far away to be found by looking around
+        final AABB far = new AABB(500.0, 0.0, 500.0, 500.25, 0.25, 500.25);
+        Unsafely.set(Entity.class, "bb", holder, far);
+        Unsafely.set(Entity.class, "position", holder, far.getCenter());
+        final Leashable.LeashData lead = Unsafely.allocate(Leashable.LeashData.class);
+        lead.setLeashHolder(holder);
+        cow.setLeashData(lead);
+        final IteratorSafeOrderedReferenceSet<Entity> list = new IteratorSafeOrderedReferenceSet<>();
+        list.add(holder);
+        list.add(cow);
+        final Cards cards = new Cards(list);
+        cards.update();
+        final CardPlan plan = new CardPlan();
+        final AtomicReference<Throwable> thrown = new AtomicReference<>();
+        final Thread plans = new Thread(() -> {
+            try {
+                final Member member = new Member(0);
+                plan.prepare(cards, 2, 1, 1.0);
+                plan.enter(member);
+                for (int piece = 0; piece < plan.pieceCount; ++piece) {
+                    plan.use(piece);
+                }
+                plan.link(member, 1);
+            } catch (final Throwable t) {
+                thrown.set(t);
+            }
+        }, "test plan");
+        plans.start();
+        plans.join();
+        if (thrown.get() != null) {
+            throw new AssertionError(thrown.get());
+        }
+        assertEquals(0, plan.waits[0]);
+        assertEquals(1, plan.waits[1], "the cow waits for whoever holds it");
     }
 
     /** Two that come together, one on the other, are one for the plan: whoever reaches the rider waits for those who reach the vehicle. */

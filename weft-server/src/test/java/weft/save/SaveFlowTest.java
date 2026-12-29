@@ -3,6 +3,7 @@ package weft.save;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,7 @@ class SaveFlowTest {
 
     @Test
     void noUnloadsWhileTooMuchIsOnTheWay() {
+        assumeTrue(weft.Switch.of("savegate", true).on());
         final List<SaveFlow.Load> loads = new ArrayList<>();
         SaveFlow.unloaded(1000, 1_000_000L); // quick ones
         int last = Integer.MAX_VALUE;
@@ -52,6 +54,7 @@ class SaveFlowTest {
 
     @Test
     void asManyAsThereIsTimeFor() {
+        assumeTrue(weft.Switch.of("savegate", true).on());
         for (int i = 0; i < 40; ++i) {
             SaveFlow.unloaded(1000, 1000L * 1_000_000L); // 1 ms for each
         }

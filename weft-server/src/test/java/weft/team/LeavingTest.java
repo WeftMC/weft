@@ -41,6 +41,7 @@ class LeavingTest {
 
     @Test
     void whoGoesElsewhereInHisTurnIsSeenThereAfterTheBlockEntities() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final AtomicReference<Throwable> thrown = new AtomicReference<>();
         final Thread main = new TickThread(() -> {
             try {

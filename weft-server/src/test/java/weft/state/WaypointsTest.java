@@ -61,7 +61,6 @@ class WaypointsTest {
         assertEquals(4, order.size());
     }
 
-    /** The server thread handles many packets of somebody who moves: all others are looked at once, at the end, and he is where he is then. */
     /** The check finds who still has an old place, and says nothing if only the kind of the connection is another one after the next move, as in Paper. */
     @Test
     void anOldPlaceIsFound() {
@@ -77,13 +76,37 @@ class WaypointsTest {
         manager.addPlayer(other);
         manager.trackWaypoint(shown);
         when(connection.isBroken()).thenReturn(true);
-        assertNull(manager.weft$stale(shown));
+        assertNull(manager.weft$stale(shown, false));
         when(connection.distanceChessboard()).thenReturn(1);
-        assertNotNull(manager.weft$stale(shown));
-        assertNotNull(manager.weft$stale(other));
-        assertNull(manager.weft$stale(mock(WaypointTransmitter.class)), "that is somebody else");
+        assertNotNull(manager.weft$stale(shown, false));
+        assertNotNull(manager.weft$stale(other, true));
+        assertNull(manager.weft$stale(mock(WaypointTransmitter.class), false), "that is somebody else");
     }
 
+    /** Whoever looks round without a step writes only what he sees himself. Somebody who has been teleported in the tick in which he joined still has an old place of him then, as in Paper: that is no fault of the notes. */
+    @Test
+    void whoOnlyLooksRoundSaysNothingAboutHisPlaceForOthers() {
+        final ServerLevel level = mock(ServerLevel.class);
+        final GameRules rules = mock(GameRules.class);
+        when(level.getGameRules()).thenReturn(rules);
+        when(rules.get(GameRules.LOCATOR_BAR)).thenReturn(true);
+        final ServerWaypointManager manager = new ServerWaypointManager(level);
+        final ServerPlayer looks = mock(ServerPlayer.class);
+        final ServerPlayer joins = mock(ServerPlayer.class);
+        final WaypointTransmitter.ChunkConnection old = mock(WaypointTransmitter.ChunkConnection.class);
+        when(looks.makeWaypointConnectionWith(joins)).thenReturn(java.util.Optional.of(old));
+        when(joins.makeWaypointConnectionWith(looks)).thenReturn(java.util.Optional.empty());
+        when(looks.isTransmittingWaypoint()).thenReturn(true);
+        manager.addPlayer(looks);
+        manager.addPlayer(joins);
+        when(old.distanceChessboard()).thenReturn(1); // he is somewhere else now, and has not told the bar
+        manager.updatePlayer(looks);
+        assertNull(manager.weft$stale(looks, true));
+        assertNotNull(manager.weft$stale(joins, true));
+        assertNotNull(manager.weft$stale(looks, false), "if he had moved, that would have been a fault");
+    }
+
+    /** The server thread handles many packets of somebody who moves: all others are looked at once, at the end, and he is where he is then. */
     @Test
     void manyPacketsOfOneWhoMoves() {
         assumeTrue(weft.Switch.of("waypoints.once", true).on());

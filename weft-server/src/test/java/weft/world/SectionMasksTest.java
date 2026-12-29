@@ -112,6 +112,7 @@ class SectionMasksTest {
     /** The biomes of each chunk ask the registry for its numbers again. */
     @Test
     void containersOfHoldersShareToo() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("onevalue", true).on()); // with -Dweft.all=false there is nothing to see
         final net.minecraft.core.Registry<Block> registry = net.minecraft.core.registries.BuiltInRegistries.BLOCK;
         final Object first = new PalettedContainer<>(Blocks.STONE.builtInRegistryHolder(), Strategy.createForBiomes(registry.asHolderIdMap()), null).data;
         assertSame(first, new PalettedContainer<>(Blocks.STONE.builtInRegistryHolder(), Strategy.createForBiomes(registry.asHolderIdMap()), null).data);

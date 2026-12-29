@@ -36,6 +36,7 @@ class EnchantmentKindsTest {
 
     @Test
     void whatIsNotedIsWhatTheEnchantmentsHave() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Random random = new Random(3);
         boolean some = false;
         for (int round = 0; round < 3000; ++round) {

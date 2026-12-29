@@ -61,6 +61,7 @@ class CollectorTest {
 
     @Test
     void sameBytes() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final SplittableRandom random = new SplittableRandom(5L);
         final EmbeddedChannel collects = channel(true);
         final EmbeddedChannel plain = channel(false);

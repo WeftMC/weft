@@ -22,6 +22,7 @@ class LoaderTablesTest {
 
     @Test
     void queueGivesTheSameOrder() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("chunkloader.nearest", true).on()); // with -Dweft.all=false there is nothing to see
         final Random random = new Random(5L);
         final int[] center = new int[2];
         final NearestChunks.Distance distance = chunk -> Math.abs(CoordinateUtils.getChunkX(chunk) - center[0]) + Math.abs(CoordinateUtils.getChunkZ(chunk) - center[1]);

@@ -314,6 +314,7 @@ safe	weft/net/Handlers	REPORTED	a set for several threads
 tool	weft/net/ChunkAudience	logged	counts in the verify mode
 area	weft/net/ChunkAudience|weft/net/ChunkAudience$*	*	of one chunk: whoever runs its area. Where a player of another area sees the chunk nothing is remembered
 area	weft/net/ClientTicks	*	of one player: whoever runs his area, and the server thread between ticks. What the network thread counts is atomic
+area	weft/net/LateFlying	ticks	of one player: whoever has the turn of his connection, as Paper's aboveGroundTickCount beside it
 safe	weft/net/LoopQueue	*	a queue for many writers and one reader; consumer is for a test, waited belongs to the event loop, single is only ever set to true
 safe	weft/net/MainWaker	state	read and written with fences, first announced and then looked again
 main	weft/net/MainWaker	handledMoves|watch	between ticks
@@ -390,6 +391,7 @@ start	CrudeIncrementalIntIdentityHashBiMap|Schedule	*	filled while the server st
 area	net/minecraft/world/level/pathfinder/PathTypeCache	*	one for each area, see AreaState
 area	net/minecraft/world/level/pathfinder/*	*	belongs to the navigation of a mob. A path is only read by others for debugging
 area	FlowingFluid$SpreadContext	*	made by a turn for itself
+turn	FlowingFluid$weft$Around	*	made for one spread of water or lava. The server thread uses it while the area waits (weft.lane.Lane.action), otherwise only the area does
 area	weft/ai/NavIndex	*	each area has its own (AreaState.navigations), filled at the front. The one of the level is empty while they run, apart from mobs in no area
 safe	weft/ai/MemoryBits|weft/ai/BrainPlan	created|BY_INDEX|LAYOUTS	a new entry is made under a lock and never changed
 safe	weft/ai/GoalCheck|weft/ai/GoalRules	UNKNOWN|RULES	a set for several threads; the rules are filled when the class is loaded
@@ -659,22 +661,23 @@ safe	weft/skript/Name	*	only used under Skript's lock for global variables. Seve
 safe	weft/skript/Names	names	a ConcurrentHashMap
 locked	weft/skript/PerClass	USED|slots	under the lock of USED
 safe	weft/skript/PerClass$Slot	value	two who ask at the same time work out the same. Lists and arrays are written with a release, the rest has only final fields
-turn	weft/skript/code/*ScriptFunction	returnValueSet|returnValues|returnKeys	of Skript: a ThreadLocal
-safe	weft/skript/code/*VariableString	weft$names	volatile, the same names whoever makes them
-safe	weft/skript/code/*SerializedVariable	weft$raw	written before the change goes into the queue of the thread that saves
-safe	weft/skript/code/*FlatFileStorage	weft$closed	volatile, and asked under Skript's lock for the file whether it still is the writer that is there
-safe	weft/skript/code/*Variables	localVariables|changeQueue|saveQueue	of Skript: collections for several threads. The queue of changes and the last change by name change together under the lock of weft$lastChange
-locked	weft/skript/code/*VariablesMap	*	the global one under Skript's lock for global variables; the one of an event belongs to the thread that runs its triggers
-safe	weft/skript/code/*Yggdrasil	weft$serializable	see PerClass
-safe	weft/skript/code/*Arithmetics|weft/skript/code/*Comparators|weft/skript/code/*Converters	*	PerTypes: arrays that are replaced under a lock and written with a release; weft$byLeft is volatile
-safe	weft/skript/code/*ArithmeticChain|weft/skript/code/*EventValueExpression|weft/skript/code/*PropertyBaseExpression|weft/skript/code/*PropCondContains	weft$last|weft$types	the last answer in an object with final fields, which also says for what it was given: a thread that finds another one asks again
-safe	weft/skript/code/*VariableString	weft$sent	the same, see Letters$Filled
-safe	weft/skript/code/*Trigger	weft$code	written with a release by the thread that compiles. Code has only final fields
-safe	weft/skript/code/*Trigger	weft$runs|weft$nanos	only the server thread counts (Code.isMain). weft$again may lose a run or two, then the trigger is compiled a little later
-safe	weft/skript/code/*Trigger	weft$numbers|weft$texts|weft$looked	found once in what Skript has registered. Whoever still sees null does it in Skript's way
-safe	weft/skript/code/*Classes	weft$usual|weft$ownText|weft$ownIds	an answer about types that Skript registers before it reads its scripts. Whoever still sees false asks once more
-start	weft/skript/code/*ChatMessages	weft$codes	addons register their codes while they start
-main	weft/skript/code/*SecLoop|weft/skript/code/*LoopSection	current|iteratorMap|previous|nextValue|currentLoopCounter|weft$run	only compiled code comes here, and that runs on the server thread alone. The maps are Skript's own
+turn	weft/skript/code*ScriptFunction	returnValueSet|returnValues|returnKeys	of Skript: a ThreadLocal
+safe	weft/skript/code*VariableString	weft$names	volatile, the same names whoever makes them
+safe	weft/skript/code*SerializedVariable	weft$raw	written before the change goes into the queue of the thread that saves
+safe	weft/skript/code*FlatFileStorage	weft$closed	volatile, and asked under Skript's lock for the file whether it still is the writer that is there
+safe	weft/skript/code*Variables	localVariables|changeQueue|saveQueue	of Skript: collections for several threads. The queue of changes and the last change by name change together under the lock of weft$lastChange
+locked	weft/skript/code*VariablesMap	*	the global one under Skript's lock for global variables; the one of an event belongs to the thread that runs its triggers
+safe	weft/skript/code*Yggdrasil	weft$serializable	see PerClass
+safe	weft/skript/code*Arithmetics|weft/skript/code*Comparators|weft/skript/code*Converters	*	PerTypes: arrays that are replaced under a lock and written with a release; weft$byLeft is volatile
+safe	weft/skript/code*ArithmeticChain|weft/skript/code*EventValueExpression|weft/skript/code*PropertyBaseExpression|weft/skript/code*PropCondContains	weft$last|weft$types	the last answer in an object with final fields, which also says for what it was given: a thread that finds another one asks again
+safe	weft/skript/code*VariableString	weft$sent	the same, see Letters$Filled
+safe	weft/skript/code*Trigger	weft$code	written with a release by the thread that compiles. Code has only final fields
+safe	weft/skript/code*Trigger	weft$runs|weft$nanos	only the server thread counts (Code.isMain). weft$again may lose a run or two, then the trigger is compiled a little later
+safe	weft/skript/code*Trigger	weft$numbers|weft$texts|weft$looked	found once in what Skript has registered. Whoever still sees null does it in Skript's way
+safe	weft/skript/code*Classes	weft$usual|weft$ownText|weft$ownIds	an answer about types that Skript registers before it reads its scripts. Whoever still sees false asks once more
+start	weft/skript/code*ChatMessages	weft$codes	addons register their codes while they start
+main	weft/skript/code*SecLoop|weft/skript/code*LoopSection	current|iteratorMap|states|previous|next|nextValue|currentLoopCounter|weft$run	only compiled code comes here, and that runs on the server thread alone. The maps are Skript's own
+main	weft/skript/code*SecLoop$RunState	iterator|previous|current|next|counter	what a loop of Skript 2.17.2 knows of a run, one for each event: made by weft$leave, where only compiled code comes, and that runs on the server thread alone
 main	weft/skript/compile/LoopRun	*	of one run of a loop, on the server thread
 locked	weft/skript/compile/Compiler	USED|made|kept|bytes|nanos|hands|handsOf	under the lock of the class
 locked	weft/skript/compile/Compiler	thread	under the monitor of WAITING
@@ -686,9 +689,9 @@ safe	weft/skript/Everybody	last	volatile, of an object with only final fields
 main	weft/skript/PlayersNear	*	Near asks for it on the server thread alone, and not while areas or a team run
 turn	weft/skript/Near	*	of one run of a loop
 safe	weft/skript/Names	last	a wrong guess only costs a look into the map, which is asked by the same key
-safe	weft/skript/code/*Trigger	weft$still	written with a release before weft$code
-safe	weft/skript/code/*Variables	weft$datesLater	two who ask at the same time work out the same
-safe	weft/skript/code/*Variables	weft$storages|weft$files	worked out once, when Skript has opened its files. Whoever still sees the old number counts again, and whoever still sees false writes the line as Skript does
+safe	weft/skript/code*Trigger	weft$still	written with a release before weft$code
+safe	weft/skript/code*Variables	weft$datesLater	two who ask at the same time work out the same
+safe	weft/skript/code*Variables	weft$storages|weft$files	worked out once, when Skript has opened its files. Whoever still sees the old number counts again, and whoever still sees false writes the line as Skript does
 main	weft/skript/compile/Answers	*	of one function, for its compiled code alone
 safe	weft/skript/compile/Code	answers	written before the code is published with a release
 main	weft/skript/compile/Note|weft/skript/compile/Carried|weft/skript/compile/Sight|weft/skript/compile/Together	*	asked before a trigger or a turn of a loop runs, on the server thread
@@ -696,7 +699,13 @@ locked	weft/skript/compile/Seat	*	under the lock of the class
 safe	weft/skript/compile/Still	epoch|made	volatile. epoch goes up under the lock of the class, also on the threads that load scripts, made under the lock of BY_TRIGGER
 locked	weft/skript/compile/Still	ALL|BY_TRIGGER	under a lock of its own each
 main	weft/skript/compile/Still	*	of one trigger, asked before it runs, on the server thread
-safe	weft/text/ItemText	NAMES|LINES	records that say of which text they were made. Whoever fills a place writes a whole one
+safe	weft/skript/code*TextComponentParser	weft$changes|weft$foreign	volatile, counted when an addon registers something, before scripts are read. Whoever has asked before that asks again
+safe	weft/skript/compile/LastValue	changes	volatile, counted under the lock of the class
+start	weft/skript/line/Releases	now	volatile, set before the first class of Skript is there
+safe	weft/skript/effect/Audiences	KNOWN	records: whoever fills a place writes a whole one, and a reader compares what it is for
+safe	weft/skript/effect/Audiences$Known	packets	two who make one at the same time make equal ones; Repeated has only final fields
+safe	weft/skript/effect/Parsed	*	records: whoever fills a place writes a whole one, and a reader compares what it is for
+safe	weft/text/ItemText	NAMES|LINES|TITLES|TEXTS	records that say of which text they were made. Whoever fills a place writes a whole one
 safe	weft/text/PluginText	STYLES	as in BungeeText
 safe	weft/text/LegacyText	BY_INPUT|BY_TEXT	whoever fills a place writes a whole Known, whose text cannot change, and a reader compares the input
 safe	weft/text/LegacyText$Known	section|ampersand	texts: two who ask at the same time work out the same

@@ -112,6 +112,7 @@ class PlayerIndexTest {
 
     @Test
     void clockKnowsOfMoveOutOfAnArea() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         onTickThread(() -> {
             final double way = wayAfterMove(500.0, 20.0);
             assertTrue(way >= 480.0, () -> "only " + way);
@@ -121,6 +122,7 @@ class PlayerIndexTest {
 
     @Test
     void clockKnowsOfMoveOutOfLandThatIsNotLoaded() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         onTickThread(() -> {
             final double way = wayAfterMove(FAR, 20.0);
             assertTrue(way >= DistanceClock.RESET, () -> "only " + way);
@@ -157,10 +159,59 @@ class PlayerIndexTest {
 
     @Test
     void areaThatRestsKnowsAtOnceWhoWasTeleportedThere() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         onTickThread(() -> {
             assertEquals(0.0, knownThere(true, true));
             assertNull(knownThere(true, false), "its own thread may read the list now");
             assertNull(knownThere(false, true), "nothing keeps it from going on");
+            return null;
+        });
+    }
+
+    private static long[] checkedAndDifferent() {
+        final java.util.regex.Matcher found = java.util.regex.Pattern.compile("\"players\\.position\":\\{\"checked\":(\\d+),\"different\":(\\d+)").matcher(weft.Verify.json().replaceAll("\\s", ""));
+        return found.find() ? new long[] {Long.parseLong(found.group(1)), Long.parseLong(found.group(2))} : new long[2];
+    }
+
+    /** The thread that moves somebody writes his position, then loses its processor for a while, and then writes his place in the list. No number of looks is enough for that. */
+    @Test
+    void checkOfThePositionsWaitsForAThreadWithoutAProcessor() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
+        onTickThread(() -> {
+            final ServerLevel level = level();
+            final PlayerIndex index = PlayerIndex.create();
+            index.list().add(player(0.0));
+            final PlayerIndex.Slots slots = index.slots(index.list());
+            assertNotNull(slots);
+            index.front(level);
+            share(true);
+            try {
+                final ServerPlayer moved = index.list().get(0);
+                Unsafely.set(net.minecraft.world.entity.player.Player.class, "gameProfile", moved, new com.mojang.authlib.GameProfile(new java.util.UUID(0L, 1L), "Somebody")); // for the message
+                final Vec3 before = moved.position();
+                Unsafely.set(Entity.class, "position", moved, new Vec3(5.0, 64.0, 0.0));
+                final Thread other = new Thread(() -> {
+                    try {
+                        Thread.sleep(20L);
+                        Unsafely.set(Entity.class, "position", moved, before); // both are the same again
+                    } catch (final InterruptedException | NoSuchFieldException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }, "moves");
+                final long[] first = checkedAndDifferent();
+                other.start();
+                slots.verifyPositions();
+                other.join();
+                final long[] second = checkedAndDifferent();
+                assertEquals(first[0] + 1L, second[0]);
+                assertEquals(first[1], second[1], "it did not wait");
+                Unsafely.set(Entity.class, "position", moved, new Vec3(5.0, 64.0, 0.0)); // and nobody writes the list
+                slots.verifyPositions();
+                assertEquals(first[1] + 1L, checkedAndDifferent()[1], "a difference that stays has to be found");
+            } finally {
+                share(false);
+                index.back();
+            }
             return null;
         });
     }

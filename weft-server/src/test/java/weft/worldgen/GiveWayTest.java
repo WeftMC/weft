@@ -27,6 +27,7 @@ class GiveWayTest {
     /** It did: 50 ms for each chunk whose steps it had to go through itself, on machines with two processors per core. */
     @Test
     void theServerThreadNeverRests() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("gen.giveway", true).on()); // with -Dweft.all=false there is nothing to see
         final Field more = GiveWay.class.getDeclaredField("more");
         more.setAccessible(true);
         final int before = MoonriseCommon.WORKER_POOL.getCoreThreads().length;

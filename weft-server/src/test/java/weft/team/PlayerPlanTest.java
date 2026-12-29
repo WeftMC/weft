@@ -93,6 +93,7 @@ class PlayerPlanTest {
 
     @Test
     void blockEntitiesComeBeforeWhoeverTheyCanTouch() throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final SplittableRandom random = new SplittableRandom(4L);
         final PlayerPlan plan = new PlayerPlan();
         int heldInAll = 0;

@@ -34,6 +34,7 @@ class ViaPartTest {
 
     @Test
     void saysWhatItDoes() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final String name = System.getProperty("weft.via.jar");
         assumeTrue(name != null && Files.exists(Path.of(name)), "no jar of ViaVersion");
         final ViaPart part = new ViaPart();

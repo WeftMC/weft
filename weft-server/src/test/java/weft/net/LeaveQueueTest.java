@@ -20,6 +20,7 @@ class LeaveQueueTest {
     /** The server stops, or its plugins are loaded again, while players wait: their listeners have to hear of each of them before that. */
     @Test
     void whoWaitsLeavesBeforeThePluginsAreSwitchedOff() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         GlobalConfigTestingBase.setupGlobalConfigForTest(net.minecraft.core.RegistryAccess.EMPTY);

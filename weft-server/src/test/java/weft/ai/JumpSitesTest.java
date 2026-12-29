@@ -19,6 +19,7 @@ class JumpSitesTest {
 
     @Test
     void sameDraws() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         for (int count = 1; count < 1400; count += 1 + count / 3) {
             final List<LongJumpToRandomPos.PossibleJump> paper = new ArrayList<>();
             final java.util.Random weights = new java.util.Random(count);

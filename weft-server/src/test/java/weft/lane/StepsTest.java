@@ -10,9 +10,14 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import org.bukkit.Location;
+import org.bukkit.TreeType;
+import org.bukkit.World;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.craftbukkit.block.CraftBlock;
+import org.bukkit.craftbukkit.block.CraftBlockState;
 import org.bukkit.craftbukkit.entity.CraftBoat;
 import org.bukkit.craftbukkit.entity.CraftLivingEntity;
 import org.bukkit.event.Cancellable;
@@ -23,6 +28,7 @@ import org.bukkit.event.block.BlockFormEvent;
 import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockRedstoneEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.FluidLevelChangeEvent;
@@ -33,6 +39,7 @@ import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
+import org.bukkit.event.world.StructureGrowEvent;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import weft.entity.Unsafely;
@@ -85,12 +92,53 @@ class StepsTest {
         instance.set(null, configuration);
         // what a piston moves was looked at before its event as well: gold that has been taken would be there again one block further
         final BlockPos front = BlockPos.ZERO.east();
-        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.GOLD_BLOCK.defaultBlockState());
+        final BlockState gold = Blocks.GOLD_BLOCK.defaultBlockState();
+        final BlockState nothing = Blocks.AIR.defaultBlockState();
+        Mockito.when(level.getBlockState(front)).thenReturn(gold);
+        Mockito.when(level.getBlockState(front.east())).thenReturn(nothing);
         final Steps.Ground pushes = Steps.ground(new BlockPistonExtendEvent(block, List.of(CraftBlock.at(level, front)), BlockFace.EAST));
         assertFalse(pushes.isOther());
         Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
         assertTrue(pushes.isOther());
+        // and where it goes to: a chest that somebody else has put there meanwhile would be written over
+        Mockito.when(level.getBlockState(front)).thenReturn(gold);
+        assertFalse(pushes.isOther());
+        Mockito.when(level.getBlockState(front.east())).thenReturn(Blocks.CHEST.defaultBlockState());
+        assertTrue(pushes.isOther());
+        final BlockPos head = BlockPos.ZERO.west();
+        Mockito.when(level.getBlockState(head)).thenReturn(nothing);
+        final Steps.Ground extendsOnly = Steps.ground(new BlockPistonExtendEvent(block, List.of(), BlockFace.WEST)); // the head goes there
+        assertFalse(extendsOnly.isOther());
+        Mockito.when(level.getBlockState(head)).thenReturn(Blocks.CHEST.defaultBlockState());
+        assertTrue(extendsOnly.isOther());
+        Mockito.when(level.getBlockState(head)).thenReturn(nothing);
+        final BlockPos far = head.west(); // the piston looks to the west and pulls to the east
+        Mockito.when(level.getBlockState(far)).thenReturn(gold);
+        final Steps.Ground pulls = Steps.ground(new BlockPistonRetractEvent(block, List.of(CraftBlock.at(level, far)), BlockFace.EAST));
+        assertFalse(pulls.isOther());
+        Mockito.when(level.getBlockState(head)).thenReturn(Blocks.CHEST.defaultBlockState());
+        assertTrue(pulls.isOther());
+        assertFalse(Steps.ground(new BlockPistonRetractEvent(block, List.of(), BlockFace.WEST)).isOther(), "it writes nothing in front of it");
         instance.set(null, before);
+        // what a tree or a sponge writes beside its own place
+        final CraftBlockState leaves = Mockito.mock(CraftBlockState.class);
+        Mockito.when(leaves.getPosition()).thenReturn(front);
+        final World world = Mockito.mock(World.class);
+        final Location trunk = new Location(world, 0, 0, 0);
+        Mockito.when(world.getBlockAt(trunk)).thenReturn(block);
+        for (final Event event : List.of(new StructureGrowEvent(trunk, TreeType.TREE, false, null, List.of(leaves)), new SpongeAbsorbEvent(block, List.of(leaves)))) {
+            Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
+            final Steps.Ground writes = Steps.ground(event);
+            assertFalse(writes.isOther(), event::getEventName);
+            Mockito.when(level.getBlockState(front)).thenReturn(Blocks.CHEST.defaultBlockState());
+            assertTrue(writes.isOther(), event::getEventName);
+        }
+        // from where something spreads: also a flower that a piston would break
+        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.CHORUS_FLOWER.defaultBlockState());
+        final Steps.Ground spreads = Steps.ground(new BlockSpreadEvent(block, CraftBlock.at(level, front), null));
+        assertFalse(spreads.isOther());
+        Mockito.when(level.getBlockState(front)).thenReturn(Blocks.AIR.defaultBlockState());
+        assertTrue(spreads.isOther());
         assertNull(Steps.ground(new BlockPhysicsEvent(block, Mockito.mock(BlockData.class))), "that writes nothing by itself");
         assertNull(Steps.ground(new BlockDropItemEvent(block, null, null, List.of())), "the items would be lost");
     }

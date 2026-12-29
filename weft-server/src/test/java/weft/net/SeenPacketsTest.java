@@ -412,6 +412,7 @@ class SeenPacketsTest {
     /** All places a handler can be at, with compression and without. */
     @Test
     void sameForEverybody() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         for (int where = 0; where < 8; ++where) {
             for (final int threshold : new int[] {-1, 256, 0}) {
                 for (final int calm : new int[] {100, 60}) {
@@ -579,6 +580,7 @@ class SeenPacketsTest {
     /** Nobody tells a promise without a listener what became of its packet, but whoever asks or waits hears it, on every thread. */
     @Test
     void whoAsksHearsIt() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         for (int where = 0; where < 2; ++where) {
             try (Line line = new Line(true, where, -1, 1L, 100, false)) {
                 for (int round = 0; round < 300; ++round) {

@@ -171,6 +171,7 @@ class HammerTest {
     /** Hoppers and Skript look into the lists of a chunk without the versions of a search: they may miss who comes just now, but a list that grows meanwhile is no failure. */
     @Test
     void aLookAtAListThatGrows() throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final ServerLevel level = level();
         final Lookup lookup = (Lookup)level.moonrise$getEntityLookup();
         final SplittableRandom first = new SplittableRandom(3L);
@@ -217,6 +218,7 @@ class HammerTest {
     /** Entities walk through chunks that come and go with them. A search has to find each of them once, wherever it is just now. */
     @Test
     void everySearchFindsWhoIsThere() throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final ServerLevel level = level();
         final Lookup lookup = (Lookup)level.moonrise$getEntityLookup();
         final int staying = 40;
@@ -346,6 +348,7 @@ class HammerTest {
     /** An obstacle moves up and down, whoever asks for the space around both ends has to hear of it. */
     @Test
     void theCrowdNeverLosesAnObstacle() throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final ServerLevel level = level();
         final Lookup lookup = (Lookup)level.moonrise$getEntityLookup();
         final Hammer hammer = new Hammer("crowd");
@@ -367,6 +370,7 @@ class HammerTest {
     /** Players run about, all of them near the same chunks. Two of each writer stand still: they are in the lists of their chunks at any time. */
     @Test
     void nearbyPlayersAreNeverForgotten() throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final ServerLevel level = level();
         Unsafely.set(Level.class, "chunkData", level, new ConcurrentChainedLong2ReferenceHashTable<>());
         Unsafely.set(ServerLevel.class, "playerTickingRequests", level, new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap());
@@ -440,6 +444,7 @@ class HammerTest {
     @SuppressWarnings("unchecked")
     @Test
     void pointsOfInterestAreReadWhileOthersChange() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final List<Holder<PoiType>> types = BuiltInRegistries.POINT_OF_INTEREST_TYPE.listElements().limit(5).map(type -> (Holder<PoiType>)type).toList();
         final Hammer hammer = new Hammer("points of interest");
         final List<PoiSection> sections = new ArrayList<>();
@@ -476,6 +481,7 @@ class HammerTest {
     /** Sources come and go beside one that stays: near it the level can not be lower than what it gives. */
     @Test
     void theVillageDistanceIsNeverTooLow() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Delayed26WayDistancePropagator3D distances = new Delayed26WayDistancePropagator3D();
         for (int i = 0; i < 4; ++i) {
             distances.setSource(20 * i, 0, 0, 7);
@@ -533,6 +539,7 @@ class HammerTest {
     @SuppressWarnings("unchecked")
     @Test
     void everyBlockIsWhole() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final PalettedContainer<BlockState>[] sections = new PalettedContainer[Hammer.WRITERS];
         final VarHandle section = MethodHandles.arrayElementVarHandle(PalettedContainer[].class);
         final Hammer hammer = new Hammer("blocks");
@@ -668,6 +675,7 @@ class HammerTest {
     /** Areas count the ticking blocks of their chunks, others come and go. When all are at rest again every chunk has its own row with its own numbers. */
     @Test
     void theRowsOfTheTickTableBelongToTheirChunks() throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final ServerLevel level = level();
         final TickTable table = new TickTable(level, new weft.world.RandomTicks(level, RandomSource.create(1L)));
         Unsafely.set(ServerLevel.class, "weft$tickTable", level, table);
@@ -763,6 +771,7 @@ class HammerTest {
 
     @Test
     void teamsAndTheirPlayers() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Scoreboard scoreboard = new Scoreboard();
         final Hammer hammer = new Hammer("teams");
         for (int i = 0; i < Hammer.WRITERS; ++i) {
@@ -799,6 +808,7 @@ class HammerTest {
     /** Mobs of all areas count, and lose their scores when they die. */
     @Test
     void noScoreIsLost() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Scoreboard scoreboard = new Scoreboard();
         final ObjectiveCriteria criterion = ObjectiveCriteria.DUMMY;
         final Objective objective = scoreboard.addObjective("counts", criterion, Component.literal("counts"), ObjectiveCriteria.RenderType.INTEGER, false, null);
@@ -838,6 +848,7 @@ class HammerTest {
     /** Writers in two areas draw on the same map. */
     @Test
     void everyColorOfAMapStays() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final MapItemSavedData map = MapItemSavedData.createForClient((byte)0, false, Level.OVERWORLD);
         final byte[][] last = new byte[Hammer.WRITERS][128 * 128 / Hammer.WRITERS];
         final Hammer hammer = new Hammer("maps");
@@ -862,6 +873,7 @@ class HammerTest {
     /** {@code ChunkMap.entityMap}: some stay, others come and go, and the map grows and shrinks. */
     @Test
     void trackersComeAndGo() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final SharedIntMap<Integer> map = new SharedIntMap<>();
         for (int i = 0; i < 50; ++i) {
             map.put(1000 * i, (Integer)(1000 * i));
@@ -906,6 +918,7 @@ class HammerTest {
 
     @Test
     void sharedMapsAndVersions() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Object[] keys = new Object[4096];
         for (int i = 0; i < keys.length; ++i) {
             keys[i] = new Object();
@@ -955,6 +968,7 @@ class HammerTest {
     /** A random source that two areas draw from does not give the same number twice and does not lose one. */
     @Test
     void randomSequencesLoseNothing() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final RandomSource plain = new net.minecraft.world.level.levelgen.XoroshiroRandomSource(5L);
         final RandomSource locked = new LockedRandom(new net.minecraft.world.level.levelgen.XoroshiroRandomSource(5L), new Object());
         final List<List<Long>> drawn = new ArrayList<>();

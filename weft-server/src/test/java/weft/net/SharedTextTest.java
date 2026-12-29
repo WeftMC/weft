@@ -70,6 +70,7 @@ class SharedTextTest {
 
     @Test
     void everybodyGetsHisLanguage() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final ClientboundSystemChatPacket packet = new ClientboundSystemChatPacket(Component.translatable("weft.test"), false);
         final SharedPacket shared = new SharedPacket(packet);
         final EmbeddedChannel channel = new EmbeddedChannel();

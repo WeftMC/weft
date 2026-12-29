@@ -44,6 +44,7 @@ class NewViewTest {
 
     @Test
     void sendingBeforeTheFirstLookLeavesTheTrackerUsable() throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final ServerPlayer entity = Unsafely.allocate(ServerPlayer.class);
         entity.setId(1);
         Unsafely.set(Entity.class, "weft$classInfo", entity, ClassInfo.of(ServerPlayer.class));

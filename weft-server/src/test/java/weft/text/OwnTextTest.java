@@ -35,6 +35,9 @@ class OwnTextTest {
     static void start() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        if (org.bukkit.craftbukkit.CraftRegistry.getMinecraftRegistry() == null) {
+            org.bukkit.craftbukkit.CraftRegistry.setMinecraftRegistry(RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY));
+        }
     }
 
     private static byte[] bytes(final Component text) {
@@ -111,6 +114,7 @@ class OwnTextTest {
     /** The bytes that many players share are those of the copy too, until somebody changes it. */
     @Test
     void aCopyUsesTheBytesOfTheOriginal() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         ofScript("many", "times");
         final Component text = ofScript("many", "times"); // the second time is the first one that is remembered
         final Component copy = OwnText.of(text);
@@ -130,5 +134,21 @@ class OwnTextTest {
         assertNull(OwnText.of(Component.translatable("weft.test")));
         assertNull(OwnText.of(Component.literal("a").append(Component.keybind("key.jump"))));
         assertNull(OwnText.of(Component.literal("a").withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal("b"))))));
+    }
+
+    /** What a script sends since Skript 2.15: the object around the text is his own, the text itself can not be changed. */
+    @Test
+    void aTextOfAdventure() {
+        final net.kyori.adventure.text.Component text = net.kyori.adventure.text.Component.text("hello ", net.kyori.adventure.text.format.NamedTextColor.RED).append(net.kyori.adventure.text.Component.text("you"));
+        final Component original = io.papermc.paper.adventure.PaperAdventure.asVanilla(text);
+        final byte[] expected = bytes(original);
+        final Component one = OwnText.of(original);
+        final Component other = OwnText.of(original);
+        assertNotSame(original, one);
+        assertNotSame(one, other);
+        // the way to change it is through the one of the server that it makes of itself and keeps
+        ((net.minecraft.network.chat.MutableComponent) ((io.papermc.paper.adventure.AdventureComponent) one).deepConverted()).withStyle(ChatFormatting.BOLD);
+        assertArrayEquals(expected, bytes(other));
+        assertArrayEquals(expected, bytes(original));
     }
 }
