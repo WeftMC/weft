@@ -164,6 +164,7 @@ All of these are rare or hard to notice. All but the last three are only possibl
 - **Very big fights:** with more than about 130 players in one fight on 8 processors, the network threads are full. The ticks go on at nearly full speed, but packets wait, up to 25 seconds in a test, and some players lose the connection. Seen with Weft for 1.21.11, not tried with this version.
 - **`save-all flush` can stand still,** and after 60 seconds the watchdog stops the server. Seen once, with beta 5 on a very busy computer, seconds after the start of a new world; the server still saved and stopped in order. It did not happen again in 823 such saves, 536 of them with this version. The likely cause is in a library that Paper uses too: a task that gets another place in the queue can be overlooked until the next task comes. A small test with that library alone shows it.
 - **A plugin that unloads a world inside an event** can hang the server if that event came in the middle of unloading a chunk. Plain Paper hangs in the same way, also with one thread.
+- **The cooldown of a Skript command:** if the variable that stores it has a local variable in its name, for example `cooldown storage: {cool::%{_x}%}`, a script can read a wrong elapsed or remaining time. `-Dweft.skript.code=false` avoids it. Found with Weft for 1.21.11 (60 of 1,416 lines of a test made for it), read in the code of this version.
 
 ## Checked for beta 4
 
