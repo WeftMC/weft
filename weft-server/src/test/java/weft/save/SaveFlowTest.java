@@ -34,34 +34,123 @@ class SaveFlowTest {
     @Test
     void noUnloadsWhileTooMuchIsOnTheWay() {
         final List<SaveFlow.Load> loads = new ArrayList<>();
-        SaveFlow.unloaded(1000, 1_000_000L); // quick ones
+        SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1_000_000L); // quick ones
         int last = Integer.MAX_VALUE;
         while (!SaveFlow.full()) {
-            final int now = SaveFlow.unloads(1500);
+            final int now = unloads(1500);
             assertTrue(now > 0 && now <= last);
             last = now;
             loads.add(SaveFlow.load(tag(1 << 20)));
         }
         assertTrue(SaveFlow.bytes() <= SaveFlow.MOST + (2 << 20));
-        assertEquals(0, SaveFlow.unloads(1500));
+        assertEquals(0, unloads(1500));
         SaveFlow.Load.gone(loads.removeLast());
         assertFalse(SaveFlow.full());
-        assertTrue(SaveFlow.unloads(1500) > 0);
+        assertTrue(unloads(1500) > 0);
         loads.forEach(SaveFlow.Load::gone);
     }
 
     @Test
     void asManyAsThereIsTimeFor() {
         for (int i = 0; i < 40; ++i) {
-            SaveFlow.unloaded(1000, 1000L * 1_000_000L); // 1 ms for each
+            SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1000L * 1_000_000L); // 1 ms for each
         }
-        assertEquals(50, SaveFlow.unloads(1500), "what Paper does at least");
-        assertEquals(20, SaveFlow.unloads(20));
+        assertEquals(50, unloads(1500), "what Paper does at least");
+        assertEquals(20, unloads(20));
         for (int i = 0; i < 40; ++i) {
-            SaveFlow.unloaded(1000, 1000L * 20_000L);
+            SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1000L * 20_000L);
         }
-        final int now = SaveFlow.unloads(1500);
+        final int now = unloads(1500);
         assertTrue(now > 100 && now < 400, () -> now + " chunks of 20 microseconds in 5 ms");
+    }
+
+    private static int unloads(final int paper) {
+        return SaveFlow.unloads(new SaveFlow.Queue(), paper * 20, paper);
+    }
+
+    /** One tick of a level in which so many wait. 50 microseconds for each that goes. */
+    private static int tick(final SaveFlow.Queue queue, final int waiting) {
+        final int now = Math.min(waiting, SaveFlow.unloads(queue, waiting, Math.max(50, waiting / 20)));
+        SaveFlow.unloaded(queue, now, now * 50_000L);
+        return now;
+    }
+
+    /** What one tick after the other does with a queue that so many chunks come into. */
+    private static int waiting(final SaveFlow.Queue queue, int waiting, final int come, final int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            waiting += come;
+            if (waiting == 0) {
+                queue.empty();
+                continue;
+            }
+            waiting -= tick(queue, waiting);
+        }
+        return waiting;
+    }
+
+    @Test
+    void asManyGoAsComeInTheLongRun() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("savegate", true).on());
+        for (int i = 0; i < 40; ++i) {
+            SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1000L * 50_000L);
+        }
+        final SaveFlow.Queue queue = new SaveFlow.Queue();
+        final int soon = waiting(queue, 0, 400, 1_000); // 100 of them in 5 ms
+        final int late = waiting(queue, soon, 400, 20_000);
+        assertTrue(soon < 50_000 && late < 50_000, () -> soon + " chunks wait after 1000 ticks, " + late + " after 21000");
+        assertEquals(0, waiting(queue, late, 0, 5_000), "none is left when no more come");
+    }
+
+    /** @param rest of so many ticks chunks come only in the last one, 300 for each tick in the mean, and 100 go in 5 ms */
+    private static void doNotPileUp(final int rest, final int most, final int atTheEnd) {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("savegate", true).on());
+        for (int i = 0; i < 40; ++i) {
+            SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1000L * 50_000L);
+        }
+        final SaveFlow.Queue queue = new SaveFlow.Queue();
+        final java.util.SplittableRandom random = new java.util.SplittableRandom(3L);
+        int waiting = 0;
+        int highest = 0;
+        for (int i = 1; i <= 20_000; ++i) {
+            waiting += i % rest == 0 ? random.nextInt(600 * rest) : 0;
+            highest = Math.max(highest, waiting);
+            if (waiting == 0) {
+                queue.empty();
+            } else {
+                waiting -= tick(queue, waiting);
+            }
+        }
+        final int all = highest;
+        final int end = waiting;
+        assertTrue(all < most && end < atTheEnd, () -> all + " chunks wait at most, " + end + " after 20000 ticks");
+    }
+
+    /** Chunks are loaded in groups: in every other tick none comes and the queue gets shorter, although it gets longer all the time. */
+    @Test
+    void whatComesInBurstsDoesNotPileUp() {
+        doNotPileUp(2, 20_000, 12_000); // Paper has 6,000
+    }
+
+    /** A plugin that takes a whole region, waits until it is done with it, and takes the next one. */
+    @Test
+    void whatComesInWavesDoesNotPileUp() {
+        doNotPileUp(100, 160_000, 80_000); // 60,000 come at once at most
+    }
+
+    @Test
+    void whoLeavesAtOnceDoesNotTakeMoreTime() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("savegate", true).on());
+        for (int i = 0; i < 40; ++i) {
+            SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1000L * 50_000L);
+        }
+        final SaveFlow.Queue queue = new SaveFlow.Queue();
+        int waiting = 0;
+        for (int i = 0; i < 300; ++i) {
+            waiting += i == 0 ? 44_100 : 0; // the land of a hundred players
+            final int now = tick(queue, waiting);
+            assertTrue(now <= 103, () -> now + " chunks in a tick");
+            waiting -= now;
+        }
     }
 
     @Test
