@@ -71,7 +71,7 @@ class SeenPacketsTest {
     static void start() throws Exception {
         SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
-        TapeConnectionTest.configure();
+        RandomItems.registries();
         play = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(RegistryAccess.EMPTY));
         play.bundlerInfo().unbundlePacket(new ClientboundBundlePacket(List.of()), packet -> delimiter = (ClientboundBundleDelimiterPacket) packet); // no other one can be sent
     }

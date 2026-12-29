@@ -11,7 +11,6 @@ import io.netty.channel.ChannelPromise;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.timeout.ReadTimeoutHandler;
-import io.papermc.paper.configuration.GlobalConfiguration;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -28,7 +27,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import net.minecraft.ChatFormatting;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.CompressionEncoder;
 import net.minecraft.network.Connection;
@@ -42,7 +40,6 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.GameProtocols;
-import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -61,9 +58,7 @@ class TapeConnectionTest {
 
     @BeforeAll
     static void start() throws Exception {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        configure();
+        RandomItems.registries(); // Connection asks for the limits in Paper's settings
         play = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(RegistryAccess.EMPTY));
         System.setProperty("weft.net.loops", "1");
         loops = NetLoops.nio(Thread::new);
@@ -71,18 +66,6 @@ class TapeConnectionTest {
         final Field compressed = Tape.class.getDeclaredField("compressed"); // as all players here
         compressed.setAccessible(true);
         compressed.set(null, true);
-    }
-
-    /** {@link Connection} asks for the limits in Paper's configuration. */
-    static void configure() throws Exception {
-        if (GlobalConfiguration.get() == null) {
-            final Field instance = GlobalConfiguration.class.getDeclaredField("instance");
-            instance.setAccessible(true);
-            final GlobalConfiguration configuration = new GlobalConfiguration();
-            configuration.misc = configuration.new Misc();
-            configuration.packetLimiter = configuration.new PacketLimiter();
-            instance.set(null, configuration);
-        }
     }
 
     @AfterAll

@@ -8,7 +8,6 @@ import java.util.List;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.minecraft.ChatFormatting;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -16,9 +15,9 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import weft.net.RandomItems;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,12 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class OwnTextTest {
 
     @BeforeAll
-    static void start() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        if (org.bukkit.craftbukkit.CraftRegistry.getMinecraftRegistry() == null) {
-            org.bukkit.craftbukkit.CraftRegistry.setMinecraftRegistry(RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY));
-        }
+    static void start() throws Exception {
+        RandomItems.registries();
     }
 
     private static byte[] bytes(final Component text) {

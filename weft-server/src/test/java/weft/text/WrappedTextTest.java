@@ -8,13 +8,9 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.minecraft.ChatFormatting;
-import net.minecraft.SharedConstants;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.Bootstrap;
-import org.bukkit.craftbukkit.CraftRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import weft.net.RandomItems;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -23,12 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class WrappedTextTest {
 
     @BeforeAll
-    static void start() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        if (CraftRegistry.getMinecraftRegistry() == null) {
-            CraftRegistry.setMinecraftRegistry(RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
-        }
+    static void start() throws Exception {
+        RandomItems.registries();
     }
 
     private static final List<Component> TEXTS = List.of(

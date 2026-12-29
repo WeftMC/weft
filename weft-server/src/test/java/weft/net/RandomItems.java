@@ -2,7 +2,7 @@ package weft.net;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
-import io.papermc.paper.configuration.GlobalConfiguration;
+import io.papermc.paper.configuration.GlobalConfigTestingBase;
 import it.unimi.dsi.fastutil.ints.IntList;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -78,12 +78,14 @@ public final class RandomItems {
     private RandomItems() {
     }
 
-    /** The registries of a server with nothing but the game's own data. */
+    /**
+     * The registries of a server with nothing but the game's own data, and Paper's settings as they are without files.
+     * Every test that needs these settings gets them here. Made without a server they spoil {@code ItemComponentSanitizer} for all tests that come later in the same process.
+     */
     public static synchronized RegistryAccess.Frozen registries() throws Exception {
         if (registries == null) {
             SharedConstants.tryDetectVersion();
             Bootstrap.bootStrap();
-            TapeConnectionTest.configure();
             final PackRepository packs = ServerPacksSource.createVanillaTrustedRepository();
             packs.reload();
             final MultiPackResourceManager data = new MultiPackResourceManager(PackType.SERVER_DATA, packs.getAvailablePacks().stream().filter(pack -> pack.getId().equals("vanilla")).map(Pack::open).toList());
@@ -92,9 +94,7 @@ public final class RandomItems {
             final RegistryAccess.Frozen loaded = RegistryDataLoader.load(data, TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.WORLDGEN), tags), RegistryDataLoader.WORLDGEN_REGISTRIES);
             registries = layers.replaceFrom(RegistryLayer.WORLDGEN, loaded).compositeAccess().freeze();
             tags.forEach(Registry.PendingTags::apply);
-            if (CraftRegistry.getMinecraftRegistry() == null) {
-                CraftRegistry.setMinecraftRegistry(registries);
-            }
+            CraftRegistry.setMinecraftRegistry(registries);
             // what Paper hides of an item is made ready with the registries of the running server
             final Field running = MinecraftServer.class.getDeclaredField("SERVER");
             running.setAccessible(true);
@@ -102,14 +102,11 @@ public final class RandomItems {
             final MinecraftServer server = Mockito.mock(MinecraftServer.class);
             Mockito.when(server.registryAccess()).thenReturn(registries);
             running.set(null, server);
-            Class.forName("io.papermc.paper.util.ItemComponentSanitizer");
-            running.set(null, before);
-            final GlobalConfiguration settings = GlobalConfiguration.get();
-            if (settings.anticheat == null) {
-                settings.anticheat = settings.new Anticheat();
-                settings.anticheat.obfuscation = settings.anticheat.new Obfuscation();
-                settings.anticheat.obfuscation.items = settings.anticheat.obfuscation.new Items();
-                settings.anticheat.obfuscation.items.bindDataSanitizer();
+            try {
+                Class.forName("io.papermc.paper.util.ItemComponentSanitizer");
+                GlobalConfigTestingBase.setupGlobalConfigForTest(registries);
+            } finally {
+                running.set(null, before);
             }
         }
         return registries;

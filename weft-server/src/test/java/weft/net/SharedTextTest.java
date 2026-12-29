@@ -26,7 +26,6 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.server.Bootstrap;
-import org.bukkit.craftbukkit.CraftRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -43,11 +42,8 @@ class SharedTextTest {
     static void start() throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        TapeConnectionTest.configure();
+        RandomItems.registries();
         final RegistryAccess registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
-        if (CraftRegistry.getMinecraftRegistry() == null) {
-            CraftRegistry.setMinecraftRegistry(registries);
-        }
         play = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(registries));
         final TranslationRegistry texts = TranslationRegistry.create(Key.key("weft", "test"));
         texts.register("weft.test", Locale.GERMANY, new MessageFormat("Hallo"));

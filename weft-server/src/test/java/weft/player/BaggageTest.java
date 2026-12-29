@@ -66,7 +66,7 @@ class BaggageTest {
 
     /** One of the two players. */
     private static final class World implements ContainerListener, ContainerSynchronizer {
-        final ServerPlayer player = Mockito.mock(ServerPlayer.class);
+        final ServerPlayer player = Mockito.mock(ServerPlayer.class, Mockito.withSettings().stubOnly()); // a record of the calls would grow with every tick
         final Inventory inventory;
         final InventoryMenu menu;
         final List<ItemStack> kept = new ArrayList<>(); // by plugins

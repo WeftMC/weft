@@ -77,7 +77,7 @@
              "Build-Number" to (build ?: ""),
              "Build-Time" to buildTime.toString(),
              "Git-Branch" to gitBranch,
-@@ -236,8 +_,22 @@
+@@ -236,8 +_,23 @@
      })
  }
  
@@ -89,6 +89,7 @@
 +    classpath = sourceSets.test.get().runtimeClasspath
 +    include("weft/WeftTestSuite.class")
 +    workingDir = temporaryDir
++    maxHeapSize = "1g" // all of them in one process come close to the 512 MB that Gradle gives
 +    useJUnitPlatform()
 +    systemProperty("weft.areas", "true")
 +}

@@ -32,7 +32,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
@@ -53,7 +52,6 @@ import net.minecraft.network.protocol.game.ServerGamePacketListener;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import net.minecraft.network.protocol.login.LoginProtocols;
 import net.minecraft.network.protocol.login.ServerboundLoginAcknowledgedPacket;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -86,10 +84,8 @@ class ProtocolChangeTest {
     private Channel listening;
 
     @BeforeAll
-    static void start() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        io.papermc.paper.configuration.GlobalConfigTestingBase.setupGlobalConfigForTest(RegistryAccess.EMPTY);
+    static void start() throws Exception {
+        RandomItems.registries(); // with the settings of Paper
         assumeTrue(ProtocolChange.NO_WAIT.enabled());
     }
 

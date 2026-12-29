@@ -10,6 +10,8 @@ import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.LongUnaryOperator;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.FullChunkStatus;
@@ -42,6 +44,9 @@ public final class LoaderPeer {
         }
     }
 
+    /** Those whose answers lead back to themselves: Mockito keeps them, and all chunks behind them, until it is told to let go. */
+    private static final List<Object> KEPT = new ArrayList<>();
+
     public final RegionizedPlayerChunkLoader.PlayerChunkLoaderData loader;
     public final ServerPlayer player;
     /** The chunks that the server began to read for him. */
@@ -71,19 +76,19 @@ public final class LoaderPeer {
         distances.setTickViewDistance(distance);
         distances.setLoadViewDistance(distance + 1);
         final RegionizedPlayerChunkLoader.ViewDistanceHolder none = new RegionizedPlayerChunkLoader.ViewDistanceHolder();
-        final ChunkHolder shown = Mockito.mock(ChunkHolder.class);
-        final NewChunkHolder holder = Mockito.mock(NewChunkHolder.class);
+        final ChunkHolder shown = mock(ChunkHolder.class);
+        final NewChunkHolder holder = mock(NewChunkHolder.class);
         set(NewChunkHolder.class, "vanillaChunkHolder", holder, shown);
-        final ChunkHolderManager holders = Mockito.mock(ChunkHolderManager.class, answer(call -> call.getMethod().getName().equals("getChunkHolder") ? holder : null));
-        final ChunkTaskScheduler scheduler = Mockito.mock(ChunkTaskScheduler.class, answer(call -> {
+        final ChunkHolderManager holders = mock(ChunkHolderManager.class, answer(call -> call.getMethod().getName().equals("getChunkHolder") ? holder : null));
+        final ChunkTaskScheduler scheduler = mock(ChunkTaskScheduler.class, answer(call -> {
             if (call.getMethod().getName().equals("scheduleChunkLoad") || call.getMethod().getName().equals("beginChunkLoadForNonFullSync")) {
                 this.begun.add(CoordinateUtils.getChunkKey((int) call.getArgument(0), (int) call.getArgument(1)));
             }
             return null;
         }));
         set(ChunkTaskScheduler.class, "chunkHolderManager", scheduler, holders);
-        final NearbyPlayers nearby = Mockito.mock(NearbyPlayers.class);
-        final ServerLevel level = Mockito.mock(ServerLevel.class, answer(call -> switch (call.getMethod().getName()) {
+        final NearbyPlayers nearby = mock(NearbyPlayers.class);
+        final ServerLevel level = mock(ServerLevel.class, answer(call -> switch (call.getMethod().getName()) {
             case "weft$chunk", "moonrise$getFullChunkIfLoaded" -> this.full(CoordinateUtils.getChunkKey((int) call.getArgument(0), (int) call.getArgument(1)));
             case "moonrise$getAnyChunkIfLoaded" -> {
                 final long chunk = CoordinateUtils.getChunkKey((int) call.getArgument(0), (int) call.getArgument(1));
@@ -96,9 +101,9 @@ public final class LoaderPeer {
             default -> null;
         }));
         set(ServerLevel.class, "weft$areas", level, new AreaMap(level));
-        final ServerPlayerGameMode mode = Mockito.mock(ServerPlayerGameMode.class);
+        final ServerPlayerGameMode mode = mock(ServerPlayerGameMode.class);
         Mockito.when(mode.getGameModeForPlayer()).thenReturn(GameType.SURVIVAL);
-        this.player = Mockito.mock(ServerPlayer.class, answer(call -> switch (call.getMethod().getName()) {
+        this.player = mock(ServerPlayer.class, answer(call -> switch (call.getMethod().getName()) {
             case "chunkPosition" -> this.position;
             case "moonrise$getViewDistanceHolder" -> none;
             case "requestedViewDistance" -> this.requested;
@@ -106,8 +111,28 @@ public final class LoaderPeer {
             default -> null;
         }));
         set(ServerPlayer.class, "gameMode", this.player, mode);
-        this.player.connection = Mockito.mock(ServerGamePacketListenerImpl.class);
+        this.player.connection = mock(ServerGamePacketListenerImpl.class);
         this.loader = new RegionizedPlayerChunkLoader.PlayerChunkLoaderData(level, this.player);
+        synchronized (KEPT) {
+            KEPT.addAll(List.of(scheduler, level, this.player));
+        }
+    }
+
+    /** At the end of a test: none of the players made so far is used any more. */
+    public static void letGo() {
+        synchronized (KEPT) {
+            KEPT.forEach(Mockito.framework()::clearInlineMock);
+            KEPT.clear();
+        }
+    }
+
+    private static <T> T mock(final Class<T> type) {
+        return mock(type, Mockito.RETURNS_DEFAULTS);
+    }
+
+    /** Without a record of the calls. Nobody here asks for it, and with it the chunks of all runs of a test stay in memory. */
+    private static <T> T mock(final Class<T> type, final Answer<?> answer) {
+        return Mockito.mock(type, Mockito.withSettings().stubOnly().defaultAnswer(answer));
     }
 
     private static Answer<Object> answer(final Answer<Object> own) {
@@ -133,7 +158,7 @@ public final class LoaderPeer {
             return null;
         }
         return this.full.computeIfAbsent(chunk, key -> {
-            final LevelChunk made = Mockito.mock(LevelChunk.class, answer(call -> switch (call.getMethod().getName()) {
+            final LevelChunk made = mock(LevelChunk.class, answer(call -> switch (call.getMethod().getName()) {
                 case "getPersistedStatus" -> ChunkStatus.FULL;
                 case "getFullStatus" -> FullChunkStatus.FULL;
                 case "getPos" -> new ChunkPos(key);
@@ -165,7 +190,7 @@ public final class LoaderPeer {
             return null;
         }
         return this.read.computeIfAbsent(chunk, key -> {
-            final ProtoChunk made = Mockito.mock(ProtoChunk.class);
+            final ProtoChunk made = mock(ProtoChunk.class);
             Mockito.when(made.getPersistedStatus()).thenReturn((this.fullAt.applyAsLong(key) & 1L) == 0L ? ChunkStatus.FULL : ChunkStatus.BIOMES);
             return made;
         });

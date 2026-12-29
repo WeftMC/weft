@@ -1,12 +1,9 @@
 package weft.net;
 
-import io.papermc.paper.configuration.GlobalConfigTestingBase;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import net.minecraft.SharedConstants;
 import net.minecraft.network.Connection;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -19,10 +16,8 @@ class LeaveQueueTest {
 
     /** The server stops, or its plugins are loaded again, while players wait: their listeners have to hear of each of them before that. */
     @Test
-    void whoWaitsLeavesBeforeThePluginsAreSwitchedOff() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        GlobalConfigTestingBase.setupGlobalConfigForTest(net.minecraft.core.RegistryAccess.EMPTY);
+    void whoWaitsLeavesBeforeThePluginsAreSwitchedOff() throws Exception {
+        RandomItems.registries(); // with the settings of Paper
         final List<Integer> gone = new ArrayList<>();
         final List<Connection> connections = Collections.synchronizedList(new ArrayList<>());
         for (int i = 0; i < 5; ++i) {

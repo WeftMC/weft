@@ -57,13 +57,14 @@ class ServedForTest {
             runOnTickThread(test);
         } finally {
             configure(before);
+            LoaderPeer.letGo();
         }
     }
 
     private static void runOnTickThread(final Runnable test) {
         final Throwable[] thrown = {null};
         final Thread thread = new TickThread(() -> {
-            try (final MockedStatic<PlayerChunkSender> ignored = Mockito.mockStatic(PlayerChunkSender.class)) {
+            try (final MockedStatic<PlayerChunkSender> ignored = Mockito.mockStatic(PlayerChunkSender.class, Mockito.withSettings().stubOnly())) {
                 test.run();
             } catch (final Throwable t) {
                 thrown[0] = t;

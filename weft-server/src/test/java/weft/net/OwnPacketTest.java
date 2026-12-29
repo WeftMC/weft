@@ -31,7 +31,7 @@ class OwnPacketTest {
     static void start() throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        TapeConnectionTest.configure();
+        RandomItems.registries();
     }
 
     @Test
