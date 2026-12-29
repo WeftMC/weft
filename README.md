@@ -1,7 +1,7 @@
 <p align="center">
 <img src="docs/assets/opening.webp" alt="Weft. Same plugins, shorter ticks. A Minecraft server forked from Paper. The picture shows 400 bots on Weft 1.21.4." width="100%">
 <!-- versions: written by docs/assets/make.py of the branch main -->
-<a href="https://github.com/jayden0903/weft/releases/tag/26.3-test.1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-26.3-dark.svg"><img src="docs/assets/version-26.3-light.svg" alt="Download Weft for Minecraft 26.3. Test version, Java 25." width="100%"></picture></a>
+<a href="https://github.com/jayden0903/weft/releases/tag/26.3-build.2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-26.3-dark.svg"><img src="docs/assets/version-26.3-light.svg" alt="Download Weft for Minecraft 26.3. Beta, Java 25." width="100%"></picture></a>
 <!-- /versions -->
 </p>
 
@@ -11,8 +11,7 @@
 </p>
 
 <p align="center">
-  <b>This is a first test version, for test servers only.</b> Tested with bots, never with real players.<br>
-  Back up your worlds first: a world that 26.3 has opened cannot go back to an older version, on Weft as on Paper.
+  <b>This is a beta.</b> Tested with bots only, not yet with many real players. Back up your worlds first.
 </p>
 
 <p align="center">
@@ -23,11 +22,13 @@
 
 ### Install
 
-1. Stop your server and copy it. You need Java 25.
-2. Put the Weft jar in the place of the Paper 26.3 jar in the copy, not into `plugins`.
+1. Stop your server. You need Java 25.
+2. Put the Weft jar in the place of your Paper 26.3 jar, not into `plugins`.
 3. Start as before. `/version` says Weft.
 
-Ordinary Paper plugins run unchanged. [Which ones were tried](docs/compatibility.md#plugins-on-263). Skript 2.17.1 and 2.17.2 run as on Paper. The faster ways that Weft has for Skript on other versions are not there yet.
+If your world comes from an older version of Minecraft, copy it first: a world that 26.3 has opened cannot go back, on Weft as on Paper.
+
+Ordinary Paper plugins run unchanged. [Which ones were tried](docs/compatibility.md#plugins-on-263). Skript runs faster with 2.17.1 and 2.17.2, the releases for 26.3.
 
 With 4 or more processors the tick runs on several threads. Plugin code stays on the main thread. If something behaves differently than on Paper, write `one-thread=true` into `config/weft.properties` and restart, then start once with `-Dweft.all=false`. Most optimizations also have a switch of their own, see `/weft flags`.
 
