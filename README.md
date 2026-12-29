@@ -1,19 +1,30 @@
-# Weft for Minecraft 1.20.1
+<p align="center">
+<img src="docs/assets/opening.webp" alt="Weft. Same plugins, shorter ticks. A Minecraft server forked from Paper. The picture shows 400 bots on Weft 1.21.4." width="100%">
+<!-- versions: written by docs/assets/make.py of the branch main -->
+<a href="https://github.com/jayden0903/weft/releases/tag/1.20.1-build.4"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.20.1-dark.svg"><img src="docs/assets/version-1.20.1-light.svg" alt="Download Weft for Minecraft 1.20.1. Beta, Java 17 or newer." width="100%"></picture></a>
+<!-- /versions -->
+</p>
 
-Weft is a Minecraft server forked from [Paper](https://github.com/PaperMC/Paper). It runs ordinary Paper plugins and is made to need less time per tick.
+<p align="center">
+  This branch is Weft for Minecraft 1.20.1, on top of Paper 1.20.1 build 196.<br>
+  Other versions, numbers and documentation are on the <a href="https://github.com/jayden0903/weft">main page</a>.
+</p>
 
-This branch is Weft for **Minecraft 1.20.1**, on top of Paper 1.20.1 build 196. Weft for 1.21.4 is on the branch [`main`](https://github.com/jayden0903/weft/tree/main).
+<p align="center">
+  <b>This is a beta.</b> Tested with bots only, not yet with many real players. Back up your worlds first.
+</p>
 
-> [!NOTE]
-> Weft for 1.20.1 has passed a run of 24 hours on Linux. All tests were made with bots, not yet on a server with many real players. Try it on a copy of your server first, and keep a backup of your worlds.
+### Install
 
-## Using it
+1. Stop your server. You need Java 17 or newer.
+2. Put the Weft jar in the place of your Paper 1.20.1 jar, not into `plugins`.
+3. Start as before. `/version` says Weft.
 
-Download the jar from the [releases](https://github.com/jayden0903/weft/releases) and use it in place of your Paper 1.20.1 jar (not in `plugins`). You need Java 17 or newer. `/version` then says Weft.
+Ordinary Paper plugins run unchanged. Skript runs faster with 2.9.1 to 2.12.2, other releases of it run unchanged.
 
 With 4 or more processors the tick runs on several threads. Plugin code stays on the main thread. If something behaves differently than on Paper, write `one-thread=true` into `config/weft.properties` and restart, then start once with `-Dweft.all=false`. Every optimization also has a switch of its own, see `/weft flags`.
 
-## Building
+### Build
 
 You need Git and a JDK, version 17 or 21.
 
@@ -24,21 +35,21 @@ cd weft
 ./gradlew createReobfPaperclipJar
 ```
 
-The first build downloads Minecraft and the sources of Bukkit, CraftBukkit and Spigot, and takes a few minutes. The jar is then `build/libs/paper-paperclip-1.20.1-R0.1-SNAPSHOT-reobf.jar`. Use it in place of your Paper jar. The server needs Java 17 or newer.
+The first build downloads Minecraft and the sources of Bukkit, CraftBukkit and Spigot, and takes a few minutes. The jar is then `build/libs/paper-paperclip-1.20.1-R0.1-SNAPSHOT-reobf.jar`.
 
-## Where the changes are
+### Where the changes are
 
 As in Paper, the source is a set of patches. Those up to `patches/server/1036` and `patches/api/0440` are Paper's. The ones after them are Weft's:
 
 - `patches/server/1037-Weft.patch`
 - `patches/api/0441-Weft.patch`
 
-After `applyPatches` the full source is in `Paper-Server` and `Paper-API`. The files of Minecraft that Weft changes and Paper does not are named in `build-data/dev-imports.txt`; the build takes them from Minecraft itself.
+After `applyPatches` the full source is in `Paper-Server` and `Paper-API`. The files of Minecraft that Weft changes and Paper does not are named in `build-data/dev-imports.txt`. The build takes them from Minecraft itself.
 
-Found a bug or a plugin that does not work? Please open an [issue](https://github.com/jayden0903/weft/issues) and say that you use 1.20.1.
-
-## License
-
-Weft is based on Paper and inherits its GPL-3.0 license. See [LICENSE.md](LICENSE.md) and [licenses/GPL.md](licenses/GPL.md).
-
-This project is not related to the NeoForge project [Panda-GGuy/weft](https://github.com/Panda-GGuy/weft).
+<p align="center">
+  <sub>
+    Found a bug or a plugin that does not work? <a href="https://github.com/jayden0903/weft/issues">Open an issue</a> and say that you use 1.20.1.<br>
+    <a href="LICENSE.md">GPL-3.0</a>, see also <a href="licenses/GPL.md">licenses/GPL.md</a>, based on <a href="https://github.com/PaperMC/Paper">Paper</a>. Not related to <a href="https://github.com/Panda-GGuy/weft">Panda-GGuy/weft</a>, a mod for NeoForge with the same name.<br>
+    Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+  </sub>
+</p>
