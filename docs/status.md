@@ -6,7 +6,7 @@ This is build 6 for Minecraft 1.21.4. Each version of Minecraft has a branch of 
 
 - **TNT cannons** shoot as far as on Paper again, **maps that a plugin draws** no longer kick anybody, and **mobs far from all players** wake up nearly as often as on Paper.
 - **Items that two mobs picked up in the same tick,** and blocks that two endermen took, are no longer there twice.
-- **Players** no longer get stuck without being able to eat, block or draw a bow, and nobody is kicked for flying because the network threads are full.
+- **Players** no longer get stuck without being able to eat, block or draw a bow, and a landing that waits in a full network thread no longer gets a player kicked for flying, for up to 30 seconds.
 - **Repairs of small faults,** most of them of the kind that a block or an item comes back after a plugin has taken it. [The list](compatibility.md#changed-since-beta-5)
 - Nothing else: no new features and no new settings.
 - What is still open is in [Compatibility](compatibility.md#known-and-open).
