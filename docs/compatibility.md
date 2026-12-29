@@ -18,6 +18,34 @@ There are three kinds of optimizations.
 
 If even the random numbers have to match Paper, use Paper's code with `-Dweft.all=false`. With this setting, 910 comparisons in the same scenes were all identical too.
 
+## Changed since build 6
+
+Build 7 is build 6 with two repairs. There are no new features and no new settings.
+
+- **Very many chunks without a break filled the memory,** until the server hardly went on. It took a plugin that goes over a whole world that exists already, for example to draw a map of it, or one that asks for hundreds of chunks in each tick. Weft gave the unloading of chunks a fixed share of each tick, however many waited. Now as many go as come, up to what Paper does. The numbers are [below](#checked-for-build-7). A plugin that generates new land in advance, 50 or 200 chunks at a time, did not fill the memory with build 6 either.
+- **A chunk that has just been loaded** could come into land where another thread was just at work, if the server thread waited for some other chunk in that moment. Weft's own checks found this once in a version for another Minecraft, with a cart in new land. With this version we have seen it only in a test made for it, and we do not know of any harm that it did.
+
+## Checked for build 7
+
+With bots, like everything here, on a Mac that had other work too, with 3 GB of memory. These are not measurements of speed.
+
+| A plugin that | Chunks that waited for their unload, at most | Memory in use after a cleanup, at most |
+|---|---|---|
+| goes over a world that exists, 50 chunks at a time, 150 seconds | build 6: 89,932. Build 7: 40,160 in the first seconds, then 10,000 to 23,000. Paper, 60 seconds: 2,532 | build 6: 2,965 MB. Build 7: 2,466 MB. Paper: 1,254 MB |
+| asks in each tick for 25 ms whether new places are generated, 70 seconds | build 6: 274,956. Build 7: 13,222. Paper: 2,841 | build 6: 3,046 MB. Build 7: 546 MB. Paper: 321 MB |
+| asks for 500 new places in each tick, 75 seconds | build 6: 270,792. Build 7: 10,019. Paper: 9,534 | build 6: 3,009 MB. Build 7: 542 MB. Paper: 1,044 MB |
+| generates new land, 50 chunks at a time | build 6, 150 seconds: 6,017. Build 7, 90 seconds: 4,415. Paper, 90 seconds: 1,132 | build 6: 1,387 MB. Build 7: 974 MB. Paper: 831 MB |
+
+The numbers of build 6 are from a run of their own. In the first row build 7 loaded 7,280 chunks per second, build 6 3,315 and Paper 643, so more of them wait than on Paper. One run each.
+
+- **Chunks that go and come back:** six fields of 64 chunks with 1,536 items, 768 cows, 768 armor stands and 384 chests, many of them on the border of a chunk. Parts of the fields were unloaded and loaded again 60 times, 12,418 chunks in all, while items flew over the borders and up to 50 other chunks were on the way. Then the server was stopped in the middle of it and started again. Everything was there once, before and after the stop, as on Paper. It was the same with the world split into many areas and all of Weft's own checks on (480 million comparisons, no difference).
+- **40 bots with plugins, scripts and all of Weft's own checks on,** three to four minutes each: a town, bots spread far apart, half of them in the Nether and half in the End, and a fight. 5.08 billion comparisons with the original code, no difference, and always on several threads.
+- **Weft's own tests:** of 446 tests, 429 ran to the end with the default settings, 420 with all comparisons switched on, and 399 with one thread. The others were left out in that mode. None failed.
+- **Few chunks:** with 100 and 1,000 chunks per second that come and go, a tick took 0.6 and 0.8 ms on average, as with build 6 (0.6 and 0.9 ms). On Paper it was 0.3 and 0.6 ms.
+- **Starts:** a new world, the same world again, and a world made by build 6: a chest with items and an armor stand were still there. Also `one-thread=true` and everything switched off. No errors.
+
+**Not repeated:** everything below, and the run of 24 hours on Linux, which was started with build 6.
+
 ## Changed since beta 5
 
 Build 6 is beta 5 with repairs of small faults. There are no new features and no new settings.
@@ -87,7 +115,7 @@ Nearly all of these faults need several tick threads. Most of them also need a p
 
 - **About 200 small scenes with blocks, beside Paper:** pistons, water, lava, plants, redstone, falling sand, explosions and more, on several threads, with a plugin that writes down every event. Of 93,000 lists of events and results, 71 were not known from a run of Paper. In a second run of Paper it was 80. In a mixed scene, 10 of 13,426 gold blocks set by a plugin were missing at the end, with Paper 9 and 15.
 
-**On Linux:** how far the long run with this build is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
+**On Linux:** how far the long run with build 6 is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
 
 **Not repeated:** the tests of beta 5 with every release of Skript, and with 100 bots. What stands below was checked with beta 5 and beta 4.
 
@@ -152,6 +180,8 @@ With bots, like everything here.
 - **Not repeated for beta 5:** the scenes with the same random numbers, and runs of more than an hour. What stands below was checked with beta 4.
 
 ## Known and open
+
+**Repaired in build 7:** a plugin that asked for very many chunks without a break, for example to draw a map of the whole world, could fill the memory until the server hardly went on.
 
 All of these are rare or hard to notice. All but the last three are only possible with several tick threads, and `one-thread=true` avoids them.
 
