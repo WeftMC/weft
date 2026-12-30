@@ -58,6 +58,7 @@ minecraft net.minecraft.world.entity.SpawnPlacements
 minecraft net.minecraft.world.entity.WalkAnimationState
 minecraft net.minecraft.world.entity.ai.Brain
 minecraft net.minecraft.world.entity.ai.attributes.AttributeInstance
+minecraft net.minecraft.world.entity.ai.behavior.AnimalMakeLove
 minecraft net.minecraft.world.entity.ai.behavior.BehaviorControl
 minecraft net.minecraft.world.entity.ai.behavior.DoNothing
 minecraft net.minecraft.world.entity.ai.behavior.InsideBrownianWalk
@@ -128,6 +129,7 @@ minecraft net.minecraft.world.level.chunk.LightChunkGetter
 minecraft net.minecraft.world.level.chunk.LinearPalette
 minecraft net.minecraft.world.level.chunk.Palette
 minecraft net.minecraft.world.level.chunk.SingleValuePalette
+minecraft net.minecraft.world.level.gameevent.EuclideanGameEventListenerRegistry
 minecraft net.minecraft.world.level.gameevent.vibrations.VibrationSelector
 minecraft net.minecraft.world.level.levelgen.Aquifer
 minecraft net.minecraft.world.level.levelgen.Heightmap
