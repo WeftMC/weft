@@ -53,7 +53,7 @@ A test plugin aims at just these moments, in 24 or 60 places at once and without
 | Killed a zombie that turned into a drowned: it dropped its loot and turned all the same | 146 of 4,184 | 0 of 4,155 | 0 of 1,588 |
 | Killed a bee on its way into the hive: dead, and in the hive too | 102 of 6,333 | 0 of 6,191 | 0 of 2,487 |
 | Killed an enderman that put its block down: block twice | 396 of 27,100 | 0 of 27,110 | 0 of 10,857 |
-| Killed an enderman in just the step in which it took or put a block: block twice or lost | 186 of 186 | 0 of 1,139 | - |
+| Killed an enderman in just the step in which it took or put a block: block twice or lost | 186 of 186 | 0 in 1,139 steps | - |
 | Killed an enderman that took a melon: the block was lost | 30 of 10,426 | 0 of 10,344 | 0 of 4,161 |
 | Killed a piglin that let gold fall: the gold was lost | 16,829 of 16,829 | 0 of 6,868 | - |
 | Gave a villager other trades while it filled up its own: an error, and 100 ticks on one thread | 38 of 38 | 0 of 224 | - |
@@ -69,7 +69,7 @@ Two wide tests go over all of this without knowing where a fault could be. They 
 | This build, three runs of the first test and one of the second | 112,448 and 45,111 | 179 | 0 |
 | Paper | 31,911 and 11,922 | 54 | 0 |
 
-What is left is the same as on Paper, and as often: water and lava that flow back, turtle eggs, and a block that a sticky piston pulls away. In build 7 it was brewing stands, bells, furnaces, sculk, vaults and pistons, and what foxes, dolphins and dispensers held or threw. Along the way the tests found three gaps of which we had not known: what a fox drops when it dies, a campfire that a splash potion puts out, and trial spawners and fire beside a comparator or without ground. They are closed too.
+What is left is the same as on Paper, and as often: water and lava that flow back, turtle eggs, a block that a sticky piston pulls away, and once snow. In build 7 it was brewing stands, bells, furnaces, sculk, vaults and pistons, and what foxes, dolphins and dispensers held or threw. Along the way the tests found three gaps of which we had not known: what a fox drops when it dies, a campfire that a splash potion puts out, and trial spawners and fire beside a comparator or without ground. They are closed too.
 
 ### Repaired, but never seen
 
@@ -337,12 +337,13 @@ With bots, like everything here.
 
 **Also repaired in build 7:** a plugin that asked for very many chunks without a break, for example to draw a map of the whole world, could fill the memory until the server hardly went on.
 
-All of these are rare or hard to notice. Big fights, an item on a block that is not really there, and a world that is unloaded inside an event can also happen with one thread. All others are only possible with several tick threads, and `one-thread=true` avoids them.
+All of these are rare or hard to notice. Big fights, an item on a block that is not really there, a chest in the place of a comparator, and a world that is unloaded inside an event can also happen with one thread. All others are only possible with several tick threads, and `one-thread=true` avoids them.
 
 - **A player who is moved in the middle of a tick** by a plugin counts for sounds, mobs and distances at his new place one tick later than on Paper.
 - **A sword that a plugin takes away while the hit waits for the main thread** still hits, because the damage was computed before. Nothing doubles.
 - **A door, a rail or a lamp** whose signal changes in the very moment in which a plugin changes the same block can miss that signal until the next change beside it. Found by reading the code, never seen.
 - **A plugin that replaces a block in the event about that same block,** for example farmland that a mob tramples: the block of the plugin stays. Paper writes its own over it.
+- **A chest that a plugin puts in the place of a comparator** in the very moment in which that comparator switches can be empty. Paper has this too, and `one-thread=true` does the same as Paper. In a test made for it: Paper 721 of 516,347, this build 11 of 445,033 with the default settings, and 2,478 of 444,103 with settings that make the threads wait for each other more often (build 7 with those: 2,725 of 444,338).
 - **Very big fights with thousands of items on the ground** can fill the network threads. With build 6, about 160 players in one fight on 8 processors, and 5,000 to 9,000 items lying there, the ticks went on at nearly full speed, but packets waited, up to 25 seconds in a test, and some players lost the connection, could not join or were kicked for flying. This happened in all four fights of about 160 bots (they shared the 8 processors with the server). This build sends less than half as many packets in such a fight, see above. Whether the waits are gone on such a server has not been tried yet. What counts is players times items: by default Paper 1.21.4 shows an item to everybody within 96 blocks, Paper 1.20.1 within 32. Lower values under `entity-tracking-range` in `spigot.yml` help too, for example `misc: 32` and 48 for players, animals and monsters, and so does a larger `merge-radius` for items, such as 2.5. Things and players are seen from less far away then.
 - **An item on a block that is not really there:** if a plugin shows a player blocks that are not in the world (`sendBlockChange`) and takes them back, or his client has filled or emptied a bucket that the server refuses, an item there can lie at the wrong height for him until its place is sent again, after 3 seconds at most. On Paper the same happens, but it ends sooner if just then somebody else comes near.
 - **A plugin that unloads a world inside an event** can hang the server if that event came in the middle of unloading a chunk. Plain Paper hangs in the same way, also with one thread.
