@@ -1,6 +1,6 @@
 # Status
 
-This is Weft for Minecraft 1.21.11, made from Paper 1.21.11 build 133. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches. What was tested with a release is in its notes.
+This is Weft for Minecraft 1.21.11, made from Paper 1.21.11 build 133. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/WeftMC/weft/releases) are built from these branches. What was tested with a release is in its notes.
 
 ## What is in it
 

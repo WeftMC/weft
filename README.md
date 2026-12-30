@@ -1,13 +1,13 @@
 <p align="center">
 <img src="docs/assets/opening.webp" alt="Weft. Same plugins, shorter ticks. A Minecraft server forked from Paper. The picture shows 400 bots on Weft 1.21.4." width="100%">
 <!-- versions: written by docs/assets/make.py of the branch main -->
-<a href="https://github.com/jayden0903/weft/releases/tag/1.21.11-build.2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.21.11-dark.svg"><img src="docs/assets/version-1.21.11-light.svg" alt="Download Weft for Minecraft 1.21.11. Beta, Java 21." width="100%"></picture></a>
+<a href="https://github.com/WeftMC/weft/releases/tag/1.21.11-build.2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.21.11-dark.svg"><img src="docs/assets/version-1.21.11-light.svg" alt="Download Weft for Minecraft 1.21.11. Beta, Java 21." width="100%"></picture></a>
 <!-- /versions -->
 </p>
 
 <p align="center">
   This branch is Weft for Minecraft 1.21.11, on top of Paper 1.21.11 build 133.<br>
-  Other versions are on the <a href="https://github.com/jayden0903/weft">main page</a>. The numbers there are from 1.21.4. 1.21.11 has not been measured yet.
+  Other versions are on the <a href="https://github.com/WeftMC/weft">main page</a>. The numbers there are from 1.21.4. 1.21.11 has not been measured yet.
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ With 4 or more processors the tick runs on several threads. Plugin code stays on
 You need Git and a JDK, version 21.
 
 ```sh
-git clone --branch ver/1.21.11 https://github.com/jayden0903/weft.git
+git clone --branch ver/1.21.11 https://github.com/WeftMC/weft.git
 cd weft
 ./gradlew applyAllPatches
 ./gradlew createMojmapPaperclipJar   # the jar is in weft-server/build/libs/
@@ -48,7 +48,7 @@ cd weft
 
 <p align="center">
   <sub>
-    Found a bug or a plugin that does not work? <a href="https://github.com/jayden0903/weft/issues">Open an issue</a> and say that you use 1.21.11.<br>
+    Found a bug or a plugin that does not work? <a href="https://github.com/WeftMC/weft/issues">Open an issue</a> and say that you use 1.21.11.<br>
     <a href="LICENSE.md">GPL-3.0</a>, based on <a href="https://github.com/PaperMC/Paper">Paper</a>. Not related to <a href="https://github.com/Panda-GGuy/weft">Panda-GGuy/weft</a>, a mod for NeoForge with the same name.<br>
     Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
   </sub>
