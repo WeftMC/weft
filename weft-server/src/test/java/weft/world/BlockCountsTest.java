@@ -14,6 +14,7 @@ class BlockCountsTest {
 
     @Test
     void sameNumbersPlacesAndOrderAsTheLists() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("load.counts", true).on()); // with -Dweft.all=false there is nothing to see
         final SplittableRandom random = new SplittableRandom(11L);
         for (int round = 0; round < 4_000; ++round) {
             final int bits = 1 + random.nextInt(8);

@@ -57,6 +57,7 @@ class TapeEndTest {
     /** The last players have left and nobody gets another packet: the tape does not keep them until somebody joins. */
     @Test
     void whoHasLeftIsNotKept() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         final Tape tape = Tape.create();

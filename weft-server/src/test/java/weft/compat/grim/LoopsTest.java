@@ -147,6 +147,7 @@ class LoopsTest {
 
     @Test
     void changedClassesCanBeLoaded() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final String file = System.getProperty("weft.test.grim");
         assumeTrue(file != null, "needs -Dweft.test.grim=<jar of GrimAC 2.3.74>");
         final LoopPart part = new LoopPart();

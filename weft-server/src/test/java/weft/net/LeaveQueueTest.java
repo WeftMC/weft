@@ -17,6 +17,7 @@ class LeaveQueueTest {
     /** The server stops, or its plugins are loaded again, while players wait: their listeners have to hear of each of them before that. */
     @Test
     void whoWaitsLeavesBeforeThePluginsAreSwitchedOff() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         RandomItems.registries(); // with the settings of Paper
         final List<Integer> gone = new ArrayList<>();
         final List<Connection> connections = Collections.synchronizedList(new ArrayList<>());

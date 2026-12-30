@@ -109,6 +109,7 @@ class OwnTextTest {
     /** The bytes that many players share are those of the copy too, until somebody changes it. */
     @Test
     void aCopyUsesTheBytesOfTheOriginal() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         ofScript("many", "times");
         final Component text = ofScript("many", "times"); // the second time is the first one that is remembered
         final Component copy = OwnText.of(text);

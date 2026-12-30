@@ -90,6 +90,7 @@ class SectionMasksTest {
     /** Containers with one block share it. What one of them becomes is nothing to the others. */
     @Test
     void containersOfTheSameBlockAreSeparate() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("onevalue", true).on()); // with -Dweft.all=false the copy is Paper's, whose palette still belongs to the first one
         final PalettedContainer<BlockState> first = container(KINDS[0]);
         final PalettedContainer<BlockState> second = container(KINDS[0]);
         final PalettedContainer<BlockState> copy = first.copy();
@@ -111,6 +112,7 @@ class SectionMasksTest {
     /** The biomes of each chunk ask the registry for its numbers again. */
     @Test
     void containersOfHoldersShareToo() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("onevalue", true).on()); // with -Dweft.all=false there is nothing to see
         final net.minecraft.core.Registry<Block> registry = net.minecraft.core.registries.BuiltInRegistries.BLOCK;
         final Object first = new PalettedContainer<>(registry.asHolderIdMap(), Blocks.STONE.builtInRegistryHolder(), PalettedContainer.Strategy.SECTION_BIOMES, null).data;
         assertSame(first, new PalettedContainer<>(registry.asHolderIdMap(), Blocks.STONE.builtInRegistryHolder(), PalettedContainer.Strategy.SECTION_BIOMES, null).data);

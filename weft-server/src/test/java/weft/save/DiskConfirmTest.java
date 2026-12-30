@@ -39,6 +39,7 @@ class DiskConfirmTest {
 
     @Test
     void aFileThatTheDiskDidNotConfirmDoesNotBecomeTheOldOne(@TempDir final Path folder) throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("saves.confirmlater", true).on()); // with -Dweft.all=false there is nothing to see
         final Path file = folder.resolve("a.dat");
         final Path old = folder.resolve("a.dat_old");
         save(folder, "first");
@@ -59,6 +60,7 @@ class DiskConfirmTest {
 
     @Test
     void aFileThatDidNotGetItsNameConfirmsNothing(@TempDir final Path folder) throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("saves.confirmlater", true).on()); // with -Dweft.all=false there is nothing to see
         final Path file = folder.resolve("a.dat");
         final Path old = folder.resolve("a.dat_old");
         final Path aside = folder.resolve("aside");

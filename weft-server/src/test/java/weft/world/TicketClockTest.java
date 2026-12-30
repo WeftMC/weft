@@ -24,6 +24,7 @@ class TicketClockTest {
 
     @Test
     void ticketsRunOutInTheSameTick() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("ticketclock", true).on()); // with -Dweft.all=false there is nothing to see
         for (long seed = 0; seed < 20; ++seed) {
             final SplittableRandom random = new SplittableRandom(seed);
             final Long2IntOpenHashMap section = TicketClock.create();
@@ -78,6 +79,7 @@ class TicketClockTest {
      */
     @Test
     void chunksComeInTheOrderOfPapersLoop() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("ticketclock", true).on()); // with -Dweft.all=false there is nothing to see
         org.junit.jupiter.api.Assumptions.assumeFalse(weft.Weft.VERIFY); // the check of the server asks its table of tickets, which is not here
         int together = 0, shorter = 0;
         for (long seed = 0; seed < 60; ++seed) {

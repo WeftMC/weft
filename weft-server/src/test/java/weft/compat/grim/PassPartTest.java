@@ -584,6 +584,7 @@ class PassPartTest {
     /** What a handler of GrimAC says beforehand, and what it then does. */
     @Test
     void handler() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Object events = type(EVENTS + "PacketEventsAPI").getMethod("getEventManager").invoke(api);
         final Method register = type(EVENTS + "event.EventManager").getMethod("registerListener", type(EVENTS + "event.PacketListenerCommon"));
         for (final String name : new TreeSet<>(Listeners.tables().get(0).keySet())) {

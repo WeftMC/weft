@@ -16,6 +16,7 @@
 #   tool      only for measuring and checking
 
 # ---- single fields that a rule further down would answer wrongly
+safe	LevelChunk	weft$news	volatile, made once under the lock of BlockNews
 safe	HopperBlockEntity	CACHED_SLOTS	written with a release, everybody would make the same
 safe	weft/world/SharedByChunk	table	a map for several threads
 safe	LevelTicks	allContainers	one for the level and all its areas: weft.world.SharedByChunk, a map for several threads. Chunks come and go while areas far from them run
@@ -282,6 +283,8 @@ safe	weft/net/NetLoops	foreign	volatile, only ever set to true, by event loops
 locked	weft/net/NetLoops	*	replaced under the lock of the class, volatile
 safe	weft/net/LoopLoad	server|thread|busy|before|given|asked|waited	volatile or atomic. The server thread looks once a second, the event loop answers with its id and the time that a task waited, and the thread that takes connections reads numbers: an old one gives a player another thread, no more
 main	weft/net/LoopLoad|weft/net/LoopLoad$Group	*	at the end of a tick
+safe	weft/net/BlockNews	ticks	short numbers of ticks. Whoever reads an old one sends a position to those who have it, or as with Paper only with the next one
+main	weft/net/Lying|weft/net/Newcomers|weft/net/ClientCopy|weft/net/ClientItem	*	of one ServerEntity, like its own fields: the tracker runs when the areas are done, or for the players of an area in it
 main	weft/net/News	*	between ticks, when packets of players are handled
 safe	weft/net/LentBuf	*	of one packet, as every buffer of Netty: whoever has it. Its own memory is made under its lock and volatile, because asking for its address is reading
 safe	weft/net/LoopBytes	*	one for each event loop, a buffer that is released on another thread does not come back

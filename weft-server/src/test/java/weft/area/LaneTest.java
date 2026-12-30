@@ -2,6 +2,7 @@ package weft.area;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import java.util.SplittableRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
@@ -127,6 +128,124 @@ class LaneTest {
             assertEquals(expected, sum);
             assertEquals(calls, ofServer[0]);
             assertTrue(calls > 0L && byMain > 0L);
+        });
+    }
+
+    /** What a listener has answered holds until the turn has written it. Its thread sleeps while it waits, and needs some time to notice the answer. */
+    @Test
+    void nobodyComesBetweenAnAnswerAndTheRestOfTheTurn() throws InterruptedException {
+        onMain(() -> {
+            Crew.start(1);
+            Areas.begin(true);
+            final Area area = new Area(null, 0, false);
+            final int turns = 3_000;
+            final boolean[] answered = new boolean[1];
+            final int[] written = new int[1];
+            final AtomicBoolean done = new AtomicBoolean();
+            final AtomicReference<Throwable> thrown = new AtomicReference<>();
+            Crew.publish(new Work() {
+                @Override
+                protected void work() {
+                    if (Crew.slot() != 1) {
+                        return; // a spare thread
+                    }
+                    final Here here = Here.now();
+                    here.enter(area);
+                    try {
+                        for (int turn = 0; turn < turns; ++turn) {
+                            Lane.between(here);
+                            Lane.call(here, () -> {
+                                LockSupport.parkNanos(30_000L); // longer than the other one looks without sleeping
+                                answered[0] = true;
+                            });
+                            assertTrue(answered[0]);
+                            ++written[0];
+                            answered[0] = false;
+                        }
+                    } catch (final Throwable failure) {
+                        thrown.set(failure);
+                    } finally {
+                        here.leave();
+                        done.set(true);
+                    }
+                }
+            }, 1);
+            int reached = 0;
+            int between = 0;
+            while (!done.get()) {
+                if (Lane.serve()) {
+                    Lane.reach(area); // for somebody else
+                    ++reached;
+                    if (answered[0]) {
+                        ++between;
+                    }
+                    Lane.over();
+                }
+            }
+            Crew.withdraw();
+            Areas.end();
+            Crew.stop();
+            assertNull(thrown.get(), () -> thrown.get().toString());
+            assertEquals(turns, written[0]);
+            assertTrue(reached > 0);
+            assertEquals(0, between, "times that the main thread has come between, of " + reached);
+        });
+    }
+
+    /** Whoever waits no longer, see {@link Standstill}, can be done with the area before the main thread answers. Then nobody runs there: it would wait for ever for the area to come to rest. */
+    @Test
+    void whoeverHasLeftDoesNotRunThere() throws InterruptedException {
+        onMain(() -> {
+            final java.lang.reflect.Field goes;
+            try {
+                goes = Standstill.class.getDeclaredField("goes");
+                goes.setAccessible(true);
+            } catch (final ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            Crew.start(1);
+            Areas.begin(true);
+            final Area area = new Area(null, 0, false);
+            final AtomicBoolean over = new AtomicBoolean();
+            final AtomicReference<Throwable> thrown = new AtomicReference<>();
+            Crew.publish(new Work() {
+                @Override
+                protected void work() {
+                    if (Crew.slot() != 1) {
+                        return; // a spare thread
+                    }
+                    final Here here = Here.now();
+                    here.enter(area);
+                    try {
+                        Lane.between(here);
+                        Lane.call(here, () -> {
+                            while (!over.get()) { // as if the main thread stood at a lock that the caller holds
+                                try {
+                                    goes.set(null, here.thread);
+                                } catch (final IllegalAccessException e) {
+                                    throw new AssertionError(e);
+                                }
+                                LockSupport.parkNanos(100_000L);
+                            }
+                        });
+                    } catch (final Throwable failure) {
+                        thrown.set(failure);
+                    } finally {
+                        here.leave();
+                        over.set(true);
+                    }
+                }
+            }, 1);
+            while (!Lane.serve()) {
+                Thread.onSpinWait();
+            }
+            Lane.over();
+            final Area.State state = area.state();
+            Crew.withdraw();
+            Areas.end();
+            Crew.stop();
+            assertTrue(thrown.get() instanceof IllegalStateException, "it has not left");
+            assertEquals(Area.State.REST, state);
         });
     }
 

@@ -112,6 +112,7 @@ class PlayerIndexTest {
 
     @Test
     void clockKnowsOfMoveOutOfAnArea() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         onTickThread(() -> {
             final double way = wayAfterMove(500.0, 20.0);
             assertTrue(way >= 480.0, () -> "only " + way);
@@ -121,6 +122,7 @@ class PlayerIndexTest {
 
     @Test
     void clockKnowsOfMoveOutOfLandThatIsNotLoaded() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         onTickThread(() -> {
             final double way = wayAfterMove(FAR, 20.0);
             assertTrue(way >= DistanceClock.RESET, () -> "only " + way);
@@ -157,6 +159,7 @@ class PlayerIndexTest {
 
     @Test
     void areaThatRestsKnowsAtOnceWhoWasTeleportedThere() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         onTickThread(() -> {
             assertEquals(0.0, knownThere(true, true));
             assertNull(knownThere(true, false), "its own thread may read the list now");
@@ -173,6 +176,7 @@ class PlayerIndexTest {
     /** The thread that moves somebody writes his position, then loses its processor for a while, and then writes his place in the list. No number of looks is enough for that. */
     @Test
     void checkOfThePositionsWaitsForAThreadWithoutAProcessor() throws InterruptedException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         onTickThread(() -> {
             final ServerLevel level = level();
             final PlayerIndex index = PlayerIndex.create();

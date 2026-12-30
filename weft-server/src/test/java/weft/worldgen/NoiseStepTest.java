@@ -70,6 +70,7 @@ class NoiseStepTest {
     @MethodSource("worlds")
     @SuppressWarnings("unchecked")
     void sameChunks(final ResourceKey<NoiseGeneratorSettings> world) throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Holder<NoiseGeneratorSettings> holder = registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(world);
         final NoiseGeneratorSettings settings = holder.value();
         final RandomState mine = RandomState.create(settings, registries.lookupOrThrow(Registries.NOISE), 42L);

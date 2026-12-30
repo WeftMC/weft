@@ -22,12 +22,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.event.Event;
@@ -87,7 +88,8 @@ class HandsTest {
                 assertEquals(List.of(true), isHit(listener, part), "a hit is one step whoever listens to one of its events");
             }
             assertEquals(List.of(false), isHit(listener, PlayerMoveEvent.getHandlerList()));
-            assertEquals(List.of("hit", "true", "false", "hit", "true"), hits(listener), "who dies while his hit waits hits nobody, and an arrow hits also if it has gone");
+            assertEquals(List.of("hit 0", "0 true", "1 false", "hit 2", "2 true", "3 false", "4 false", "5 false", "hit 6", "6 true", "7 false"), hits(listener),
+                "who dies or is sent away while his hit waits hits nobody, an arrow that is taken away then neither, nobody is hit who has been sent away, an arrow hits also if it had gone before, and a push does not count");
             assertEquals(List.of(false), isHit(listener, null));
             for (final HandlerList part : List.of(BlockDestroyEvent.getHandlerList(), EntitySpawnEvent.getHandlerList(), EntityAddToWorldEvent.getHandlerList())) {
                 assertEquals(List.of("server", "true", "server", "false"), breaks(listener, part), "a block that breaks is one step whoever listens to it or to what falls out, and only if it is there still");
@@ -100,7 +102,11 @@ class HandsTest {
             } catch (final NoSuchFieldException renamed) {
                 throw new AssertionError(renamed);
             }
-            assertEquals(List.of("called", "never"), fades(listener));
+            assertEquals(List.of("called", "never", "refused true, asked again false"), fades(listener));
+            assertEquals(List.of("called", "never", "called"), takes(listener), "who is killed while his event waits takes nothing");
+            for (final AtTheTouch atTheTouch : AtTheTouch.values()) {
+                assertEquals(atTheTouch.then, touches(listener, atTheTouch), () -> "a player and what lies there: " + atTheTouch);
+            }
         }, "test main");
         main.setUncaughtExceptionHandler((thread, thrown) -> failure.set(thrown));
         main.start();
@@ -143,18 +149,94 @@ class HandsTest {
         return answers;
     }
 
-    /** Somebody who lives, somebody whom a listener for somebody else kills while his thread waits, and an arrow that is taken away meanwhile. */
+    /** What happens to a player who takes something, while his thread waits for the server thread, or what has happened to him before. */
+    private enum AtTheTouch {
+        NOTHING("takes"), HE_WALKS_ON("takes"), HE_IS_KILLED("sent away"), HE_IS_SENT_AWAY("sent away"), HE_GOES_TO_ANOTHER_WORLD("sent away"), HE_LEAVES("sent away"), IT_IS_TAKEN_AWAY(),
+        HE_WAS_DEAD_BEFORE("takes"), HIS_OWN_LISTENER_SENDS_HIM_AWAY("takes");
+
+        final List<String> then;
+
+        AtTheTouch(final String... then) {
+            this.then = List.of(then);
+        }
+    }
+
+    private static List<String> touches(final ServerGamePacketListenerImpl listener, final AtTheTouch what) {
+        final Thread server = Thread.currentThread();
+        final java.util.function.BooleanSupplier later = () -> Thread.currentThread() == server;
+        final AtomicBoolean own = new AtomicBoolean();
+        final List<String> ran = new ArrayList<>();
+        final ServerLevel level = Mockito.mock(ServerLevel.class);
+        final ServerLevel elsewhere = Mockito.mock(ServerLevel.class);
+        final ServerPlayer player = Mockito.mock(ServerPlayer.class);
+        final Entity thing = Mockito.mock(Entity.class);
+        final Vec3 near = new Vec3(1.0, 64.0, 2.0);
+        final Vec3 step = new Vec3(1.5, 65.0, 2.0);
+        final Vec3 lobby = new Vec3(1.0, 64.0, 1_002.0);
+        Mockito.when(player.isAlive()).thenAnswer(asked -> what != AtTheTouch.HE_WAS_DEAD_BEFORE && !(what == AtTheTouch.HE_IS_KILLED && later.getAsBoolean()));
+        Mockito.when(player.isRemoved()).thenAnswer(asked -> what == AtTheTouch.HE_LEAVES && later.getAsBoolean());
+        Mockito.when(player.level()).thenAnswer(asked -> what == AtTheTouch.HE_GOES_TO_ANOTHER_WORLD && later.getAsBoolean() ? elsewhere : level);
+        final java.util.function.Supplier<Vec3> at = () -> own.get() || what == AtTheTouch.HE_IS_SENT_AWAY && later.getAsBoolean() ? lobby : what == AtTheTouch.HE_WALKS_ON && later.getAsBoolean() ? step : near;
+        Mockito.when(player.getX()).thenAnswer(asked -> at.get().x);
+        Mockito.when(player.getY()).thenAnswer(asked -> at.get().y);
+        Mockito.when(player.getZ()).thenAnswer(asked -> at.get().z);
+        Mockito.when(thing.isRemoved()).thenAnswer(asked -> what == AtTheTouch.IT_IS_TAKEN_AWAY && later.getAsBoolean());
+        run(listener, org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList(), List.of(new PacketRound.Queued(listener, true, false, () -> {
+            Steps.touch(player, thing, () -> {
+                ran.add("takes");
+                own.set(what == AtTheTouch.HIS_OWN_LISTENER_SENDS_HIM_AWAY);
+            });
+            if (player.weft$isSentAway) {
+                ran.add("sent away");
+            }
+        })), null);
+        return ran;
+    }
+
+    /** An enderman takes a block: he lives, he is killed while his thread waits, he was dead before (then it is not for this to say). */
+    private static List<String> takes(final ServerGamePacketListenerImpl listener) {
+        final Thread server = Thread.currentThread();
+        final Level level = Mockito.mock(Level.class);
+        Mockito.when(level.getBlockState(BlockPos.ZERO)).thenReturn(Blocks.PUMPKIN.defaultBlockState());
+        final List<String> ran = new ArrayList<>();
+        final List<PacketRound.Queued> packets = new ArrayList<>();
+        for (int i = 0; i < 3; ++i) {
+            final int kind = i;
+            final LivingEntity enderman = Mockito.mock(LivingEntity.class);
+            enderman.valid = true;
+            Mockito.when(enderman.isAlive()).thenAnswer(asked -> kind != 2 && !(kind == 1 && Thread.currentThread() == server));
+            final org.bukkit.craftbukkit.entity.CraftEntity bukkit = Mockito.mock(org.bukkit.craftbukkit.entity.CraftEntity.class);
+            Mockito.when(bukkit.getHandle()).thenReturn(enderman);
+            packets.add(new PacketRound.Queued(listener, true, false, () -> {
+                final EntityChangeBlockEvent event = new EntityChangeBlockEvent(bukkit, CraftBlock.at(level, BlockPos.ZERO), Mockito.mock(org.bukkit.block.data.BlockData.class));
+                try {
+                    Lane.call(Here.now(), event);
+                    ran.add(event.isCancelled() && !Steps.isRefused(event) ? "never" : "?");
+                } catch (final NullPointerException none) {
+                    ran.add("called"); // there is no server here that could call it
+                }
+            }));
+        }
+        run(listener, EntityChangeBlockEvent.getHandlerList(), packets, null);
+        return ran;
+    }
+
+    /** Somebody who lives, somebody whom a listener for somebody else kills while his thread waits, an arrow that had gone before, what is sent away then: who hits, whom he hits, and whom an arrow hits. Then somebody who walks on, and an arrow that is taken away meanwhile. */
     private static List<String> hits(final ServerGamePacketListenerImpl listener) {
         final Thread server = Thread.currentThread();
         final List<String> ran = new ArrayList<>();
         final List<PacketRound.Queued> packets = new ArrayList<>();
-        for (int i = 0; i < 3; ++i) {
-            final boolean dies = i > 0;
-            final Entity by = i < 2 ? Mockito.mock(Zombie.class) : Mockito.mock(Arrow.class);
-            Mockito.when(by.isAlive()).thenAnswer(asked -> !dies || Thread.currentThread() != server);
+        for (int i = 0; i < 8; ++i) {
+            final int kind = i;
+            final Entity by = kind == 2 || kind == 5 || kind == 7 ? Mockito.mock(Projectile.class) : Mockito.mock(LivingEntity.class);
+            final Entity target = Mockito.mock(LivingEntity.class);
+            Mockito.when(by.isAlive()).thenAnswer(asked -> kind != 1 || Thread.currentThread() != server);
+            Mockito.when(by.isRemoved()).thenAnswer(asked -> kind == 2 || kind == 7 && Thread.currentThread() == server);
+            Mockito.when(by.getX()).thenAnswer(asked -> kind == 3 && Thread.currentThread() == server ? 1_000.0 : kind == 6 && Thread.currentThread() == server ? 3.0 : 0.0);
+            Mockito.when(target.getX()).thenAnswer(asked -> (kind == 4 || kind == 5) && Thread.currentThread() == server ? 1_000.0 : 1.0);
             final DamageSource source = Mockito.mock(DamageSource.class);
             Mockito.when(source.getDirectEntity()).thenReturn(by);
-            packets.add(new PacketRound.Queued(listener, true, false, () -> ran.add(String.valueOf(Steps.hit(source, () -> ran.add("hit"))))));
+            packets.add(new PacketRound.Queued(listener, true, false, () -> ran.add(kind + " " + Steps.hit(target, source, () -> ran.add("hit " + kind)))));
         }
         run(listener, EntityDamageEvent.getHandlerList(), packets, null);
         return ran;
@@ -231,6 +313,7 @@ class HandsTest {
             try {
                 Lane.call(Here.now(), event);
                 ran.add(event.isCancelled() ? "never" : "nobody was there");
+                ran.add("refused " + Steps.isRefused(event) + ", asked again " + Steps.isRefused(event)); // it was not a plugin that has cancelled it
             } catch (final NullPointerException none) {
                 ran.add("called"); // there is no server here that could call it
             }

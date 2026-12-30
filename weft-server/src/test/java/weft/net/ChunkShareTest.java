@@ -104,6 +104,7 @@ class ChunkShareTest {
 
     @Test
     void theBytesAreWhatPaperWrites() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         for (int seed = 0; seed < 40; ++seed) {
             final Random random = new Random(seed);
             final LevelChunkSection[] sections = sections();
@@ -143,6 +144,7 @@ class ChunkShareTest {
 
     @Test
     void onlyWhatHasChangedIsMadeAgain() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final LevelChunkSection[] sections = sections();
         for (final LevelChunkSection section : sections) {
             section.setBlockState(1, 2, 3, Blocks.STONE.defaultBlockState(), false);
@@ -174,6 +176,7 @@ class ChunkShareTest {
     /** A plugin that writes into the storage itself: noticed after a few times, and from then on always. */
     @Test
     void whoeverWritesPastTheContainerIsNoticed() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final LevelChunkSection[] sections = sections();
         for (final LevelChunkSection section : sections) {
             section.setBlockState(1, 2, 3, Blocks.STONE.defaultBlockState(), false);

@@ -102,6 +102,7 @@ class SmallFilesTest {
 
     @Test
     void aChunkInTheFile() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("loads.small", true).on()); // with -Dweft.all=false there is nothing to see
         handsOn(ReadResult.HAS_DATA, null, tag(), Priority.NORMAL, true);
         handsOn(ReadResult.HAS_DATA, null, tag(), Priority.BLOCKING, false);
     }

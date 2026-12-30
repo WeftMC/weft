@@ -168,6 +168,7 @@ class TapeConnectionTest {
     /** Nobody, somebody or everybody gets a packet, as bytes or as an object, with or without a plugin that looks at it: always in the order in which it was sent. */
     @Test
     void theOrderOfManyPackets() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final SplittableRandom random = new SplittableRandom(7L);
         try (Player plain = new Player(null); Player bytes = new Player(new PassesOn()); Player objects = new Player(null); Player both = new Player(new PassesOn())) {
             final List<Player> players = List.of(plain, bytes, objects, both);
@@ -269,6 +270,7 @@ class TapeConnectionTest {
 
     @Test
     void everythingArrives() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         try (Player first = new Player(new PassesOn()); Player second = new Player(null)) {
             send(List.of(first, second), 1, 2, 3);
             send(List.of(second), true, 4, 5);
@@ -285,6 +287,7 @@ class TapeConnectionTest {
      */
     @Test
     void whatAPluginSendsToSomebodyElseComesAfterWhatWasSentBefore() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         for (final BiFunction<Player, Integer, Object> way : List.<BiFunction<Player, Integer, Object>>of(
             (player, number) -> player.connection.channel.writeAndFlush(packet(number)),
             (player, number) -> { player.connection.weft$write(player.connection.channel, packet(number)); return null; }, // what Connection.send does on the network thread
@@ -360,6 +363,7 @@ class TapeConnectionTest {
     /** An anti-cheat that sends a packet of its own as soon as another one has been written. Between two ticks that is at once, in a tick when all are flushed. */
     @Test
     void whatFollowsAWrittenPacketComesDirectlyBehindItBetweenTwoTicks() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         for (final boolean objects : new boolean[] {false, true}) {
             try (Player player = new Player(new Plugin() {
                 @Override
@@ -391,6 +395,7 @@ class TapeConnectionTest {
     /** The answer to a player's own packet is flushed once, as in Paper, also if it was made between two ticks and a handler waits for it. */
     @Test
     void anAnswerIsFlushedOnce() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final int[] flushes = {0};
         try (Player player = new Player(new Plugin() {
             @Override
@@ -421,6 +426,7 @@ class TapeConnectionTest {
     /** A listener that a handler adds to every packet to tidy up after itself is no reason to flush between two ticks, any other one is. */
     @Test
     void whoKeepsBooksIsToldWhenAllAreFlushed() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final int[] flushes = {0}, told = {0};
         try (Player player = new Player(new Plugin() {
             @Override
@@ -820,6 +826,7 @@ class TapeConnectionTest {
      */
     @Test
     void aPluginChangesWhatOnePlayerGets() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         try (Player changed = new Player(null); Player watched = new Player(null); Player plain = new Player(new PassesOn())) {
             final List<Object> seen = new ArrayList<>();
             for (final Player player : List.of(changed, watched)) {
@@ -867,6 +874,7 @@ class TapeConnectionTest {
     /** A handler passes on a copy and frees the packet, however often somebody has retained it. */
     @Test
     void aHandlerFreesThePacket() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Plugin plugin = new Plugin() {
             @Override
             void packet(final ChannelHandlerContext context, final ByteBuf packet, final ChannelPromise promise) {
@@ -885,6 +893,7 @@ class TapeConnectionTest {
     /** A new buffer has its marks at 0. */
     @Test
     void aHandlerGoesBackToTheMarkOfANewBuffer() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Plugin plugin = new Plugin() {
             @Override
             void packet(final ChannelHandlerContext context, final ByteBuf packet, final ChannelPromise promise) {
@@ -905,6 +914,7 @@ class TapeConnectionTest {
     /** A handler keeps packets and passes them on later, one of them on another thread. */
     @Test
     void aHandlerKeepsPackets() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final List<ByteBuf> kept = new ArrayList<>();
         final Plugin plugin = new Plugin() {
             @Override
@@ -946,6 +956,7 @@ class TapeConnectionTest {
     /** The event loop is behind, and the flush that a packet was left to comes after a lot of work: nobody waits for all of that. */
     @Test
     void aFlushThatIsFarAwayIsNotWaitedFor() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         try (Player first = new Player(null)) {
             final TapeReader reader = first.tape.reader;
             for (final boolean round : new boolean[] {false, true}) { // left by a packet, left by the end of a tick
@@ -988,6 +999,7 @@ class TapeConnectionTest {
     /** A new player, and the flush in the queue comes before his connection is known to the one who flushes: it is not left to that one. */
     @Test
     void aNewConnectionIsNotForgotten() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         try (Player player = new Player(null)) {
             final TapeReader reader = player.tape.reader;
             onLoop(() -> {
@@ -1008,6 +1020,7 @@ class TapeConnectionTest {
     /** A plugin closes the channel itself: what Paper has flushed before arrives. */
     @Test
     void whatWasLeftArrivesBeforeTheEnd() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         for (int way = 0; way < 3; ++way) {
             final int how = way;
             try (Player player = new Player(way == 2 ? new PassesOn() : null)) {
