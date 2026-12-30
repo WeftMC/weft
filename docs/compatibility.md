@@ -54,19 +54,19 @@ Two wide tests go over all of this without knowing where a fault could be. They 
 | This build, three runs of the first test and one of the second | 146,391 and 67,983 | 293 | 0 |
 | Paper, as many runs | 113,632 and 52,202 | 226 | 0 |
 
-What is left in this build is what Paper has too, and as often, 2 of 1,000: water and lava that flow back, turtle eggs, fire, snow, and a block in the place of a piston's head, which the piston takes away. Only 3 of the 293 were something else, sand and an anvil, which did not come back in the runs on Paper. The test lets such blocks fall itself.
+What is left in this build is what Paper has too, and as often, 2 of 1,000: water and lava that flow back, turtle eggs, fire, snow, and a block in the place of a piston's head, which the piston takes away. Only 3 of the 293 were something else, sand and an anvil, which did not come back in the runs on Paper. The test lets such blocks fall itself. In three more runs of the second test with this build, 1 of 198,819 acts went wrong: a plugin removed a piglin in the moment in which it picked something up, and what it had held lay on the ground all the same.
 
 **Repaired, but never seen.** These gaps were found by reading the code. No test has shown the fault, neither before nor after the repair, so they prove little:
 
-- **Tried with build 6 too, and nothing went wrong:** water that flows, blocks that the game destroys by itself, ice that melts, dead mobs that are healed, droppers and hoppers that fill something, bone meal from composters, brewing stands that begin to brew, turtles that lay eggs, endermen that put a block down, pandas that let slime balls fall, experience orbs, sculk, and trades that a plugin gives to a villager.
-- **No test aims at them:** blocks with silverfish in them, two silverfish that go into the same stone, two villagers who plant the same field, leaves that decay, TNT that is lit, the upper half of a pitcher crop, dripstones that grow together, lightning rods, pressure plates on which several stand, a player who dies while somebody takes what he drops, pigs and villagers that lightning strikes, shorn mooshrooms, boats, minecarts and paintings that two hit at once, and a second knot at a fence.
+- **Tried with build 6 too, and nothing went wrong:** dead mobs that are healed, droppers and hoppers that fill something, bone meal from composters, brewing stands that begin to brew, turtles that lay eggs, endermen that put a block down, pandas that let slime balls fall, experience orbs, sculk, and trades that a plugin gives to a villager.
+- **No test aims at them:** blocks with silverfish in them, two silverfish that go into the same stone, two villagers who plant the same field, the upper half of a pitcher crop, dripstones that grow together, lightning rods, pressure plates on which several stand, a player who dies while somebody takes what he drops, pigs and villagers that lightning strikes, shorn mooshrooms, boats, minecarts and paintings that two hit at once, and a second knot at a fence.
 
 **Skript:** if the variable that stores the cooldown of a command has a local variable in its name, for example `cooldown storage: {cool::%{_x}%}`, a script reads the right elapsed and remaining time now.
 
 **Checked for build 7,** on a Mac, not yet on Linux:
 
 - The test that was made for the lost chests of build 5, land with 1,050 chests and 525 armor stands, saved and unloaded again and again: nothing lost in three runs, with 23,352 chests and 11,676 armor stands compared as they came back
-- 40 bots in a town, among villagers who look for work and sit in boats, spread over the land, and in a run with 8 of them in the Nether and 5 in the End, all with the built-in checks on, together with a fight and the starts below: 9.6 billion comparisons with the original code, 0 different
+- 40 bots in a town, among villagers who look for work and sit in boats, spread over the land, and in a run with 8 of them in the Nether and 7 in the End, all with the built-in checks on, together with a fight and the starts below: 9.6 billion comparisons with the original code, 0 different
 - A fight of 150 seconds with 40 bots, plugins and 169 script files: 172 kills and 172 deaths on the server, the same numbers in the scripts for all 40 players, and none of 121 marked items doubled. 5 of them were lost when a script cancelled the drop while the inventory was full, which happens on Paper too
 - 926 villagers and wandering traders with a plugin that changes or forbids what they sell: it was asked about all of them, and the 117 with work whose offers we looked at had those of the plugin. One more villager was unloaded a moment after he had found work, before the plugin heard of him, which happened once on Paper too
 - 3,600 items, animals, carts and chests on the borders of chunks, unloaded and loaded again eight times while other land was loading, then a restart: nothing lost, nothing doubled
@@ -118,6 +118,7 @@ Repairs only. There are no new features and no new settings. Most of these fault
 
 All of these are rare or hard to notice. Most of them need several tick threads, and `one-thread=true` avoids those.
 
+- **A hopper that a plugin breaks in the very moment in which it works:** an error can be in the log, and the server runs the next 100 ticks on one thread. We have not seen anything lost by it. Build 6 has this too.
 - **A plugin that asks for thousands of chunks per second as urgent** is not held back, so it could still fill a small memory. It did not in one run with 3 GB and one with 2 GB.
 - **Zombies far from all players** wake up about a tenth less often than on Paper. For cows it is 5 to 12 percent.
 - **Somebody who really flies** and also fills his network thread is thrown out up to 30 seconds later than on Paper.
