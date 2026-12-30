@@ -47,6 +47,7 @@ public abstract class IdleTracking extends TrackedViewers {
 
     // what the entity looked like when a comparison had nothing to send
     private int weft$sentMoves;
+    private boolean weft$isWatched; // an item on the ground, see Lying.hasLeft
     private float weft$yRot;
     private float weft$xRot;
     private float weft$headRot;
@@ -93,6 +94,9 @@ public abstract class IdleTracking extends TrackedViewers {
             return NOT_CALLED;
         }
         if (this.weft$callsLeft == 0) {
+            return BUSY;
+        }
+        if (this.weft$isWatched && (!entity.onGround || entity.weft$moves != this.weft$sentMoves)) {
             return BUSY;
         }
         int result = COUNTED;
@@ -147,7 +151,10 @@ public abstract class IdleTracking extends TrackedViewers {
             || entity instanceof ItemFrame frame && this.weft$seen && frame.getItem().getItem() instanceof MapItem) {
             return;
         }
-        entity.weft$dataDirty = entity.getEntityData().isDirty();
+        entity.weft$dataDirty = false; // before it looks: what another thread sets meanwhile is not overwritten
+        if (entity.getEntityData().isDirty()) {
+            entity.weft$dataDirty = true;
+        }
         final int calls = sender.weft$calls();
         final int interval = sender.weft$interval();
         if (calls < 0 || interval <= 0) {
@@ -158,11 +165,12 @@ public abstract class IdleTracking extends TrackedViewers {
         this.weft$untilCompare = past == 0 ? 0 : interval - past;
         final int pastFull = calls % FULL_EVERY;
         this.weft$callsLeft = pastFull == 0 ? 0 : FULL_EVERY - pastFull;
+        this.weft$isWatched = sender.weft$isWatched();
+        this.weft$sentMoves = entity.weft$moves;
         if (!sender.weft$isUpToDate(FULL_EVERY)) {
             this.weft$callsLeft = Math.min(this.weft$callsLeft, this.weft$untilCompare);
             return;
         }
-        this.weft$sentMoves = entity.weft$moves;
         this.weft$yRot = entity.getYRot();
         this.weft$xRot = entity.getXRot();
         this.weft$headRot = entity.getYHeadRot();

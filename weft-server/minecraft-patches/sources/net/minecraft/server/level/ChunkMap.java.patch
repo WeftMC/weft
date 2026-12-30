@@ -481,7 +481,7 @@
              this.entity = entity;
              this.range = range;
              this.lastSectionPos = SectionPos.of(entity);
-@@ -1183,11 +_,126 @@
+@@ -1183,11 +_,135 @@
          }
  
          public void broadcast(Packet<?> packet) {
@@ -603,6 +603,15 @@
 +            if (weft.Weft.VERIFY) this.weft$countBroadcast(); // Weft - skip idle entities
 +            return true;
 +        }
++        @Override
++        public boolean weft$sync(final Entity entity, final List<ServerPlayer> players) { // newcomers
++            if (!weft.net.Tape.SWITCH.on() || !this.weft$isPlain()) return false;
++            final weft.net.Tape tape = weft.net.Tape.here();
++            final weft.net.Audience audience = tape == null ? null : ChunkMap.this.weft$numbers.audience(players);
++            if (audience == null || !tape.sync(ChunkMap.this.weft$numbers, audience, entity.getId(), entity.trackingPosition(), entity.getDeltaMovement(), entity.getYRot(), entity.getXRot(), entity.onGround())) return false;
++            if (weft.Weft.VERIFY) this.weft$countBroadcast(); // Weft - skip idle entities
++            return true;
++        }
 +        // Weft end - tape
 +
          public void broadcastAndSend(Packet<?> packet) {
@@ -656,7 +665,7 @@
                      flag = false;
                  }
                  // CraftBukkit end
-@@ -1240,6 +_,7 @@
+@@ -1240,10 +_,11 @@
                      if (this.seenBy.add(player.connection)) {
                          // Paper start - entity tracking events
                          if (io.papermc.paper.event.player.PlayerTrackEntityEvent.getHandlerList().getRegisteredListeners().length == 0 || new io.papermc.paper.event.player.PlayerTrackEntityEvent(player.getBukkitEntity(), this.entity.getBukkitEntity()).callEvent()) {
@@ -664,6 +673,11 @@
                          this.serverEntity.addPairing(player);
                          }
                          // Paper end - entity tracking events
+-                        this.serverEntity.onPlayerAdd(); // Paper - fix desync when a player is added to the tracker
++                        this.serverEntity.onPlayerAdd(player); // Paper - fix desync when a player is added to the tracker // Weft - newcomers
+                     }
+                 } else if (this.seenBy.remove(player.connection)) {
+                     this.serverEntity.removePairing(player);
 @@ -1277,9 +_,18 @@
          }
  

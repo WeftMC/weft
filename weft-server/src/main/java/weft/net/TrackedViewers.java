@@ -5,6 +5,7 @@ import ca.spottedleaf.moonrise.common.list.ReferenceList;
 import ca.spottedleaf.moonrise.common.misc.NearbyPlayers;
 import com.google.common.collect.ImmutableList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ChunkMap;
@@ -468,6 +469,11 @@ public abstract class TrackedViewers {
 
     /** The same for the packet with everything in it. */
     public boolean weft$sync(final Entity entity) {
+        return false;
+    }
+
+    /** That packet for some of those who see the entity, see {@link Newcomers}. */
+    public boolean weft$sync(final Entity entity, final List<ServerPlayer> players) {
         return false;
     }
 

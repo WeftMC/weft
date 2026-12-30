@@ -1,13 +1,103 @@
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -94,10 +_,79 @@
+@@ -88,16 +_,174 @@
+         this.lastSentYHeadRot = Mth.packDegrees(entity.getYHeadRot());
+         this.wasOnGround = entity.onGround();
+         this.trackedDataValues = entity.getEntityData().getNonDefaultValues();
++        this.weft$lying = weft.net.Lying.SWITCH.enabled() && trackDelta && entity.getClass() == net.minecraft.world.entity.item.ItemEntity.class ? new weft.net.Lying(this.lastSentMovement) : null; // Weft - lying items
+     }
+ 
+     // Paper start - fix desync when a player is added to the tracker
      private boolean forceStateResync;
      public void onPlayerAdd() {
++        this.weft$anybodyNew = true; // Weft - newcomers
          this.forceStateResync = true;
 +        if (this.weft$tracker != null) this.weft$tracker.weft$catchUp(this); // Weft - skip idle entities
      }
      // Paper end - fix desync when a player is added to the tracker
  
++    // Weft start - newcomers
++    /** Who sees the entity since the last {@link #sendChanges}, null for nobody. */
++    @Nullable
++    private weft.net.Newcomers weft$newcomers;
++    /** There are some who are not among these: then the position goes to everybody, as in Paper. */
++    private boolean weft$anybodyNew;
++    /**
++     * The turn that all who see it have been sent in full, with the whole position. Not a number if anything else was sent since: a turn as a byte, or a step, which a client has only
++     * rounded to 1/4096 of a block, while {@link #positionCodec} has the real place.
++     */
++    private float weft$sentYRot = Float.NaN;
++    private float weft$sentXRot = Float.NaN;
++    /** The {@link #tickCount} of the last look that told those who see the entity of a change: they may still move it to where it is. */
++    private int weft$changed;
++    /** Verify only: what a client who has seen the entity for longer has of it. */
++    @Nullable
++    private weft.net.ClientCopy weft$copy;
++
++    /** {@link #onPlayerAdd()} for a known player. */
++    public void onPlayerAdd(final ServerPlayer player) {
++        if (!weft.net.Newcomers.SWITCH.enabled() || this.getClass() != ServerEntity.class) { // a plugin's own may have another onPlayerAdd
++            this.onPlayerAdd();
++            return;
++        }
++        if (this.weft$newcomers == null) this.weft$newcomers = new weft.net.Newcomers();
++        this.weft$newcomers.add(player);
++        this.forceStateResync = true;
++        if (this.weft$tracker != null) this.weft$tracker.weft$catchUp(this); // Weft - skip idle entities
++    }
++
++    /**
++     * The newcomers, if all others who see the entity have exactly that already what the packet would tell them: the place, the turn, and whether it is on the ground. Null if the packet has to
++     * go to all of them, also because they would be sent the place now if nobody had come, or because a client may have it somewhere else for a while: it lets things jump that have landed, and
++     * moves others in three steps to where they are. So nothing may have changed since before the last regular position, and an orb jumps for too long. Nor a block where it is: a client lets the
++     * item fall while the block below it is gone, also if only he has dug it and the server has not let him, and Paper puts that right for him with the next one who comes. See BlockNews.
++     */
++    @Nullable
++    private List<ServerPlayer> weft$onlyFor(final Vec3 position, final boolean due) {
++        final Vec3 base = this.positionCodec.base;
++        if (!this.forceStateResync || this.weft$anybodyNew || this.weft$newcomers == null || this.wasRiding || this.teleportDelay > 400
++            || this.wasOnGround != this.entity.onGround() || position.x != base.x || position.y != base.y || position.z != base.z
++            || this.entity.getYRot() != this.weft$sentYRot || this.entity.getXRot() != this.weft$sentXRot
++            || (this.weft$lying != null ? !this.weft$lying.isAtRest() : this.tickCount - this.weft$changed <= FORCED_POS_UPDATE_PERIOD || this.entity instanceof net.minecraft.world.entity.ExperienceOrb)
++            || due && (this.tickCount % FORCED_POS_UPDATE_PERIOD == 0 || this.entity instanceof AbstractArrow) || !weft.net.Newcomers.SWITCH.on()) {
++            return null;
++        }
++        if (weft.net.BlockNews.isRecent(this.level, this.entity.getBoundingBox())) return null;
++        final List<ServerPlayer> players = this.weft$newcomers.among(this.trackedPlayers);
++        if (players != null && weft.Weft.VERIFY) {
++            weft.Verify.check("tracker.newcomers", this.weft$copy != null && this.weft$copy.has(position, this.entity.getYRot(), this.entity.getXRot(), this.entity.onGround()),
++                () -> this.entity + ": the others have " + this.weft$copy + ", and are not told " + position + " " + this.entity.getYRot() + " " + this.entity.getXRot() + " " + this.entity.onGround());
++        }
++        return players;
++    }
++
++    private void weft$syncTo(final List<ServerPlayer> players) {
++        if (players.isEmpty()) return;
++        if (this.weft$tracker != null && this.weft$tracker.weft$sync(this.entity, players)) {
++            if (weft.Weft.VERIFY) weft.net.Tape.here().verifyLast(ClientboundEntityPositionSyncPacket.of(this.entity), Set.of(players.get(0).connection));
++            return;
++        }
++        for (final ServerPlayer player : players) {
++            player.connection.send(ClientboundEntityPositionSyncPacket.of(this.entity)); // a plugin may write into the object of one of them
++        }
++    }
++    // Weft end - newcomers
++
++    // Weft start - lying items
++    /** Null unless the entity is an item. */
++    @Nullable
++    private final weft.net.Lying weft$lying;
++
++    /** Whether the entity is an item that the ground has stopped where it was at the last packet. */
++    private boolean weft$lies(final Vec3 position, final Vec3 movement) {
++        return this.wasOnGround && !this.wasRiding && weft.net.Lying.isStopped((net.minecraft.world.entity.item.ItemEntity) this.entity, position, this.positionCodec.base, movement);
++    }
++    /** Whether it lies, and sendChanges has to look at it as soon as it does not. */
++    public boolean weft$isWatched() {
++        return this.weft$lying != null && this.weft$lying.isWatched();
++    }
++    // Weft end - lying items
++
 +    // Weft start - skip idle entities
 +    /** Null unless this belongs to the tracker of the entity. */
 +    @Nullable
@@ -25,7 +115,12 @@
 +            || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$isHardColliding()) { // gets its position every time
 +            return false;
 +        }
-+        if (this.weft$sendsDelta()) {
++        if (this.weft$lying != null) { // Weft - lying items
++            final Vec3 delta = entity.getDeltaMovement();
++            if (!this.weft$lying.isSent(delta, this.weft$lies(position, delta), this.lastSentMovement)) {
++                return false;
++            }
++        } else if (this.weft$sendsDelta()) {
 +            final Vec3 delta = entity.getDeltaMovement();
 +            final double d = delta.distanceToSqr(this.lastSentMovement);
 +            if (d > 1.0E-7 || d > 0.0 && delta.lengthSqr() == 0.0) {
@@ -59,7 +154,7 @@
 +        return java.util.Arrays.asList(
 +            this.tickCount, this.entity.moonrise$isHardColliding() ? 9999 : this.teleportDelay, this.forceStateResync, this.positionCodec.base,
 +            this.lastSentYRot, this.lastSentXRot, this.lastSentYHeadRot, this.lastSentMovement, this.lastPassengers, this.wasRiding,
-+            this.wasOnGround, this.trackedDataValues, this.entity.hasImpulse, this.entity.hurtMarked
++            this.wasOnGround, this.trackedDataValues, this.entity.hasImpulse, this.entity.hurtMarked, String.valueOf(this.weft$lying), this.weft$sentYRot, this.weft$sentXRot, this.weft$changed
 +        );
 +    }
 +    // Weft end - skip idle entities
@@ -80,7 +175,7 @@
          // Paper start - optimise collisions
          if (((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)this.entity).moonrise$isHardColliding()) {
              this.teleportDelay = 9999;
-@@ -124,14 +_,19 @@
+@@ -124,27 +_,35 @@
                  MapId mapId = itemFrame.cachedMapId; // Paper - Perf: Cache map ids on item frames
                  MapItemSavedData savedData = MapItem.getSavedData(mapId, this.level);
                  if (savedData != null) {
@@ -100,29 +195,50 @@
                  }
              }
  
-@@ -144,7 +_,7 @@
+             this.sendDirtyEntityData();
+         }
+ 
+-        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.hasImpulse || this.entity.getEntityData().isDirty()) { // Paper - fix desync when a player is added to the tracker
++        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.hasImpulse || this.entity.getEntityData().isDirty() // Paper - fix desync when a player is added to the tracker
++            || this.weft$lying != null && this.weft$lying.hasLeft(this.entity.onGround(), this.entity.trackingPosition(), this.positionCodec.base)) { // Weft - lying items
+             byte b = Mth.packDegrees(this.entity.getYRot());
+             byte b1 = Mth.packDegrees(this.entity.getXRot());
              boolean flag = Math.abs(b - this.lastSentYRot) >= 1 || Math.abs(b1 - this.lastSentXRot) >= 1;
              if (this.entity.isPassenger()) {
                  if (flag) {
 -                    this.broadcast.accept(new ClientboundMoveEntityPacket.Rot(this.entity.getId(), b, b1, this.entity.onGround()));
 +                    this.weft$move(weft.net.Tape.ROT, 0, 0, 0, b, b1, this.entity.onGround()); // Weft - tape
++                    this.weft$sentYRot = Float.NaN; // Weft - newcomers
++                    this.weft$changed = this.tickCount; // Weft - newcomers
                      this.lastSentYRot = b;
                      this.lastSentXRot = b1;
                  }
-@@ -165,7 +_,7 @@
+@@ -158,6 +_,8 @@
+             } else {
+                 this.teleportDelay++;
+                 Vec3 vec3 = this.entity.trackingPosition();
++                final List<ServerPlayer> weftOnlyFor = this.weft$onlyFor(vec3, this.tickCount % this.updateInterval == 0 || this.entity.hasImpulse || this.entity.getEntityData().isDirty()); // Weft - newcomers
++                final boolean weftLies = this.weft$lying != null && this.weft$lies(vec3, this.entity.getDeltaMovement()); // Weft - lying items
+                 // Paper start - reduce allocation of Vec3D here
+                 Vec3 base = this.positionCodec.base;
+                 double vec3_dx = vec3.x - base.x;
+@@ -165,7 +_,8 @@
                  double vec3_dz = vec3.z - base.z;
                  boolean flag1 = (vec3_dx * vec3_dx + vec3_dy * vec3_dy + vec3_dz * vec3_dz) >= 7.62939453125E-6D;
                  // Paper end - reduce allocation of Vec3D here
 -                Packet<?> packet = null;
 +                int weftPacket = -1; // Weft - tape
++                if (flag1 || flag || this.wasRiding || this.wasOnGround != this.entity.onGround()) this.weft$changed = this.tickCount; // Weft - newcomers
                  boolean flag2 = flag1 || this.tickCount % 60 == 0;
                  boolean flag3 = false;
                  boolean flag4 = false;
-@@ -176,19 +_,19 @@
+@@ -175,29 +_,41 @@
+                 boolean flag5 = l < -32768L || l > 32767L || l1 < -32768L || l1 > 32767L || l2 < -32768L || l2 > 32767L;
                  if (this.forceStateResync || flag5 || this.teleportDelay > 400 || this.wasRiding || this.wasOnGround != this.entity.onGround()) { // Paper - fix desync when a player is added to the tracker
                      this.wasOnGround = this.entity.onGround();
-                     this.teleportDelay = 0;
+-                    this.teleportDelay = 0;
 -                    packet = ClientboundEntityPositionSyncPacket.of(this.entity);
++                    if (weftOnlyFor == null) this.teleportDelay = 0; // Weft - newcomers - else the others are sent it after 400 looks, as in Paper
 +                    weftPacket = weft.net.Tape.SYNC; // Weft - tape
                      flag3 = true;
                      flag4 = true;
@@ -142,7 +258,28 @@
                      flag3 = true;
                      flag4 = true;
                  }
-@@ -209,14 +_,19 @@
+ 
++                // Weft start - lying items
++                if (this.weft$lying != null) {
++                    if (weft.Weft.VERIFY) this.weft$lying.verify(this.entity.getDeltaMovement());
++                    final Vec3 speed = this.weft$lying.next(this.entity.getDeltaMovement(), weftLies, this.lastSentMovement, this.tickCount % FORCED_POS_UPDATE_PERIOD == 0);
++                    if (speed != null) {
++                        this.lastSentMovement = speed;
++                        this.weft$motion(speed);
++                    }
++                    if (weft.Weft.VERIFY) this.weft$lying.verifySent(speed, this.entity.getDeltaMovement(), weftLies, this.tickCount % FORCED_POS_UPDATE_PERIOD == 0, this.tickCount, (net.minecraft.world.entity.item.ItemEntity) this.entity);
++                } else
++                // Weft end - lying items
+                 if (this.entity.hasImpulse || this.trackDelta || this.entity instanceof LivingEntity && ((LivingEntity)this.entity).isFallFlying()) {
+                     Vec3 deltaMovement = this.entity.getDeltaMovement();
+                     double d = deltaMovement.distanceToSqr(this.lastSentMovement);
+                     if (d > 1.0E-7 || d > 0.0 && deltaMovement.lengthSqr() == 0.0) {
+                         this.lastSentMovement = deltaMovement;
++                        this.weft$changed = this.tickCount; // Weft - newcomers
+                         if (this.entity instanceof AbstractHurtingProjectile abstractHurtingProjectile) {
+                             this.broadcast
+                                 .accept(
+@@ -209,14 +_,27 @@
                                      )
                                  );
                          } else {
@@ -155,17 +292,25 @@
 -                if (packet != null) {
 -                    this.broadcast.accept(packet);
 +                // Weft start - tape
-+                if (weftPacket == weft.net.Tape.SYNC) {
++                if (weftPacket == weft.net.Tape.SYNC && weftOnlyFor != null) { // Weft - newcomers
++                    this.weft$syncTo(weftOnlyFor);
++                } else if (weftPacket == weft.net.Tape.SYNC) {
++                    // Weft start - newcomers
++                    this.weft$sentYRot = this.entity.getYRot();
++                    this.weft$sentXRot = this.entity.getXRot();
++                    if (weft.Weft.VERIFY && weft.net.Newcomers.SWITCH.enabled()) this.weft$copy = new weft.net.ClientCopy(ClientboundEntityPositionSyncPacket.of(this.entity));
++                    // Weft end - newcomers
 +                    if (this.weft$tracker == null || !this.weft$tracker.weft$sync(this.entity)) this.broadcast.accept(ClientboundEntityPositionSyncPacket.of(this.entity));
 +                    else if (weft.Weft.VERIFY) weft.net.Tape.here().verifyLast(ClientboundEntityPositionSyncPacket.of(this.entity), this.trackedPlayers);
 +                } else if (weftPacket >= 0) {
++                    if (flag4 || flag3 && (vec3_dx != 0.0 || vec3_dy != 0.0 || vec3_dz != 0.0)) this.weft$sentYRot = Float.NaN; // Weft - newcomers
 +                    this.weft$move(weftPacket, (short)l, (short)l1, (short)l2, b, b1, this.entity.onGround());
                  }
 +                // Weft end - tape
  
                  this.sendDirtyEntityData();
                  if (flag3) {
-@@ -233,7 +_,7 @@
+@@ -233,12 +_,16 @@
  
              byte b2 = Mth.packDegrees(this.entity.getYHeadRot());
              if (Math.abs(b2 - this.lastSentYHeadRot) >= 1) {
@@ -174,13 +319,30 @@
                  this.lastSentYHeadRot = b2;
              }
  
-@@ -267,6 +_,36 @@
+             this.entity.hasImpulse = false;
+             this.forceStateResync = false; // Paper - fix desync when a player is added to the tracker
++            // Weft start - newcomers
++            this.weft$newcomers = null;
++            this.weft$anybodyNew = false;
++            // Weft end - newcomers
          }
-     }
  
+         this.tickCount++;
+@@ -264,8 +_,41 @@
+             // CraftBukkit end
+             this.entity.hurtMarked = false;
+             this.broadcastAndSend(new ClientboundSetEntityMotionPacket(this.entity));
+-        }
+-    }
++            this.weft$changed = this.tickCount; // Weft - newcomers
++            if (this.weft$lying != null) this.weft$lying.toldAnother(); // Weft - lying items
++        }
++    }
++
 +    // Weft start - tape
 +    /** Broadcasts the packet. For the tracker's own entities no object is made of it, only its bytes. */
 +    private void weft$move(final int kind, final int x, final int y, final int z, final byte yRot, final byte xRot, final boolean onGround) {
++        if (weft.Weft.VERIFY && this.weft$copy != null) this.weft$copy.move(kind, x, y, z, yRot, xRot, onGround); // Weft - newcomers
 +        final boolean written = this.weft$tracker != null && this.weft$tracker.weft$move(kind, x, y, z, yRot, xRot, onGround);
 +        if (written && !weft.Weft.VERIFY) {
 +            return;
@@ -207,11 +369,15 @@
 +            (int)(Mth.clamp(movement.z, -3.9, 3.9) * 8000.0), (byte)0, (byte)0, false);
 +    }
 +    // Weft end - tape
-+
+ 
      private void handleMinecartPosRot(NewMinecartBehavior behavior, byte yRot, byte xRot, boolean dirty) {
          this.sendDirtyEntityData();
-         if (behavior.lerpSteps.isEmpty()) {
-@@ -307,10 +_,55 @@
+@@ -303,14 +_,60 @@
+     }
+ 
+     public void removePairing(ServerPlayer player) {
++        if (this.weft$newcomers != null) this.weft$newcomers.remove(player); // Weft - newcomers
+         this.entity.stopSeenByPlayer(player);
          player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
      }
  
