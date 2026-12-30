@@ -1,0 +1,134 @@
+--- a/paper-server/build.gradle.kts
++++ b/paper-server/build.gradle.kts
+@@ -9,7 +_,6 @@
+     `maven-publish`
+     idea
+     id("io.papermc.paperweight.core")
+-    id("io.papermc.paperweight.paper-checkstyle")
+     id("io.papermc.fill.gradle") version "1.0.14"
+     id("xyz.jpenilla.run-paper") version "3.2.0" apply false
+ }
+@@ -25,13 +_,20 @@
+     minecraftVersion = providers.gradleProperty("mcVersion")
+     gitFilePatches = false
+ 
++    val weft = forks.register("weft") {
++        upstream.patchDir("paperServer") {
++            upstreamPath = "paper-server"
++            excludes = setOf("src/minecraft", "patches", "build.gradle.kts")
++            patchesDir = rootDirectory.dir("weft-server/paper-patches")
++            outputDir = rootDirectory.dir("paper-server")
++        }
++    }
++
++    activeFork = weft
++
+     //updatingMinecraft {
+     //    oldPaperCommit = "26e0e6344fe7625e70cdf32b89e7aea11d6fb3b2"
+     //}
+-}
+-
+-paperCheckstyle {
+-    directoriesToSkipFile = layout.projectDirectory.file(".checkstyle/ignored_directories.txt")
+ }
+ 
+ tasks.generateDevelopmentBundle {
+@@ -94,6 +_,17 @@
+ }
+ 
+ 
++sourceSets {
++    main {
++        java { srcDir("../paper-server/src/main/java") }
++        resources { srcDir("../paper-server/src/main/resources") }
++    }
++    test {
++        java { srcDir("../paper-server/src/test/java") }
++        resources { srcDir("../paper-server/src/test/resources") }
++    }
++}
++
+ configurations.consumable("runtimeConfiguration") {
+     attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+     extendsFrom(configurations.getByName(sourceSets.main.get().runtimeElementsConfigurationName))
+@@ -111,7 +_,7 @@
+ }
+ 
+ dependencies {
+-    implementation(project(":paper-api"))
++    implementation(project(":weft-api"))
+     implementation(platform("ca.spottedleaf.leafpile:bom:1.3.3"))
+     implementation("ca.spottedleaf.leafpile:common")
+     implementation("ca.spottedleaf.leafpile:concurrentutil")
+@@ -159,21 +_,21 @@
+         val git = Git(rootProject.layout.projectDirectory.path)
+         val mcVersion = rootProject.providers.gradleProperty("mcVersion").get()
+         val build = System.getenv("BUILD_NUMBER") ?: null
+-        val buildTime = providers.environmentVariable("BUILD_STARTED_AT").map(Instant::parse).orElse(Instant.EPOCH).get()
++        val buildTime = providers.environmentVariable("BUILD_STARTED_AT").map(Instant::parse).orElse(git.exec(providers, "show", "-s", "--format=%ct", "HEAD").map { Instant.ofEpochSecond(it.trim().toLong()) }).get() // Weft - the time of the commit instead of 1970
+         val gitHash = git.exec(providers, "rev-parse", "--short=7", "HEAD").get().trim()
+         val implementationVersion = "$mcVersion-${build ?: "DEV"}-$gitHash"
+         val date = git.exec(providers, "show", "-s", "--format=%ci", gitHash).get().trim()
+         val gitBranch = git.exec(providers, "rev-parse", "--abbrev-ref", "HEAD").get().trim()
+         attributes(
+             "Main-Class" to "org.bukkit.craftbukkit.Main",
+-            "Implementation-Title" to "Paper",
++            "Implementation-Title" to "Weft",
+             "Implementation-Version" to implementationVersion,
+             "Implementation-Vendor" to date,
+-            "Specification-Title" to "Paper",
++            "Specification-Title" to "Weft",
+             "Specification-Version" to project.version,
+-            "Specification-Vendor" to "Paper Team",
+-            "Brand-Id" to "papermc:paper",
+-            "Brand-Name" to "Paper",
++            "Specification-Vendor" to "Weft",
++            "Brand-Id" to "weft:weft",
++            "Brand-Name" to "Weft",
+             "Build-Number" to (build ?: ""),
+             "Build-Time" to buildTime.toString(),
+             "Git-Branch" to gitBranch,
+@@ -192,7 +_,7 @@
+ 
+ // Bump compile tasks to 1GB memory to avoid OOMs
+ tasks.withType<JavaCompile>().configureEach {
+-    options.forkOptions.memoryMaximumSize = "1G"
++    options.forkOptions.memoryMaximumSize = "3G" // Weft - more classes
+ }
+ 
+ val scanJarForBadCalls = tasks.register<io.papermc.paperweight.tasks.ScanJarForBadCalls>("scanJarForBadCalls") {
+@@ -204,8 +_,25 @@
+     dependsOn(scanJarForBadCalls)
+ }
+ 
++// Weft's own tests, in a process of their own: some of them need area threads, and Paper's tests must run without
++val weftTest = tasks.register<Test>("weftTest") {
++    group = "verification"
++    description = "Runs the tests of the classes of Weft"
++    testClassesDirs = sourceSets.test.get().output.classesDirs
++    classpath = sourceSets.test.get().runtimeClasspath
++    include("weft/WeftTestSuite.class")
++    workingDir = temporaryDir
++    maxHeapSize = "1g" // all of them in one process come close to the 512 MB that Gradle gives
++    useJUnitPlatform()
++    jvmArgs("--enable-native-access=ALL-UNNAMED")
++    systemProperty("joml.nounsafe", true)
++    systemProperty("weft.areas", "true")
++}
++
+ tasks.test {
++    dependsOn(weftTest)
+     include("**/**TestSuite.class")
++    exclude("weft/**")
+     workingDir = temporaryDir
+     useJUnitPlatform {
+         forkEvery = 1
+@@ -228,7 +_,7 @@
+     )
+ }
+ 
+-val generatedDir: java.nio.file.Path = layout.projectDirectory.dir("src/generated/java").asFile.toPath()
++val generatedDir: java.nio.file.Path = rootProject.layout.projectDirectory.dir("paper-server/src/generated/java").asFile.toPath()
+ idea {
+     module {
+         generatedSourceDirs.add(generatedDir.toFile())
