@@ -3,6 +3,7 @@ package weft.net;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Which network thread gets a new connection, and when another one is opened. */
@@ -80,5 +81,27 @@ class LoopLoadTest {
     void thoseWhoJoinDoNotFillTheOldThreads() {
         final int chosen = LoopLoad.choose(new double[] {0.35, 0.35, 0.35, 0.35, 0.3}, new int[] {50, 50, 50, 50, 5}, new int[5], 5, 0);
         assertEquals(4, chosen);
+    }
+
+    /** One look a second. Full for a moment is no news, and as long as they stay full the log has a line every ten minutes. */
+    @Test
+    void theLogSaysItAgain() {
+        final long minute = 60_000_000_000L;
+        assertFalse(LoopLoad.warns(9, false, 0L));
+        assertTrue(LoopLoad.warns(10, false, 0L));
+        assertFalse(LoopLoad.warns(11, true, minute));
+        assertFalse(LoopLoad.warns(5, true, 30L * minute));
+        int lines = 0;
+        long before = 0L;
+        boolean said = false;
+        for (int second = 1; second <= 3600; ++second) { // an hour in which they are always full
+            final long now = second * 1_000_000_000L;
+            if (LoopLoad.warns(second, said, now - before)) {
+                said = true;
+                before = now;
+                ++lines;
+            }
+        }
+        assertEquals(6, lines);
     }
 }

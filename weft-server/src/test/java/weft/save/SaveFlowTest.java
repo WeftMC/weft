@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class SaveFlowTest {
 
@@ -33,6 +35,7 @@ class SaveFlowTest {
 
     @Test
     void noUnloadsWhileTooMuchIsOnTheWay() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then, and it is never full
         final List<SaveFlow.Load> loads = new ArrayList<>();
         SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1_000_000L); // quick ones
         int last = Integer.MAX_VALUE;
@@ -52,6 +55,7 @@ class SaveFlowTest {
 
     @Test
     void asManyAsThereIsTimeFor() {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then, and it is never full
         for (int i = 0; i < 40; ++i) {
             SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1000L * 1_000_000L); // 1 ms for each
         }
@@ -135,6 +139,31 @@ class SaveFlowTest {
     @Test
     void whatComesInWavesDoesNotPileUp() {
         doNotPileUp(100, 160_000, 80_000); // 60,000 come at once at most
+    }
+
+    /** Many at once, and again before the long run says anything: 400 for each tick in the mean, and 100 go in 5 ms. */
+    @ParameterizedTest
+    @CsvSource({"1, 25000", "8, 25000", "30, 50000", "60, 70000"}) // with what Paper does 8000, 10000, 15000 and 25000
+    void burstsDoNotPileUpInTheFirstMinute(final int burst, final int most) {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.Switch.of("savegate", true).on());
+        for (int i = 0; i < 40; ++i) {
+            SaveFlow.unloaded(new SaveFlow.Queue(), 1000, 1000L * 50_000L);
+        }
+        final SaveFlow.Queue queue = new SaveFlow.Queue();
+        int waiting = 0;
+        int highest = 0;
+        for (int i = 0; i < 20_000; ++i) {
+            waiting += i % burst == 0 ? 400 * burst : 0;
+            highest = Math.max(highest, waiting);
+            if (waiting == 0) {
+                queue.empty();
+            } else {
+                waiting -= tick(queue, waiting);
+            }
+        }
+        final int all = highest;
+        assertTrue(all < most, () -> all + " chunks wait at most, in bursts of " + 400 * burst);
+        assertEquals(0, waiting(queue, waiting, 0, 5_000), "none is left when no more come");
     }
 
     @Test

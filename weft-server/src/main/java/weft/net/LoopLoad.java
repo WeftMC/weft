@@ -38,6 +38,8 @@ final class LoopLoad implements Runnable {
     private static final long LATE = 250_000_000L; // ns
     /** From here on what a player has not said may still be on its way through the thread, see {@link LateFlying}. */
     private static final long SILENT = 1_000_000_000L; // ns
+    /** Between two lines in the log about the same thing. */
+    private static final long AGAIN = 600_000_000_000L; // ns
     private static final int TICKS = 20;
     private static final long SLOW = 1L << 20; // bytes
 
@@ -181,7 +183,7 @@ final class LoopLoad implements Runnable {
             }
             News.look(most);
             this.late = this.isFull(now) ? this.late + 1 : 0;
-            if (this.late >= 10 && (this.warned == 0L || now - this.warned > 3_600_000_000_000L)) {
+            if (warns(this.late, this.warned != 0L, now - this.warned)) {
                 this.warned = now;
                 LOGGER.warn("[weft-net] The network threads are full, what players see is late by {}. /weft net shows more.", time(this.delay(now)));
             }
@@ -311,6 +313,11 @@ final class LoopLoad implements Runnable {
     }
 
     // ---- the rules, without any thread
+
+    /** Whether the log says it: when they have been full for ten looks in a row, and as long as that lasts or comes back every ten minutes, so that an owner who reads the log later sees how long it was. */
+    static boolean warns(final int late, final boolean before, final long since) {
+        return late >= 10 && (!before || since > AGAIN);
+    }
 
     /** How many of the threads may get a new connection. */
     static int open(final int connections, final double busy, final int perThread, final int length) {

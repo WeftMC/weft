@@ -105,7 +105,11 @@ public class PrioritisedQueueExecutorThread extends Thread implements Prioritise
             // LockSupport.park() can fail for any reason
             while (this.getThreadParkedVolatile()) {
                 Thread.interrupted();
-                LockSupport.park("Waiting on tasks");
+                // Weft start - a task that gets another priority or order leaves the queue for a moment: whoever looks just then finds nothing and sleeps, and is woken afterwards only for a high priority. So it looks again after a while.
+                // Not parked any more before it looks, or whoever adds a task meanwhile would wake a thread that is awake
+                LockSupport.parkNanos("Waiting on tasks", 50_000_000L);
+                this.setThreadParkedVolatile(false);
+                // Weft end
             }
         }
     }
