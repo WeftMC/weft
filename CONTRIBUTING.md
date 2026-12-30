@@ -4,7 +4,7 @@ A good bug report helps as much as code. The most useful line in it is whether t
 
 ## Where things are
 
-`main` is Weft for 1.21.4. Every other Minecraft version has its own branch, such as [`ver/1.20.1`](https://github.com/jayden0903/weft/tree/ver/1.20.1), and says there how it is built.
+`main` is Weft for 1.21.4. Every other Minecraft version has its own branch, such as [`ver/1.20.1`](https://github.com/WeftMC/weft/tree/ver/1.20.1), and says there how it is built.
 
 | Folder | What is in it |
 |---|---|

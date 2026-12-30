@@ -150,7 +150,7 @@ On a Mac that had other work too, with bots and with plugins made for these test
 - **TNT cannon:** ten shots with 32 charges each. All charges of a shot exploded in the same tick, as on Paper. **Maps** in frames and in hands: 1,445 times a map on a client was compared with the server, and the colors were always right. Both were run shortly before the repairs of build 7 were added.
 - **Worlds:** a new one, and those of build 7, build 6 and Paper 1.21.4 were opened, used, saved and opened again, also with `one-thread=true` and `-Dweft.all=false`. After `stop`, after the signal SIGTERM and after a kill the saved chests and entities were there. Paper opened the worlds afterwards.
 
-**On Linux:** this build has not run there yet. How far the long run with an older build is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
+**On Linux:** this build has not run there yet. How far the long run with an older build is, is in the notes of the [release](https://github.com/WeftMC/weft/releases).
 
 **Not repeated:** what stands below was checked with build 7, build 6, beta 5 and beta 4.
 
@@ -267,7 +267,7 @@ Nearly all of these faults need several tick threads. Most of them also need a p
 
 - **About 200 small scenes with blocks, beside Paper:** pistons, water, lava, plants, redstone, falling sand, explosions and more, on several threads, with a plugin that writes down every event. Of 93,000 lists of events and results, 71 were not known from a run of Paper. In a second run of Paper it was 80. In a mixed scene, 10 of 13,426 gold blocks set by a plugin were missing at the end, with Paper 9 and 15.
 
-**On Linux:** how far the long run with build 6 is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
+**On Linux:** how far the long run with build 6 is, is in the notes of the [release](https://github.com/WeftMC/weft/releases).
 
 **Not repeated:** the tests of beta 5 with every release of Skript, and with 100 bots. What stands below was checked with beta 5 and beta 4.
 

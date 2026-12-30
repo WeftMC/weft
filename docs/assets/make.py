@@ -12,7 +12,7 @@ import os
 import re
 import sys
 
-REPO = 'https://github.com/jayden0903/weft'
+REPO = 'https://github.com/WeftMC/weft'
 VERSIONS = [  # Minecraft, state ('' when it is no longer a beta), Java, tag of the release
     ('26.4.1', 'Beta', 'Java 25', '26.4.1-build.1'),
     ('26.3', 'Beta', 'Java 25', '26.3-build.3'),

@@ -1,6 +1,6 @@
 # Status
 
-This is build 8 for Minecraft 1.21.4. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches. How far the long run on Linux is, is in the notes of the release.
+This is build 8 for Minecraft 1.21.4. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/WeftMC/weft/releases) are built from these branches. How far the long run on Linux is, is in the notes of the release.
 
 ## New since build 7
 
