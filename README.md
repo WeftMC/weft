@@ -110,6 +110,7 @@ cd weft
   <sub>
     Something does not work? <a href="https://github.com/WeftMC/weft/issues/new/choose">Open an issue</a>. Want to help? <a href="CONTRIBUTING.md">Contributing</a>.<br>
     <a href="LICENSE.md">GPL-3.0</a>, based on <a href="https://github.com/PaperMC/Paper">Paper</a>. Not related to <a href="https://github.com/Panda-GGuy/weft">Panda-GGuy/weft</a>, a mod for NeoForge with the same name.<br>
+    Not related to the Weft voxel engine by <a href="https://www.youtube.com/@Vortex_So3">Vortex So3</a>.<br>
     Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
   </sub>
 </p>
