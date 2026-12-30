@@ -1,13 +1,13 @@
 <p align="center">
 <img src="docs/assets/opening.webp" alt="Weft. Same plugins, shorter ticks. A Minecraft server forked from Paper. The picture shows 400 bots on Weft 1.21.4." width="100%">
 <!-- versions: written by docs/assets/make.py of the branch main -->
-<a href="https://github.com/jayden0903/weft/releases/tag/1.20.1-build.7"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.20.1-dark.svg"><img src="docs/assets/version-1.20.1-light.svg" alt="Download Weft for Minecraft 1.20.1. Beta, Java 17 or newer." width="100%"></picture></a>
+<a href="https://github.com/WeftMC/weft/releases/tag/1.20.1-build.7"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.20.1-dark.svg"><img src="docs/assets/version-1.20.1-light.svg" alt="Download Weft for Minecraft 1.20.1. Beta, Java 17 or newer." width="100%"></picture></a>
 <!-- /versions -->
 </p>
 
 <p align="center">
   This branch is Weft for Minecraft 1.20.1, on top of Paper 1.20.1 build 196.<br>
-  Other versions, numbers and documentation are on the <a href="https://github.com/jayden0903/weft">main page</a>.
+  Other versions, numbers and documentation are on the <a href="https://github.com/WeftMC/weft">main page</a>.
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@ With 4 or more processors the tick runs on several threads. Plugin code stays on
 You need Git and a JDK, version 17 or 21.
 
 ```sh
-git clone --branch ver/1.20.1 https://github.com/jayden0903/weft.git
+git clone --branch ver/1.20.1 https://github.com/WeftMC/weft.git
 cd weft
 ./gradlew applyPatches
 ./gradlew createReobfPaperclipJar
@@ -48,7 +48,7 @@ After `applyPatches` the full source is in `Paper-Server` and `Paper-API`. The f
 
 <p align="center">
   <sub>
-    Found a bug or a plugin that does not work? <a href="https://github.com/jayden0903/weft/issues">Open an issue</a> and say that you use 1.20.1.<br>
+    Found a bug or a plugin that does not work? <a href="https://github.com/WeftMC/weft/issues">Open an issue</a> and say that you use 1.20.1.<br>
     <a href="LICENSE.md">GPL-3.0</a>, see also <a href="licenses/GPL.md">licenses/GPL.md</a>, based on <a href="https://github.com/PaperMC/Paper">Paper</a>. Not related to <a href="https://github.com/Panda-GGuy/weft">Panda-GGuy/weft</a>, a mod for NeoForge with the same name.<br>
     Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
   </sub>

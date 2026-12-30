@@ -1,6 +1,6 @@
 # Weft for Minecraft 1.20.1: what changed, and what is known
 
-How close Weft is to Paper in general, and how that was checked, is on the [main page](https://github.com/jayden0903/weft/blob/main/docs/compatibility.md). This page is only about 1.20.1.
+How close Weft is to Paper in general, and how that was checked, is on the [main page](https://github.com/WeftMC/weft/blob/main/docs/compatibility.md). This page is only about 1.20.1.
 
 ## Changed
 
