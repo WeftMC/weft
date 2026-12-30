@@ -14,13 +14,14 @@ import sys
 
 REPO = 'https://github.com/jayden0903/weft'
 VERSIONS = [  # Minecraft, state ('' when it is no longer a beta), Java, tag of the release
-    ('1.21.4', 'Beta', 'Java 21', '1.21.4-build.7'),
+    ('26.4.1', 'Beta', 'Java 25', '26.4.1-build.1'),
     ('26.3', 'Beta', 'Java 25', '26.3-build.2'),
     ('26.2', 'Beta', 'Java 25', '26.2-build.1'),
     ('1.21.11', 'Beta', 'Java 21', '1.21.11-build.1'),
+    ('1.21.4', 'Beta', 'Java 21', '1.21.4-build.7'),
     ('1.20.1', 'Beta', 'Java 17 or newer', '1.20.1-build.6'),
 ]
-NEXT = ['1.21.11', '26.2', '26.4.1']  # in the making
+NEXT = []  # in the making
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = "system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
