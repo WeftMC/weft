@@ -1,7 +1,7 @@
 <p align="center">
 <img src="docs/assets/opening.webp" alt="Weft. Same plugins, shorter ticks. A Minecraft server forked from Paper. The picture shows 400 bots on Weft 1.21.4." width="100%">
 <!-- versions: written by docs/assets/make.py of the branch main -->
-<a href="https://github.com/jayden0903/weft/releases/tag/26.3-build.2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-26.3-dark.svg"><img src="docs/assets/version-26.3-light.svg" alt="Download Weft for Minecraft 26.3. Beta, Java 25." width="100%"></picture></a>
+<a href="https://github.com/jayden0903/weft/releases/tag/26.3-build.3"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-26.3-dark.svg"><img src="docs/assets/version-26.3-light.svg" alt="Download Weft for Minecraft 26.3. Beta, Java 25." width="100%"></picture></a>
 <!-- /versions -->
 </p>
 

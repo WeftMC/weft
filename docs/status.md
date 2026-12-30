@@ -4,7 +4,7 @@ This is Weft for Minecraft 26.3, made from Paper 26.3 build 278. Each version of
 
 ## What is in it
 
-The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 does not do the same by itself, with all repairs that were known on the morning of 30 December 2026. The generation of new land was written anew for 26.3.
+The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 does not do the same by itself, with all repairs that were known on the afternoon of 30 December 2026. The generation of new land was written anew for 26.3.
 
 | Feature | Default |
 |---|---|
@@ -22,6 +22,19 @@ The optimizations of Weft for 1.21.4 and 1.21.11, as far as 26.3 does not do the
 | Fewer long ticks when chunks load and when many players join or leave | on |
 
 What is still open is in [Compatibility](compatibility.md#known-and-open).
+
+## Repaired since build 2
+
+`26.3-build.2` (30 December 2026) has these faults, and the first release has them too. They are rare: a plugin has to change something in just the moment in which Weft waits with an event about the same thing or about something beside it. Then the old state could be written back. With `one-thread=true` it did not happen.
+
+- **Blocks that a plugin has taken away could come back:** doors, trap doors, bells, furnaces, brewing stands, pistons and sculk sensors. A nether portal, the trunk of a tree and a sticky piston that goes back could overwrite a block that was just put there. By reading the code the same was found for targets, sculk catalysts and vaults.
+- **Items could be there twice** when somebody took them or broke the block in the middle of a move: hoppers, droppers, dispensers, crafters, brewing stands, campfires, composters and bookshelves, also when only a comparator beside them was told. A dispenser that places a shulker box could leave a second one with all that was in it.
+- **Mobs that die in the middle of a step:** one that was just turning into another kind did that all the same, after its loot had fallen. A bee was in its hive although it had been killed. Endermen, copper golems, pandas, piglins and dolphins dropped what they had put down or thrown already, or a block that an enderman had taken was lost.
+- **Ore that an explosion breaks** dropped twice when somebody broke it in the same moment.
+- **Trades of villagers, sculk and the sensors for sounds** could break off with an error when a plugin changed them in the middle. Weft then ran on one thread for a few seconds.
+- **With Skript the log could say "a trigger of Skript stays as it is"** when a list or a map of a script was filled in the moment in which its code was read. That part of the script then ran as on Paper, only not faster.
+
+How often it happened in tests that do such things without a break, and that it does not any more, is in [Compatibility](compatibility.md#what-was-checked-with-263).
 
 ## Repaired since the first release for 26.3
 
@@ -57,4 +70,4 @@ New since then: the faster ways for Skript 2.17.1 and 2.17.2.
 
 ## Other branches
 
-`ver/1.21.4` and `ver/1.20.1` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
+`ver/1.21.4`, `ver/1.21.11`, `ver/26.2` and `ver/1.20.1` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
