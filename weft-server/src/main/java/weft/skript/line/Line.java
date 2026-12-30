@@ -119,7 +119,8 @@ public abstract class Line {
 
     /** Elements of Skript that read or write local variables without a variable in their tree. {@link weft.skript.PatchCheck} finds those that are missing here. */
     public Set<String> usesLocals() {
-        return Set.of("ch.njol.skript.effects.EffCopy", "ch.njol.skript.effects.EffTransform", "ch.njol.skript.effects.EffTeleport", "ch.njol.skript.effects.Delay",
+        return Set.of("ch.njol.skript.expressions.ExprCmdCooldownInfo", // asks for the name of the variable that keeps the cooldown, which may have a local variable in it
+            "ch.njol.skript.effects.EffCopy", "ch.njol.skript.effects.EffTransform", "ch.njol.skript.effects.EffTeleport", "ch.njol.skript.effects.Delay",
             "ch.njol.skript.effects.IndeterminateDelay", "ch.njol.skript.lang.EffectSectionEffect", "ch.njol.skript.lang.ExpressionSection");
     }
 

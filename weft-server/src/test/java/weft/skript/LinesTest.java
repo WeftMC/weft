@@ -41,6 +41,7 @@ class LinesTest {
 
     @Test
     void tablesAreWhole() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse("false".equals(System.getProperty("weft.all"))); // there is nothing to see then
         final Set<String> all = classes();
         for (final Line line : Releases.all()) {
             final Set<String> changed = changed(line, all);
@@ -53,6 +54,14 @@ class LinesTest {
                 sums.all().values().forEach(sum -> assertTrue(sum.matches("[0-9a-f]{16}"), release));
                 assertFalse(SkriptPatches.items(release).isEmpty());
             }
+        }
+    }
+
+    /** The name of the variable that keeps the cooldown of a command may have a local variable in it, and is asked for by this element. */
+    @Test
+    void cooldownsAskForLocalVariables() {
+        for (final Line line : Releases.all()) {
+            assertTrue(line.usesLocals().contains("ch.njol.skript.expressions.ExprCmdCooldownInfo"), String.valueOf(line));
         }
     }
 
