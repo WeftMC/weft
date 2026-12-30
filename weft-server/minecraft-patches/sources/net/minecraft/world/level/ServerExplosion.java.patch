@@ -30,7 +30,7 @@
      }
  
      private void interactWithBlocks(List<BlockPos> blocks) {
-+        if (!blocks.isEmpty() && (weft.lane.Steps.isStep(org.bukkit.event.block.BlockPhysicsEvent.getHandlerList(), org.bukkit.event.entity.EntityExplodeEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.block.BlockExplodeEvent.getHandlerList(), org.bukkit.event.block.TNTPrimeEvent.getHandlerList()))) { weft.lane.Lane.call(() -> this.interactWithBlocks(blocks)); return; } // Weft - lane
++        if (!blocks.isEmpty() && (weft.lane.Steps.isStep(org.bukkit.event.block.BlockPhysicsEvent.getHandlerList(), org.bukkit.event.entity.EntityExplodeEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.block.BlockExplodeEvent.getHandlerList(), org.bukkit.event.block.TNTPrimeEvent.getHandlerList()) || weft.lane.Steps.isBreak())) { weft.lane.Lane.call(() -> this.interactWithBlocks(blocks)); return; } // Weft - lane
          List<ServerExplosion.StackCollector> list = new ArrayList<>();
          Util.shuffle(blocks, this.level.random);
  

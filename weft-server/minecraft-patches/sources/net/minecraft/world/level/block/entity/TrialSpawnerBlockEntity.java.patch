@@ -19,3 +19,13 @@
      public TrialSpawner getTrialSpawner() {
          return this.trialSpawner;
      }
+@@ -86,7 +_,9 @@
+ 
+     @Override
+     public void setState(Level level, TrialSpawnerState state) {
++        if (weft.lane.Lane.isCall() && this.isRemoved()) return; // Weft - lane - somebody else has taken it while the area waited for the events of its mobs: it would be written back
+         this.setChanged();
++        if (weft.lane.Lane.isCall() && this.isRemoved()) return; // Weft - lane - the same for a comparator beside it that was told
+         level.setBlockAndUpdate(this.worldPosition, this.getBlockState().setValue(BlockStateProperties.TRIAL_SPAWNER_STATE, state));
+     }
+ 

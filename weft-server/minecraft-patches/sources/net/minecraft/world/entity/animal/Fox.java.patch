@@ -28,7 +28,7 @@
                  ServerLevel serverLevel = getServerLevel(Fox.this.level());
  
                  for (UUID uuid : Fox.this.getTrustedUUIDs()) {
-@@ -930,6 +_,13 @@
+@@ -930,6 +_,23 @@
              return this.tryTicks % 100 == 0;
          }
  
@@ -39,10 +39,20 @@
 +        }
 +        // Weft end - block search
 +
++        // Weft start - areas
++        private int weft$looked; // the tick in which it has found berries there. In the tick behind it nobody asks, and it picks once more
++
++        @Override
++        public boolean canContinueToUse() {
++            this.weft$looked = net.minecraft.server.MinecraftServer.currentTick;
++            return super.canContinueToUse();
++        }
++        // Weft end - areas
++
          @Override
          protected boolean isValidTarget(LevelReader level, BlockPos pos) {
              BlockState blockState = level.getBlockState(pos);
-@@ -967,6 +_,17 @@
+@@ -967,6 +_,21 @@
          }
  
          private void pickSweetBerries(BlockState state) {
@@ -51,10 +61,14 @@
 +            if (weft.area.Areas.isAsking()) {
 +                weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
 +                final BlockState now = Fox.this.level().getBlockState(this.blockPos);
-+                if (now != state && !this.isValidTarget(Fox.this.level(), this.blockPos) || !now.is(Blocks.SWEET_BERRY_BUSH)) {
++                if (!now.is(Blocks.SWEET_BERRY_BUSH)) {
 +                    return;
 +                }
 +                state = now;
++            }
++            if (this.weft$looked == net.minecraft.server.MinecraftServer.currentTick && !this.isValidTarget(Fox.this.level(), this.blockPos)) {
++                this.ticksWaited = 0; // nor in the next tick, in which nobody asks
++                return; // it has found berries there in this very turn: one fox after the other, the second one would have stopped before it came this far
 +            }
 +            // Weft end - areas
              int ageValue = state.getValue(SweetBerryBushBlock.AGE);

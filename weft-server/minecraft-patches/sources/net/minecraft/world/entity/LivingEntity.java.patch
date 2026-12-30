@@ -47,7 +47,7 @@
      protected boolean skipDropExperience;
      private final EnumMap<EquipmentSlot, Reference2ObjectMap<Enchantment, Set<EnchantmentLocationBasedEffect>>> activeLocationDependentEnchantments = new EnumMap<>(
          EquipmentSlot.class
-@@ -308,6 +_,98 @@
+@@ -308,6 +_,99 @@
      }
      // CraftBukkit end
  
@@ -124,7 +124,8 @@
 +        if (!this.weft$countsAttributes || !weft.entity.DataMirror.ATTRIBUTES.on()) {
 +            return false;
 +        }
-+        if (this.weft$valuesSeen != this.weft$attributeChanges) {
++        final int weft$changes = this.weft$attributeChanges; // read before the values: a change on another thread meanwhile is seen the next time
++        if (this.weft$valuesSeen != weft$changes) {
 +            final AttributeMap map = this.attributes;
 +            this.weft$gravity = map.getValue(Attributes.GRAVITY);
 +            this.weft$scale = (float)map.getValue(Attributes.SCALE);
@@ -132,7 +133,7 @@
 +            this.weft$waterMovementEfficiency = (float)map.getValue(Attributes.WATER_MOVEMENT_EFFICIENCY);
 +            this.weft$stepHeight = (float)map.getValue(Attributes.STEP_HEIGHT);
 +            this.weft$maxHealth = (float)map.getValue(Attributes.MAX_HEALTH);
-+            this.weft$valuesSeen = this.weft$attributeChanges;
++            this.weft$valuesSeen = weft$changes;
 +        } else if (weft.Weft.VERIFY) {
 +            final AttributeMap map = this.attributes;
 +            weft.Verify.check("attributes", this.weft$gravity == map.getValue(Attributes.GRAVITY) && this.weft$scale == (float)map.getValue(Attributes.SCALE)
@@ -408,7 +409,7 @@
 +        weft.area.Gate.changes(this, weft.area.Cause.DAMAGE); // Weft - areas
 +        // Weft start - lane - from the question whether it can be hurt to its death nobody else comes between: a listener for somebody else could kill it while this one waits for an event
 +        if (weft.lane.Steps.isHit() && !this.weft$isSpared(damageSource, amount)) {
-+            return weft.lane.Steps.hit(damageSource, () -> !(this instanceof final net.minecraft.world.entity.player.Player player && player.getAbilities().invulnerable && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) && this.weft$hurtNow((ServerLevel) this.level(), damageSource, amount));
++            return weft.lane.Steps.hit(this, damageSource, () -> !(this instanceof final net.minecraft.world.entity.player.Player player && player.getAbilities().invulnerable && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) && this.weft$hurtNow((ServerLevel) this.level(), damageSource, amount));
 +        }
 +        return this.weft$hurtNow(level, damageSource, amount);
 +    }
@@ -450,7 +451,7 @@
      }
  
      public void die(DamageSource damageSource) {
-+        if (!this.isRemoved() && !this.dead && weft.lane.Steps.isStep(org.bukkit.event.entity.EntityDeathEvent.getHandlerList())) { weft.lane.Lane.call(() -> this.weft$die(damageSource)); return; } // Weft - lane - not die: what a subclass does in front of this has happened
++        if (!this.isRemoved() && !this.dead && weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityDeathEvent.getHandlerList(), org.bukkit.event.entity.EntityDropItemEvent.getHandlerList())) { weft.lane.Lane.call(() -> this.weft$die(damageSource)); return; } // Weft - lane - not die: what a subclass does in front of this has happened. What it held and wore is in the world before it has let go of it: nobody else may take it in between
 +        this.weft$die(damageSource); // Weft - lane
 +    }
 +

@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/entity/ai/behavior/HarvestFarmland.java
 +++ b/net/minecraft/world/entity/ai/behavior/HarvestFarmland.java
+@@ -106,6 +_,7 @@
+     protected void tick(ServerLevel level, Villager owner, long gameTime) {
+         if (this.aboveFarmlandPos == null || this.aboveFarmlandPos.closerToCenterThan(owner.position(), 1.0)) {
+             if (this.aboveFarmlandPos != null && gameTime > this.nextOkStartTime) {
++                if (weft.area.Areas.isAsking()) weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE); // Weft - areas - another one of the crowd may be at the same place: it would break what that one has just planted
+                 BlockState blockState = level.getBlockState(this.aboveFarmlandPos);
+                 Block block = blockState.getBlock();
+                 Block block1 = level.getBlockState(this.aboveFarmlandPos.below()).getBlock();
 @@ -124,6 +_,14 @@
                          if (!item.isEmpty() && item.is(ItemTags.VILLAGER_PLANTABLE_SEEDS) && item.getItem() instanceof BlockItem blockItem) {
                              BlockState blockState1 = blockItem.getBlock().defaultBlockState();

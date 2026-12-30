@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/level/block/FireBlock.java
 +++ b/net/minecraft/world/level/block/FireBlock.java
+@@ -184,6 +_,7 @@
+         if (level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) {
+             if (!state.canSurvive(level, pos)) {
+                 this.fireExtinguished(level, pos); // CraftBukkit - invalid place location
++                if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this) && !level.getBlockState(pos).isAir()) return; // Weft - lane - somebody else has put something there while the area waited: the fire of before would be written over it
+             }
+ 
+             BlockState blockState = level.getBlockState(pos.below());
 @@ -287,6 +_,18 @@
      private void checkBurnOut(Level level, BlockPos pos, int chance, RandomSource random, int age, BlockPos sourceposition) { // CraftBukkit add sourceposition
          int burnOdds = this.getBurnOdds(level.getBlockState(pos));

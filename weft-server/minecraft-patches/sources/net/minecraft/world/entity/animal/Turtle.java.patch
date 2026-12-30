@@ -89,6 +89,19 @@
          @Override
          public boolean canUse() {
              return this.turtle.hasEgg() && this.turtle.getHomePos().closerToCenterThan(this.turtle.position(), 9.0) && super.canUse();
+@@ -510,10 +_,12 @@
+                 } else if (this.turtle.layEggCounter > this.adjustedTickDelay(200)) {
+                     // Paper start - Turtle API
+                     int eggCount = this.turtle.random.nextInt(4) + 1;
++                    final BlockState weft$before = this.turtle.level().getBlockState(this.blockPos.above()); // Weft - lane
+                     com.destroystokyo.paper.event.entity.TurtleLayEggEvent layEggEvent = new com.destroystokyo.paper.event.entity.TurtleLayEggEvent((org.bukkit.entity.Turtle) this.turtle.getBukkitEntity(), io.papermc.paper.util.MCUtil.toLocation(this.turtle.level(), this.blockPos.above()), eggCount);
+                     if (layEggEvent.callEvent() && org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(this.turtle, this.blockPos.above(), Blocks.TURTLE_EGG.defaultBlockState().setValue(TurtleEggBlock.EGGS, layEggEvent.getEggCount()))) {
+                     // Paper end - Turtle API
+                     Level level = this.turtle.level();
++                    if (weft.lane.Lane.isCall() && level.getBlockState(this.blockPos.above()) != weft$before) return; // Weft - lane - somebody else has put something there while the area waited: the eggs would be written over it
+                     level.playSound(null, blockPos, SoundEvents.TURTLE_LAY_EGG, SoundSource.BLOCKS, 0.3F, 0.9F + level.random.nextFloat() * 0.2F);
+                     BlockPos blockPos1 = this.blockPos.above();
+                     BlockState blockState = Blocks.TURTLE_EGG
 @@ -533,6 +_,13 @@
              }
          }

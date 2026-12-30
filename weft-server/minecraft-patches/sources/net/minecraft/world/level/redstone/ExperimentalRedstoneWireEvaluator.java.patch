@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/redstone/ExperimentalRedstoneWireEvaluator.java
++++ b/net/minecraft/world/level/redstone/ExperimentalRedstoneWireEvaluator.java
+@@ -36,6 +_,7 @@
+             int intValue = entry.getIntValue();
+             int i = unpackPower(intValue);
+             BlockState blockState = level.getBlockState(blockPos);
++            if (weft.lane.Lane.isCall() && !blockState.is(this.wireBlock)) { objectIterator.remove(); continue; } // Weft - lane - somebody else has taken it while the area waited for the one before: another block has no such property, and that would end the areas
+             // CraftBukkit start
+             int oldPower = blockState.getValue(RedStoneWireBlock.POWER); // Paper - Call BlockRedstoneEvent properly; get the previous power from the right state
+             if (oldPower != i) {

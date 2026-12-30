@@ -138,8 +138,10 @@ public final class Lane {
         @Nullable
         Throwable thrown;
         volatile boolean done;
+        /** The turn runs from the answer on, see {@link Area#answered}. Written before {@link #done}. */
+        boolean goesOn;
         volatile boolean sleeps;
-        /** The caller waits no longer, see {@link #leave}. */
+        /** The caller waits no longer, see {@link #leave}. Never both this and {@link #done} before it: whoever comes second sees the other one. */
         volatile boolean left;
         /** For {@link weft.area.Trace}: the event, if it is one. */
         @Nullable
@@ -200,14 +202,16 @@ public final class Lane {
                 Steps.heard(event);
             }
             final Entity subject = here.ofAreaThread ? Steps.subject(event) : null;
+            final boolean isAlive = subject != null && subject.isAlive();
             final Steps.Ground ground = here.ofAreaThread ? Steps.ground(event) : null;
             call(here, () -> {
-                if (subject != null && subject.isRemoved()) {
-                    ((org.bukkit.event.Cancellable)event).setCancelled(true); // it has gone while this thread waited: then this has never happened
+                if (subject != null && (subject.isRemoved() || isAlive && !subject.isAlive())) {
+                    ((org.bukkit.event.Cancellable)event).setCancelled(true); // it has gone or died while this thread waited: then this has never happened. What a dead one takes now would be lost with it
                     return;
                 }
                 if (ground != null && ground.isOther()) {
                     ground.refuse(event); // the same if somebody else has taken the block that it is about, or put another one there
+                    here.refused = event;
                     return;
                 }
                 Bukkit.getPluginManager().callEvent(event);
@@ -372,7 +376,12 @@ public final class Lane {
 
     /** The main thread wants a lock that this turn holds, so it will never answer. The turn ends here, and lets go of the lock. */
     private static void leave(final Call call) {
-        call.left = true;
+        synchronized (call) {
+            if (call.done) {
+                return; // the answer has come in this very moment
+            }
+            call.left = true;
+        }
         if (call.area.team != null) {
             call.area.team.leaveCall(call.here);
         } else {
@@ -430,7 +439,7 @@ public final class Lane {
         }
         if (isOf(here.loan, area)) {
             area.goOn(); // main waits for the end of this turn, and wants the area at rest only then
-        } else {
+        } else if (!call.goesOn) {
             area.resume(here);
         }
         final long waited = System.nanoTime() - call.since;
@@ -1149,7 +1158,10 @@ public final class Lane {
     private static void answer(final Call call) {
         final Thread thread = call.here.thread; // afterwards the caller may go on
         if (LaneTrace.ON) call.ended = System.nanoTime();
-        call.done = true;
+        synchronized (call) { // whoever has left may be done with the area: then it is not written that somebody runs there, or the server thread would wait for him for ever
+            call.goesOn = !call.left && call.area.answered();
+            call.done = true;
+        }
         if (call.sleeps) {
             LockSupport.unpark(thread);
         }

@@ -18,6 +18,14 @@
          for (int i = 0, len = this.playersSentChunkTo.size(); i < len; ++i) {
              final ServerPlayer player = raw[i];
              if (onlyOnWatchDistanceEdge && !((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.getChunkMap().level).moonrise$getPlayerChunkLoader().isChunkSent(player, this.pos.x, this.pos.z, onlyOnWatchDistanceEdge)) {
+@@ -230,6 +_,7 @@
+             boolean flag = this.hasChangedSections;
+             int sectionIndex = this.levelHeightAccessor.getSectionIndex(pos.getY());
+             if (sectionIndex < 0 || sectionIndex >= this.changedBlocksPerSection.length) return false; // CraftBukkit - SPIGOT-6086, SPIGOT-6296
++            weft.net.BlockNews.at(tickingChunk, pos); // Weft - newcomers
+             if (this.changedBlocksPerSection[sectionIndex] == null) {
+                 this.hasChangedSections = true;
+                 this.changedBlocksPerSection[sectionIndex] = new ShortOpenHashSet();
 @@ -329,6 +_,7 @@
      }
  

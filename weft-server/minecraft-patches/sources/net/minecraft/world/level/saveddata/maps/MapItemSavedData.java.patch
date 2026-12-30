@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 +++ b/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-@@ -66,6 +_,30 @@
+@@ -66,6 +_,38 @@
      public final Map<Player, MapItemSavedData.HoldingPlayer> carriedByPlayers = Maps.newHashMap();
      private final Map<String, MapBanner> bannerMarkers = Maps.newHashMap();
      public final Map<String, MapDecoration> decorations = Maps.newLinkedHashMap();
@@ -26,6 +26,14 @@
 +            return net.minecraft.server.MinecraftServer.currentTick - holding.weft$seen <= 1;
 +        }
 +        return holding.player.getInventory().contains(map);
++    }
++
++    /**
++     * Whether whoever looks at the map now makes the mark of this holder. Somebody in another area makes his own in each tick in which he has the map. In the middle of his tick the server moves him itself, by what pushes him,
++     * and puts him back at the end: seen from here his mark would jump to and fro while he stands still beside somebody.
++     */
++    private static boolean weft$marks(final Player holder) {
++        return !weft.state.Shared.isShared() || weft.area.Here.runs(holder);
 +    }
 +    // Weft end - state
      private final Map<String, MapFrame> frameMarkers = Maps.newHashMap();
@@ -179,7 +187,7 @@
 +            final Player player1 = holder.player;
 +            final String name = weft$name(player1);
 +            if (!player1.isRemoved() && holder.weft$carries(item, mapId, predicate)) {
-+                if (player1.level().dimension() == this.dimension && this.trackingPosition && !holder.weft$isMarked(this.decorations.get(name))) {
++                if (player1.level().dimension() == this.dimension && this.trackingPosition && !holder.weft$isMarked(this.decorations.get(name)) && weft$marks(player1)) {
 +                    this.addDecoration(MapDecorationTypes.PLAYER, player1.level(), name, player1.getX(), player1.getZ(), player1.getYRot(), null);
 +                    holder.weft$marked(this.decorations.get(name));
 +                }
@@ -275,15 +283,17 @@
          Predicate<ItemStack> predicate = mapMatcher(mapStack);
          if (!player.getInventory().contains(predicate)) {
              this.removeDecoration(player.getName().getString());
-@@ -280,7 +_,7 @@
+@@ -280,8 +_,8 @@
              MapItemSavedData.HoldingPlayer holdingPlayer1 = this.carriedBy.get(i);
              Player player1 = holdingPlayer1.player;
              String string = player1.getName().getString();
 -            if (!player1.isRemoved() && (player1.getInventory().contains(predicate) || mapStack.isFramed())) {
+-                if (!mapStack.isFramed() && player1.level().dimension() == this.dimension && this.trackingPosition) {
 +            if (!player1.isRemoved() && (weft$holds(holdingPlayer1, predicate) || mapStack.isFramed())) { // Weft - state
-                 if (!mapStack.isFramed() && player1.level().dimension() == this.dimension && this.trackingPosition) {
++                if (!mapStack.isFramed() && player1.level().dimension() == this.dimension && this.trackingPosition && weft$marks(player1)) { // Weft - state - the last question
                      this.addDecoration(MapDecorationTypes.PLAYER, player1.level(), string, player1.getX(), player1.getZ(), player1.getYRot(), null);
                  }
+             } else {
 @@ -295,6 +_,13 @@
              }
          }

@@ -181,7 +181,7 @@
          this.setSpeed((float)this.getAttributeValue(Attributes.MOVEMENT_SPEED));
          float f;
          if (this.onGround() && !this.isDeadOrDying() && !this.isSwimming()) {
-@@ -606,7 +_,7 @@
+@@ -606,10 +_,12 @@
                  aabb = this.getBoundingBox().inflate(1.0, 0.5, 1.0);
              }
  
@@ -189,12 +189,29 @@
 +            List<Entity> entities = weft.entity.PushScan.touchedBy(this, aabb, weftNear); // Weft - one search for pushing and touching
              List<Entity> list = Lists.newArrayList();
  
++            this.weft$isSentAway = false; // Weft - lane
              for (Entity entity : entities) {
-@@ -659,6 +_,7 @@
++                if (this.weft$isSentAway) break; // Weft - lane - somebody else has killed him or sent him away while he waited for a listener
+                 if (entity.getType() == EntityType.EXPERIENCE_ORB) {
+                     list.add(entity);
+                 } else if (!entity.isRemoved()) {
+@@ -617,7 +_,7 @@
+                 }
+             }
+ 
+-            if (!list.isEmpty()) {
++            if (!list.isEmpty() && !this.weft$isSentAway) { // Weft - lane
+                 this.touch(Util.getRandom(list, this.random));
+             }
+         }
+@@ -658,7 +_,10 @@
+         }
      }
  
++    public boolean weft$isSentAway; // Weft - lane - see Steps.touch: written by the server thread while the thread that has the turn of this player waits for it
++
      private void touch(Entity entity) {
-+        if (!entity.weft$classInfo.serverClass() && weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) entity.playerTouch(this); }); return; } // Weft - lane - a plugin's
++        if (!entity.weft$classInfo.serverClass() && weft.lane.Lane.isCall()) { weft.lane.Steps.touch(this, entity, () -> entity.playerTouch(this)); return; } // Weft - lane - a plugin's
          entity.playerTouch(this);
      }
  

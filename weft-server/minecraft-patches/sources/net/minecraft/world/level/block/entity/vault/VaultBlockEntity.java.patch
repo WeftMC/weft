@@ -21,3 +21,11 @@
      @Nullable
      public VaultServerData getServerData() {
          return this.level != null && !this.level.isClientSide ? this.serverData : null;
+@@ -286,6 +_,7 @@
+         }
+ 
+         static void setVaultState(ServerLevel level, BlockPos pos, BlockState oldState, BlockState newState, VaultConfig config, VaultSharedData sharedData) {
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(oldState.getBlock())) return; // Weft - lane - the area has waited for VaultDisplayItemEvent
+             VaultState vaultState = oldState.getValue(VaultBlock.STATE);
+             VaultState vaultState1 = newState.getValue(VaultBlock.STATE);
+             level.setBlock(pos, newState, 3);

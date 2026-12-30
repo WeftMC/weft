@@ -1,8 +1,12 @@
 package weft.lane;
 
 import javax.annotation.Nullable;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.event.HandlerList;
 import weft.Switch;
 
@@ -24,6 +28,12 @@ public final class PickUp {
     public Item type;
     public int count;
     public boolean flies;
+    @Nullable
+    private Level level;
+    @Nullable
+    private Vec3 at;
+    private boolean isAlive;
+    private boolean isGone;
 
     /** Before the call, by the thread whose turn it is. @return null if the server thread has to do everything */
     @Nullable
@@ -37,10 +47,20 @@ public final class PickUp {
         return listeners.getRegisteredListeners().length == 0;
     }
 
-    public void leave(final ItemStack item, final Item type, final int count, final boolean flies) {
+    /** Server thread, at the end of the step. */
+    public void leave(final ItemStack item, final Item type, final int count, final boolean flies, final Player player, final ItemEntity from) {
         this.item = item;
         this.type = type;
         this.count = count;
         this.flies = flies;
+        this.level = player.level();
+        this.at = player.position();
+        this.isAlive = player.isAlive();
+        this.isGone = from.isRemoved();
+    }
+
+    /** Whether nobody has killed the player, sent him away or taken the item since {@link #leave}. What the listeners of this item have done themselves was before that, and changes nothing. */
+    public boolean isStill(final Player player, final ItemEntity from) {
+        return from.isRemoved() == this.isGone && player.isAlive() == this.isAlive && player.level() == this.level && player.position().distanceToSqr(this.at) <= 64.0;
     }
 }

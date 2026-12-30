@@ -26,3 +26,11 @@
                                  }
                              }
                          }
+@@ -257,6 +_,7 @@
+             if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(this, pos, blockState.setValue(CampfireBlock.LIT, Boolean.valueOf(false)))) { // CraftBukkit
+             this.level().levelEvent(null, 1009, pos, 0);
+             CampfireBlock.dowse(this.getOwner(), this.level(), pos, blockState);
++            if (!weft.lane.Lane.isCall() || this.level().getBlockState(pos) == blockState) // Weft - lane - a comparator beside it was told, and somebody else can have taken it while the area waited: it would be written back
+             this.level().setBlockAndUpdate(pos, blockState.setValue(CampfireBlock.LIT, Boolean.valueOf(false)));
+             } // CraftBukkit
+         }

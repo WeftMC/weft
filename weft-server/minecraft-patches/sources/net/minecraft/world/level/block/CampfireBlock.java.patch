@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/CampfireBlock.java
++++ b/net/minecraft/world/level/block/CampfireBlock.java
+@@ -225,6 +_,7 @@
+                 }
+ 
+                 dowse(null, level, pos, state);
++                if (weft.lane.Lane.isCall() && level.getBlockState(pos) != state) return false; // Weft - lane - somebody else has taken it while the area waited: it would be written back
+             }
+ 
+             level.setBlock(pos, state.setValue(WATERLOGGED, Boolean.valueOf(true)).setValue(LIT, Boolean.valueOf(false)), 3);

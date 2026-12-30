@@ -1,5 +1,13 @@
 --- a/net/minecraft/world/level/block/ComposterBlock.java
 +++ b/net/minecraft/world/level/block/ComposterBlock.java
+@@ -294,6 +_,7 @@
+     }
+ 
+     public static BlockState extractProduce(Entity entity, BlockState state, Level level, BlockPos pos) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) return weft.lane.Lane.ask(() -> level.getBlockState(pos) == state ? extractProduce(entity, state, level, pos) : state); // Weft - lane - the bone meal and the empty composter are one step: a composter that somebody else takes in between would come back
+         // CraftBukkit start
+         if (entity != null && !(entity instanceof Player)) {
+             BlockState emptyState = ComposterBlock.empty(entity, state, org.bukkit.craftbukkit.util.DummyGeneratorAccess.INSTANCE, pos);
 @@ -341,6 +_,7 @@
          if (!event.callEvent()) { // check for cancellation of entity event (non entity event can't be cancelled cause of hoppers)
              return null;
@@ -8,3 +16,29 @@
          willRaiseLevel = event.willRaiseLevel();
  
          if (!willRaiseLevel) {
+@@ -438,6 +_,8 @@
+             this.pos = pos;
+         }
+ 
++        public boolean weft$isGone() { return this.level.getBlockState(this.pos) != this.state; } // Weft - lane - it writes what it has seen
++
+         @Override
+         public int getMaxStackSize() {
+             return 1;
+@@ -466,6 +_,7 @@
+                 BlockState blockState = ComposterBlock.addItem(null, this.state, this.level, this.pos, item);
+                 // Paper start - Add CompostItemEvent and EntityCompostItemEvent
+                 if (blockState == null) {
++                    if (weft.lane.Lane.isCall() && this.level instanceof final net.minecraft.server.level.ServerLevel world && !world.getBlockState(this.pos).is(this.state.getBlock())) Block.popResource(world, this.pos, this.removeItemNoUpdate(0)); // Weft - lane - somebody else has taken the composter while the area waited: what a hopper has put in is not lost with it
+                     return;
+                 }
+                 // Paper end - Add CompostItemEvent and EntityCompostItemEvent
+@@ -488,6 +_,8 @@
+             this.level = level;
+             this.pos = pos;
+         }
++
++        public boolean weft$isGone() { return this.level.getBlockState(this.pos) != this.state; } // Weft - lane - it writes what it has seen
+ 
+         @Override
+         public int getMaxStackSize() {

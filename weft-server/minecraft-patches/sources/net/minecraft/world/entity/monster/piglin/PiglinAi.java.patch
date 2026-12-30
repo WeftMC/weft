@@ -1,0 +1,25 @@
+--- a/net/minecraft/world/entity/monster/piglin/PiglinAi.java
++++ b/net/minecraft/world/entity/monster/piglin/PiglinAi.java
+@@ -390,6 +_,7 @@
+     }
+ 
+     protected static void stopHoldingOffHandItem(ServerLevel level, Piglin piglin, boolean barter) {
++        if (weft.lane.Steps.isBreak(PiglinBarterEvent.getHandlerList(), org.bukkit.event.entity.EntityDropItemEvent.getHandlerList())) { final boolean alive = piglin.isAlive(); weft.lane.Lane.call(() -> { if (!piglin.isRemoved() && piglin.isAlive() == alive) stopHoldingOffHandItem(level, piglin, barter); }); return; } // Weft - lane - what it lays down for this one is still in its other hand: nobody else may kill it then
+         ItemStack itemInHand = piglin.getItemInHand(InteractionHand.OFF_HAND);
+         piglin.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+         if (piglin.isAdult()) {
+@@ -424,10 +_,14 @@
+ 
+     protected static void cancelAdmiring(ServerLevel level, Piglin piglin) {
+         if (isAdmiringItem(piglin) && !piglin.getOffhandItem().isEmpty()) {
++            // Weft start - lane - it is in the world before it has left its hand: nobody else may kill the piglin in between
++            weft.lane.Steps.drop(piglin, net.minecraft.world.entity.EquipmentSlot.OFFHAND, piglin.getOffhandItem(), () -> {
+             piglin.forceDrops = true; // Paper - Add missing forceDrop toggles
+             piglin.spawnAtLocation(level, piglin.getOffhandItem());
+             piglin.forceDrops = false; // Paper - Add missing forceDrop toggles
+             piglin.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
++            });
++            // Weft end - lane
+         }
+     }
+ 

@@ -31,6 +31,9 @@ final class Ahead implements Runnable {
     private boolean isPrepared;
     /** How many were known when it was begun. */
     private int interests;
+    /** After one that has failed no other thread plans for so many passes: what fails once fails in the next tick too, and each time is an error with its stack in the log. */
+    static final int PAUSE = 1_200;
+    private int pause;
 
     /** The other thread also writes the cards of those that have changed since the last pass. */
     private static final weft.Switch CARDS = weft.Switch.of("team.aheadCards", true);
@@ -64,6 +67,10 @@ final class Ahead implements Runnable {
     void begin(final Cards cards, final int threads, final double part) {
         final long start = System.nanoTime();
         this.drop();
+        if (this.pause > 0) {
+            --this.pause;
+            return; // the pass plans
+        }
         this.member.reset();
         this.cards = cards;
         this.threads = threads;
@@ -116,6 +123,7 @@ final class Ahead implements Runnable {
         } catch (final Throwable thrown) { // the pass plans again, and if that fails too it is thrown there
             if (this.interests == Interests.count()) { // else somebody has searched for something new meanwhile, and the plan has no room for it
                 LOGGER.error("A plan could not be made ahead", thrown);
+                this.pause = PAUSE;
             }
         } finally {
             Cards.unsettled = false;

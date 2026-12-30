@@ -4,7 +4,7 @@
      }
  
      protected void dispenseFrom(BlockState state, ServerLevel level, BlockPos pos) {
-+        if (weft.lane.Steps.isStep(org.bukkit.event.block.CrafterCraftEvent.getHandlerList(), org.bukkit.event.block.CrafterCraftEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (level.getBlockState(pos).is(this)) this.dispenseFrom(state, level, pos); }); return; } // Weft - lane
++        if (weft.lane.Steps.isBreak(org.bukkit.event.block.CrafterCraftEvent.getHandlerList(), org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList()) || weft.lane.Steps.isChange()) { weft.lane.Lane.call(() -> { final BlockState weft$now = level.getBlockState(pos); if (weft$now.is(this)) this.dispenseFrom(weft$now, level, pos); }); return; } // Weft - lane - what it is made of goes only after the result has come out
          if (level.getBlockEntity(pos) instanceof CrafterBlockEntity crafterBlockEntity) {
              CraftingInput var11 = crafterBlockEntity.asCraftInput();
              Optional<RecipeHolder<CraftingRecipe>> potentialResults = getPotentialResults(level, var11);

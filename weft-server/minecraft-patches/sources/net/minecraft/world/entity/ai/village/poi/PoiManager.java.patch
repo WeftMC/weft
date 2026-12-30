@@ -84,14 +84,16 @@
              BlockPos pos1 = poiRecord.getPos();
              return Math.abs(pos1.getX() - pos.getX()) <= distance && Math.abs(pos1.getZ() - pos.getZ()) <= distance;
          });
-@@ -296,6 +_,7 @@
+@@ -296,7 +_,8 @@
          return Optional.ofNullable(closest)
              // Paper end - re-route to faster logic
              .map(poiRecord -> {
+-                poiRecord.acquireTicket();
 +                weft.area.Gate.outside(weft.area.Cause.POI); // Weft - areas
-                 poiRecord.acquireTicket();
++                if (!poiRecord.acquireTicket()) return this.take(typePredicate, combinedTypePosPredicate, pos, distance).orElse(null); // Weft - areas - another villager has just taken it: the next one that is free, as in Paper, and from here on nobody else writes here
                  return poiRecord.getPos();
              });
+     }
 @@ -327,6 +_,7 @@
      }
  

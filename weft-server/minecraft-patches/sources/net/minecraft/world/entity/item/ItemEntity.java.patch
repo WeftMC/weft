@@ -123,7 +123,7 @@
      @Override
      public final boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
 +        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - what is in a box falls out before the item has gone
-+        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, amount)); // Weft - lane - two explosions can reach it in the same tick, and what is in a box falls out once
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(this, damageSource, () -> !this.isRemoved() && this.hurtServer(level, damageSource, amount)); // Weft - lane - two explosions can reach it in the same tick, and what is in a box falls out once
          if (this.isInvulnerableToBase(damageSource)) {
              return false;
          } else if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && damageSource.getEntity() instanceof Mob) {
@@ -131,7 +131,7 @@
  
      @Override
      public void playerTouch(Player entity) {
-+        if (this.pickupDelay <= 0 && (weft.lane.Steps.isStep(org.bukkit.event.player.PlayerAttemptPickupItemEvent.getHandlerList(), org.bukkit.event.player.PlayerPickupItemEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList()))) { final weft.lane.PickUp rest = weft.lane.PickUp.ifRestIsQuiet(); weft.lane.Lane.call(() -> { if (!this.isRemoved() && !entity.isRemoved()) this.weft$touch(entity, rest); }); if (rest != null && rest.item != null) this.weft$pickUp(entity, rest.item, rest.type, rest.count, rest.flies); return; } // Weft - lane
++        if (this.pickupDelay <= 0 && (weft.lane.Steps.isStep(org.bukkit.event.player.PlayerAttemptPickupItemEvent.getHandlerList(), org.bukkit.event.player.PlayerPickupItemEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList()))) { final weft.lane.PickUp rest = weft.lane.PickUp.ifRestIsQuiet(); weft.lane.Steps.touch(entity, this, () -> this.weft$touch(entity, rest)); if (rest != null && rest.item != null) if (rest.isStill(entity, this)) this.weft$pickUp(entity, rest.item, rest.type, rest.count, rest.flies); else entity.weft$isSentAway = true; return; } // Weft - lane
 +        // Weft start - lane
 +        this.weft$touch(entity, null);
 +    }
@@ -147,7 +147,7 @@
              // CraftBukkit end
              // Paper end - PlayerAttemptPickupItemEvent
 +            // Weft start - lane
-+            if (rest != null) rest.leave(item, item1, count, flyAtPlayer); else this.weft$pickUp(entity, item, item1, count, flyAtPlayer);
++            if (rest != null) rest.leave(item, item1, count, flyAtPlayer, entity, this); else this.weft$pickUp(entity, item, item1, count, flyAtPlayer);
 +        }
 +    }
 +

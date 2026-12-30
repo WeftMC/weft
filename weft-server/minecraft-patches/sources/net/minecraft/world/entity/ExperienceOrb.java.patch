@@ -47,3 +47,11 @@
          if (this.isInvulnerableToBase(damageSource)) {
              return false;
          } else {
+@@ -322,6 +_,7 @@
+     @Override
+     public void playerTouch(Player entity) {
+         if (entity instanceof ServerPlayer serverPlayer) {
++            if (entity.takeXpDelay == 0 && (weft.lane.Steps.isStep(com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent.getHandlerList(), org.bukkit.event.player.PlayerExpChangeEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.player.PlayerItemMendEvent.getHandlerList(), org.bukkit.event.player.PlayerExpCooldownChangeEvent.getHandlerList()))) { weft.lane.Steps.touch(entity, this, () -> this.playerTouch(entity)); return; } // Weft - lane
+             if (entity.takeXpDelay == 0 && new com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent(serverPlayer.getBukkitEntity(), (org.bukkit.entity.ExperienceOrb) this.getBukkitEntity()).callEvent()) { // Paper - PlayerPickupExperienceEvent
+                 entity.takeXpDelay = CraftEventFactory.callPlayerXpCooldownEvent(entity, 2, PlayerExpCooldownChangeEvent.ChangeReason.PICKUP_ORB).getNewCooldown(); // CraftBukkit - entityhuman.takeXpDelay = 2;
+                 entity.take(this, 1);

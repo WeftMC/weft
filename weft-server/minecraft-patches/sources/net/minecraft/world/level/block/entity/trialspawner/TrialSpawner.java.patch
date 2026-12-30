@@ -1,9 +1,18 @@
 --- a/net/minecraft/world/level/block/entity/trialspawner/TrialSpawner.java
 +++ b/net/minecraft/world/level/block/entity/trialspawner/TrialSpawner.java
-@@ -306,6 +_,28 @@
-         }
+@@ -133,6 +_,7 @@
      }
  
+     public void applyOminous(ServerLevel level, BlockPos pos) {
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).hasProperty(TrialSpawnerBlock.OMINOUS)) return; // Weft - lane - somebody else has taken it while the area waited for the event of the player's effect
+         level.setBlock(pos, level.getBlockState(pos).setValue(TrialSpawnerBlock.OMINOUS, Boolean.valueOf(true)), 3);
+         level.levelEvent(3020, pos, 1);
+         this.isOminous = true;
+@@ -305,6 +_,28 @@
+             }
+         }
+     }
++
 +    // Weft start - read ahead
 +    public final int weft$read() {
 +        return this.data.currentMobs == null ? 1 : 0;
@@ -25,7 +34,6 @@
 +        };
 +    }
 +    // Weft end - skip idle block entities
-+
+ 
      public void tickServer(ServerLevel level, BlockPos pos, boolean isOminous) {
          this.isOminous = isOminous;
-         TrialSpawnerState state = this.getState();

@@ -1,5 +1,38 @@
 --- a/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
 +++ b/net/minecraft/world/entity/boss/enderdragon/EndCrystal.java
+@@ -105,8 +_,11 @@
+         return !this.isInvulnerableToBase(damageSource) && !(damageSource.getEntity() instanceof EnderDragon);
+     }
+ 
++    private boolean weft$isHit; // Weft - areas - it is about to explode or to go. Written by whoever has the crystal
++
+     @Override
+     public final boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - it explodes once
+         if (this.isInvulnerableToBase(damageSource)) {
+             return false;
+         } else if (damageSource.getEntity() instanceof EnderDragon) {
+@@ -118,6 +_,7 @@
+                     return false;
+                 }
+                 // CraftBukkit end
++                if (weft.area.Areas.isAsking() && (this.isRemoved() || this.weft$isHit)) return true; // Weft - areas - somebody else has hit it while this turn waited for an event
+                 if (!damageSource.is(DamageTypeTags.IS_EXPLOSION)) {
+                     DamageSource damageSource1 = damageSource.getEntity() != null ? this.damageSources().explosion(this, damageSource.getEntity()) : null;
+                     // CraftBukkit start
+@@ -126,9 +_,12 @@
+                         return false;
+                     }
+ 
++                    if (weft.area.Areas.isAsking() && (this.isRemoved() || this.weft$isHit)) return true; // Weft - areas - somebody else has hit it while this turn waited for the event: it explodes once
++                    this.weft$isHit = true; // Weft - areas - the event of its end comes before it is marked as removed
+                     this.remove(Entity.RemovalReason.KILLED, org.bukkit.event.entity.EntityRemoveEvent.Cause.EXPLODE); // Paper - add Bukkit remove cause
+                     level.explode(this, damageSource1, null, this.getX(), this.getY(), this.getZ(), event.getRadius(), event.getFire(), Level.ExplosionInteraction.BLOCK);
+                 } else {
++                    this.weft$isHit = true; // Weft - areas
+                     this.remove(Entity.RemovalReason.KILLED, org.bukkit.event.entity.EntityRemoveEvent.Cause.DEATH); // Paper - add Bukkit remove cause
+                     // CraftBukkit end
+                 }
 @@ -149,6 +_,7 @@
      private void onDestroyedBy(ServerLevel level, DamageSource damageSource) {
          EndDragonFight dragonFight = level.getDragonFight();

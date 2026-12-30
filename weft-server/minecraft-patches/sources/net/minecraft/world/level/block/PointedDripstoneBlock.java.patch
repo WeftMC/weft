@@ -17,3 +17,11 @@
      @VisibleForTesting
      public static void maybeTransferFluid(BlockState state, ServerLevel level, BlockPos pos, float randChance) {
          if (!(randChance > 0.17578125F) || !(randChance > 0.05859375F)) {
+@@ -411,6 +_,7 @@
+         }
+ 
+         createDripstone(level, blockPos1, Direction.DOWN, DripstoneThickness.TIP_MERGE, pos); // CraftBukkit
++        if (weft.lane.Lane.isCall() && !level.getBlockState(blockPos).is(Blocks.POINTED_DRIPSTONE)) return; // Weft - lane - somebody else has taken it while the area waited for the upper one: it would be written back
+         createDripstone(level, blockPos, Direction.UP, DripstoneThickness.TIP_MERGE, pos); // CraftBukkit
+     }
+ 

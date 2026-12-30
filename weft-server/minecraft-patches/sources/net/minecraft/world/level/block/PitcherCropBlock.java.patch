@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/block/PitcherCropBlock.java
++++ b/net/minecraft/world/level/block/PitcherCropBlock.java
+@@ -143,7 +_,7 @@
+         if (this.canGrow(level, pos, state, min)) {
+             BlockState blockState = state.setValue(AGE, Integer.valueOf(min));
+             if (!org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(level, pos, blockState, 2)) return; // Paper
+-            if (isDouble(min)) {
++            if (isDouble(min) && !(weft.lane.Lane.isCall() && !canGrowInto(level, pos.above()))) { // Weft - lane - somebody else has put another block there while the area waited: it would be lost
+                 level.setBlock(pos.above(), blockState.setValue(HALF, DoubleBlockHalf.UPPER), 3);
+             }
+         }

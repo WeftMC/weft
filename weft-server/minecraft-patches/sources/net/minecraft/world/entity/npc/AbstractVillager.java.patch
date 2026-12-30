@@ -40,3 +40,11 @@
              if (!offers.isEmpty()) {
                  compound.put("Offers", MerchantOffers.CODEC.encodeStart(this.registryAccess().createSerializationContext(NbtOps.INSTANCE), offers).getOrThrow());
              }
+@@ -263,6 +_,7 @@
+     protected abstract void updateTrades();
+ 
+     protected void addOffersFromItemListings(MerchantOffers givenMerchantOffers, VillagerTrades.ItemListing[] newTrades, int maxNumbers) {
++        if (weft.lane.Steps.isStep(VillagerAcquireTradeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.addOffersFromItemListings(givenMerchantOffers, newTrades, maxNumbers); }); return; } // Weft - lane - a listener for somebody else would find half of them
+         ArrayList<VillagerTrades.ItemListing> list = Lists.newArrayList(newTrades);
+         int i = 0;
+ 

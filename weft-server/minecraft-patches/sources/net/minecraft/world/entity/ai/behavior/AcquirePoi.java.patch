@@ -8,6 +8,15 @@
                              io.papermc.paper.util.PoiAccess.findNearestPoiPositions(poiManager, acquirablePois, predicate1, mob.blockPosition(), 48, 48*48, PoiManager.Occupancy.HAS_SPACE, false, 5, poiposes);
                              final Set<Pair<Holder<PoiType>, BlockPos>> set = new java.util.HashSet<>(poiposes.size());
                              for (final Pair<Holder<PoiType>, BlockPos> poiPose : poiposes) {
+@@ -98,7 +_,7 @@
+                             if (path != null && path.canReach()) {
+                                 BlockPos target = path.getTarget();
+                                 poiManager.getType(target).ifPresent(holder -> {
+-                                    poiManager.take(acquirablePois, (holder1, blockPos) -> blockPos.equals(target), target, 1);
++                                    if (poiManager.take(acquirablePois, (holder1, blockPos) -> blockPos.equals(target), target, 1).isEmpty() && weft.area.Areas.isAsking()) return; // Weft - areas - another one has taken the last place while this one searched for a way: it looks for one again later
+                                     memoryAccessor.set(GlobalPos.of(level.dimension(), target));
+                                     entityEventId.ifPresent(id -> level.broadcastEntityEvent(mob, id));
+                                     map.clear();
 @@ -115,9 +_,13 @@
                      }
                  )

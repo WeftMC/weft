@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/LightningRodBlock.java
++++ b/net/minecraft/world/level/block/LightningRodBlock.java
+@@ -96,6 +_,7 @@
+             return;
+         }
+         // CraftBukkit end
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         level.setBlock(pos, state.setValue(POWERED, Boolean.valueOf(true)), 3);
+         this.updateNeighbours(state, level, pos);
+         level.scheduleTick(pos, this, 8);
