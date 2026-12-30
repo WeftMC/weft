@@ -39,4 +39,4 @@ What is still open is in [Compatibility](compatibility.md#known-and-open).
 
 ## Other branches
 
-`ver/1.21.4`, `ver/1.21.11`, `ver/1.20.1` and `ver/26.3` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
+`ver/1.21.4`, `ver/1.21.11`, `ver/1.20.1`, `ver/26.3` and `ver/26.4.1` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
