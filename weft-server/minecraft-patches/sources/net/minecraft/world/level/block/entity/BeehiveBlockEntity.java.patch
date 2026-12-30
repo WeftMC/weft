@@ -4,7 +4,7 @@
      }
  
      public void addOccupant(final Bee bee) {
-+        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityEnterBlockEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (bee.isAlive() && !this.isRemoved()) this.addOccupant(bee); }); return; } // Weft - lane - nobody may break the hive in the middle, and a bee that has died meanwhile does not go in
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityEnterBlockEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.world.GenericGameEvent.getHandlerList(), org.bukkit.event.block.BlockReceiveGameEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (bee.isAlive() && !this.isRemoved()) this.addOccupant(bee); }); return; } // Weft - lane - nobody may break the hive in the middle, and a bee that has died meanwhile does not go in
 +        // Weft start - areas - two bees of a crowd can come to the same hive in one tick, and somebody else can have broken it
 +        if (this.level != null && weft.area.Areas.isAsking()) {
 +            weft.area.Gate.outside(weft.area.Cause.BLOCK_ENTITY);

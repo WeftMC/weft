@@ -21,3 +21,11 @@
      public @Nullable VaultServerData getServerData() {
          return this.level != null && !this.level.isClientSide() ? this.serverData : null;
      }
+@@ -315,6 +_,7 @@
+             final VaultSharedData sharedData,
+             final @Nullable Player associatedPlayer
+         ) {
++            if (weft.lane.Lane.isCall() && !serverLevel.getBlockState(pos).is(currentBlockState.getBlock())) return; // Weft - lane - the area has waited for VaultDisplayItemEvent
+             VaultState currentVaultState = currentBlockState.getValue(VaultBlock.STATE);
+             VaultState newVaultState = newBlockState.getValue(VaultBlock.STATE);
+             final VaultState oldVaultState = currentVaultState;

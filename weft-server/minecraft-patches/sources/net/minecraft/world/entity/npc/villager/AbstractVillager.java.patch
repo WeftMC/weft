@@ -8,3 +8,11 @@
          this.tradingPlayer = player;
      }
  
+@@ -262,6 +_,7 @@
+     }
+     protected void addOffersFromTradeSet(final ServerLevel level, final MerchantOffers offers, final ResourceKey<TradeSet> resourceKey, int offerCount) {
+         // Paper end - More vanilla friendly methods to update trades
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.VillagerAcquireTradeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.addOffersFromTradeSet(level, offers, resourceKey, offerCount); }); return; } // Weft - lane - a listener for somebody else would find half of them
+         Optional<TradeSet> tradeSetOpt = this.registryAccess().lookupOrThrow(Registries.TRADE_SET).getOptional(resourceKey);
+         if (tradeSetOpt.isEmpty()) {
+             LOGGER.debug("Missing expected trade set {}", resourceKey);

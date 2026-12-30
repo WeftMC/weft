@@ -41,3 +41,16 @@
              }
          }
      }
+@@ -550,8 +_,12 @@
+                 return false;
+             }
+ 
++            // Weft start - lane - it is in the world before it has left its mouth: nobody else may kill the dolphin in between
++            weft.lane.Steps.drop(Dolphin.this, EquipmentSlot.MAINHAND, itemStack, () -> {
+             this.drop(itemStack);
+             Dolphin.this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
++            });
++            // Weft end - lane
+             return true;
+         }
+     }

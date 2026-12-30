@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/TrapDoorBlock.java
++++ b/net/minecraft/world/level/block/TrapDoorBlock.java
+@@ -146,6 +_,7 @@
+                     // Paper end - break redstone on trapdoors early
+                     state = state.setValue(OPEN, signal);
+                     this.playSound(null, level, pos, signal);
++                    if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - the same after the game event in it
+                 }
+ 
+                 level.setBlock(pos, state.setValue(POWERED, signal), Block.UPDATE_CLIENTS);

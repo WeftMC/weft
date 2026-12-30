@@ -125,6 +125,19 @@
          @Override
          public boolean canUse() {
              if ((this.panda.isBaby() || this.panda.isPlayful()) && this.panda.onGround()) {
+@@ -1097,8 +_,12 @@
+         public void stop() {
+             ItemStack itemStack = Panda.this.getItemBySlot(EquipmentSlot.MAINHAND);
+             if (!itemStack.isEmpty()) {
++                // Weft start - lane - it is in the world before it has left its hand: nobody else may kill the panda in between
++                weft.lane.Steps.drop(Panda.this, EquipmentSlot.MAINHAND, itemStack, () -> {
+                 Panda.this.spawnAtLocation(getServerLevel(Panda.this.level()), itemStack);
+                 Panda.this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
++                });
++                // Weft end - lane
+                 int waitSeconds = Panda.this.isLazy() ? Panda.this.random.nextInt(50) + 10 : Panda.this.random.nextInt(150) + 10;
+                 this.cooldown = Panda.this.tickCount + waitSeconds * 20;
+             }
 @@ -1113,6 +_,16 @@
          public PandaSneezeGoal(final Panda panda) {
              this.panda = panda;

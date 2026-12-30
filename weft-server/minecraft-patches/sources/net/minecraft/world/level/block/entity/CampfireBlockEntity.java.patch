@@ -35,7 +35,7 @@
          final CampfireBlockEntity entity,
          final RecipeManager.CachedCheck<SingleRecipeInput, CampfireCookingRecipe> recipeCache
      ) {
-+        if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockCookEvent.getHandlerList()) && entity.weft$isDone()) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) cookTick(level, pos, state, entity, recipeCache); }); return; } // Weft - lane - what is cooked falls out after the event: nobody may have taken it meanwhile
++        if (weft.lane.Steps.isBreak(org.bukkit.event.block.BlockCookEvent.getHandlerList()) && entity.weft$isDone()) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) cookTick(level, pos, state, entity, recipeCache); }); return; } // Weft - lane - what is cooked falls out after the event: nobody may have taken it meanwhile
          boolean changed = false;
  
          for (int slot = 0; slot < entity.items.size(); slot++) {
