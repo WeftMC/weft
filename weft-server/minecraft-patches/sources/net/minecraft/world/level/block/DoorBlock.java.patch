@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/DoorBlock.java
 +++ b/net/minecraft/world/level/block/DoorBlock.java
-@@ -234,6 +_,7 @@
+@@ -234,12 +_,14 @@
          if (oldPower == 0 ^ power == 0) {
              org.bukkit.event.block.BlockRedstoneEvent event = new org.bukkit.event.block.BlockRedstoneEvent(bukkitBlock, oldPower, power);
              event.callEvent();
@@ -8,3 +8,10 @@
  
              boolean flag = event.getNewCurrent() > 0;
              // CraftBukkit end
+             if (flag != state.getValue(OPEN)) {
+                 this.playSound(null, level, pos, flag);
+                 level.gameEvent(null, flag ? GameEvent.BLOCK_OPEN : GameEvent.BLOCK_CLOSE, pos);
++                if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - the same after this event
+             }
+ 
+             level.setBlock(pos, state.setValue(POWERED, flag).setValue(OPEN, flag), Block.UPDATE_CLIENTS);

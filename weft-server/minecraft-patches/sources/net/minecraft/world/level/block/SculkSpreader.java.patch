@@ -19,7 +19,7 @@
          return this.cursors;
      }
  
-@@ -141,11 +_,27 @@
+@@ -141,16 +_,33 @@
              }
              // CraftBukkit end
              this.cursors.add(cursor);
@@ -47,3 +47,18 @@
              List<SculkSpreader.ChargeCursor> list = new ArrayList<>();
              Map<BlockPos, SculkSpreader.ChargeCursor> map = new HashMap<>();
              Object2IntMap<BlockPos> map1 = new Object2IntOpenHashMap<>();
+ 
+-            for (SculkSpreader.ChargeCursor chargeCursor : this.cursors) {
++            final List<SculkSpreader.ChargeCursor> weft$all = weft.lane.Lane.isCall() ? new ArrayList<>(this.cursors) : this.cursors; // Weft - lane - who dies beside it while the area waits in here gives it a new one
++            for (SculkSpreader.ChargeCursor chargeCursor : weft$all) { // Weft - lane
+                 if (!chargeCursor.isPosUnreasonable(pos)) {
+                     chargeCursor.update(level, pos, random, this, shouldConvertBlocks);
+                     if (chargeCursor.charge <= 0) {
+@@ -186,6 +_,7 @@
+                 }
+             }
+ 
++            if (weft$all != this.cursors) for (int i = weft$all.size(); i < this.cursors.size(); ++i) list.add(this.cursors.get(i)); // Weft - lane
+             this.cursors = list;
+         }
+     }

@@ -26,7 +26,7 @@
          if (!flag1) {
              return flag;
          }
-+        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityExplodeEvent.getHandlerList())) return weft.lane.Lane.ask(() -> !this.isRemoved() && this.checkWalls(level, box)); // Weft - lane - nothing has happened so far: nobody else may take the blocks between the event and their end
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityExplodeEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())) return weft.lane.Lane.ask(() -> !this.isRemoved() && this.checkWalls(level, box)); // Weft - lane - nothing has happened so far: nobody else may take the blocks between the event and their end
  
          org.bukkit.event.entity.EntityExplodeEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callEntityExplodeEvent(this, destroyedBlocks, 0F, this.explosionSource.getBlockInteraction());
          if (event.isCancelled()) {

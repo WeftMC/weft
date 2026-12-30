@@ -49,6 +49,14 @@
          @Override
          public boolean canUse() {
              return this.enderman.getCarriedBlock() != null
+@@ -484,6 +_,7 @@
+ 
+         @Override
+         public void tick() {
++            if (this.enderman.getCarriedBlock() != null && weft.lane.Steps.isChange(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.enderman.isAlive()) this.tick(); }); return; } // Weft - lane - its hands are empty only after the block is there: if it died in between, it would drop it too
+             RandomSource random = this.enderman.getRandom();
+             Level level = this.enderman.level();
+             int floor = Mth.floor(this.enderman.getX() - 1.0 + random.nextDouble() * 2.0);
 @@ -499,6 +_,14 @@
                  carriedBlock = Block.updateFromNeighbourShapes(carriedBlock, this.enderman.level(), blockPos);
                  if (this.canPlaceBlock(level, blockPos, carriedBlock, blockState, blockState1, blockPos1)) {
@@ -89,9 +97,22 @@
          @Override
          public boolean canUse() {
              return this.enderman.getCarriedBlock() == null
-@@ -646,6 +_,14 @@
+@@ -645,7 +_,27 @@
+             BlockHitResult blockHitResult = level.clip(new ClipContext(vec3, vec31, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this.enderman));
              boolean flag = blockHitResult.getBlockPos().equals(blockPos);
              if (blockState.is(BlockTags.ENDERMAN_HOLDABLE) && flag) {
++            // Weft start - lane - the block has gone before the enderman has it: if it died in between, the block would be lost
++                if (weft.lane.Steps.isChange(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) {
++                    weft.lane.Lane.call(() -> { if (this.enderman.isAlive() && level.getBlockState(blockPos) == blockState) this.weft$take(level, blockPos, blockState); });
++                } else {
++                    this.weft$take(level, blockPos, blockState);
++                }
++            }
++        }
++
++        private void weft$take(final Level level, final BlockPos blockPos, final BlockState blockState) {
++            {
++            // Weft end - lane
                  if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(this.enderman, blockPos, blockState.getFluidState().createLegacyBlock())) { // CraftBukkit - Place event // Paper - fix wrong block state
 +                // Weft start - areas - another one of the crowd may have taken it since this one has looked: the block would be there twice
 +                if (weft.area.Areas.isAsking()) {

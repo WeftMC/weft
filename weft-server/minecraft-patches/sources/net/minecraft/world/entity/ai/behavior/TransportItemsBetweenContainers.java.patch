@@ -13,3 +13,19 @@
          AABB targetSearchArea = this.getTargetSearchArea(mob);
          Set<GlobalPos> visitedPositions = getVisitedPositions(mob);
          Set<GlobalPos> unreachablePositions = getUnreachablePositions(mob);
+@@ -513,6 +_,7 @@
+     }
+ 
+     private void pickUpItems(PathfinderMob mob, Container container) {
++        if (weft.lane.Steps.isMeasured(container, container)) { weft.lane.Lane.call(() -> { if (mob.isAlive() && !isContainerRemoved(container)) this.pickUpItems(mob, container); }); return; } // Weft - lane - a comparator beside the chest is told in the middle: the items would be nowhere, and lost if somebody else kills it
+         mob.setItemSlot(EquipmentSlot.MAINHAND, pickupItemFromContainer(container));
+         mob.setGuaranteedDrop(EquipmentSlot.MAINHAND);
+         container.setChanged();
+@@ -520,6 +_,7 @@
+     }
+ 
+     private void putDownItem(PathfinderMob mob, Container container) {
++        if (weft.lane.Steps.isMeasured(container, container)) { weft.lane.Lane.call(() -> { if (mob.isAlive() && !isContainerRemoved(container)) this.putDownItem(mob, container); }); return; } // Weft - lane - the same: the items would be in the chest and in its hand
+         ItemStack itemStack = addItemsToContainer(mob, container);
+         container.setChanged();
+         mob.setItemSlot(EquipmentSlot.MAINHAND, itemStack);

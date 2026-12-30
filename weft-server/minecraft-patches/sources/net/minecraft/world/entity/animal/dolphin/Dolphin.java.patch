@@ -41,3 +41,29 @@
              }
          }
      }
+@@ -544,8 +_,12 @@
+         public void stop() {
+             ItemStack itemBySlot = Dolphin.this.getItemBySlot(EquipmentSlot.MAINHAND);
+             if (!itemBySlot.isEmpty()) {
++                // Weft start - lane - it is in the world before it has left its mouth: nobody else may kill the dolphin in between
++                weft.lane.Steps.drop(Dolphin.this, EquipmentSlot.MAINHAND, itemBySlot, () -> {
+                 this.drop(itemBySlot);
+                 Dolphin.this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
++                });
++                // Weft end - lane
+                 this.cooldown = Dolphin.this.tickCount + Dolphin.this.random.nextInt(100);
+             }
+         }
+@@ -556,8 +_,12 @@
+                 .getEntitiesOfClass(ItemEntity.class, Dolphin.this.getBoundingBox().inflate(8.0, 8.0, 8.0), Dolphin.ALLOWED_ITEMS);
+             ItemStack itemBySlot = Dolphin.this.getItemBySlot(EquipmentSlot.MAINHAND);
+             if (!itemBySlot.isEmpty()) {
++                // Weft start - lane - it is in the world before it has left its mouth: nobody else may kill the dolphin in between
++                weft.lane.Steps.drop(Dolphin.this, EquipmentSlot.MAINHAND, itemBySlot, () -> {
+                 this.drop(itemBySlot);
+                 Dolphin.this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
++                });
++                // Weft end - lane
+             } else if (!entitiesOfClass.isEmpty()) {
+                 Dolphin.this.getNavigation().moveTo(entitiesOfClass.get(0), 1.2F);
+             }

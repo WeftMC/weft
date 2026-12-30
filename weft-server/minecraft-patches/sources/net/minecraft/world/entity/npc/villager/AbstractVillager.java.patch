@@ -16,3 +16,11 @@
              MerchantOffers offers = this.getOffers();
              if (!offers.isEmpty()) {
                  output.store("Offers", MerchantOffers.CODEC, offers);
+@@ -246,6 +_,7 @@
+     protected abstract void updateTrades(ServerLevel level);
+ 
+     protected void addOffersFromItemListings(ServerLevel level, MerchantOffers givenMerchantOffers, VillagerTrades.ItemListing[] newTrades, int maxNumbers) {
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.VillagerAcquireTradeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.addOffersFromItemListings(level, givenMerchantOffers, newTrades, maxNumbers); }); return; } // Weft - lane - a listener for somebody else would find half of them
+         ArrayList<VillagerTrades.ItemListing> list = Lists.newArrayList(newTrades);
+         int i = 0;
+ 

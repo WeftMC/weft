@@ -8,3 +8,11 @@
                  }
                  // CraftBukkit end
                  // Paper start - break redstone on trapdoors early
+@@ -161,6 +_,7 @@
+                     // Paper end - break redstone on trapdoors early
+                     state = state.setValue(OPEN, hasNeighborSignal);
+                     this.playSound(null, level, pos, hasNeighborSignal);
++                    if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - the same after the game event in it
+                 }
+ 
+                 level.setBlock(pos, state.setValue(POWERED, hasNeighborSignal), Block.UPDATE_CLIENTS);

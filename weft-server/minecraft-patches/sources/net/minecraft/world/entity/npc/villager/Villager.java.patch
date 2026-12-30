@@ -8,6 +8,22 @@
          this.registerBrainGoals(this.getBrain());
      }
  
+@@ -418,6 +_,7 @@
+     }
+ 
+     public void restock() {
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.VillagerReplenishTradeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.restock(); }); return; } // Weft - lane - nobody else may give it other trades while they are gone through
+         this.updateDemand();
+ 
+         for (MerchantOffer merchantOffer : this.getOffers()) {
+@@ -481,6 +_,7 @@
+     private void catchUpDemand() {
+         int i = 2 - this.numberOfRestocksToday;
+         if (i > 0) {
++            if (weft.lane.Steps.isStep(org.bukkit.event.entity.VillagerReplenishTradeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.catchUpDemand(); }); return; } // Weft - lane - as in restock
+             for (MerchantOffer merchantOffer : this.getOffers()) {
+                 // CraftBukkit start
+                 org.bukkit.event.entity.VillagerReplenishTradeEvent event = new org.bukkit.event.entity.VillagerReplenishTradeEvent((org.bukkit.entity.Villager) this.getBukkitEntity(), merchantOffer.asBukkit());
 @@ -666,7 +_,7 @@
              Optional<NearestVisibleLivingEntities> memory = this.brain.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
              if (!memory.isEmpty()) {

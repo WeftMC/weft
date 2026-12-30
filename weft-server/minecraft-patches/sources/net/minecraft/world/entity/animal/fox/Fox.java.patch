@@ -52,7 +52,12 @@
          @Override
          protected boolean isValidTarget(LevelReader level, BlockPos pos) {
              BlockState blockState = level.getBlockState(pos);
-@@ -991,6 +_,21 @@
+@@ -987,10 +_,26 @@
+         }
+ 
+         private void pickGlowBerry(BlockState state) {
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) { weft.lane.Steps.atBlock(Fox.this.level(), this.blockPos, state.getBlock(), () -> { final BlockState now = Fox.this.level().getBlockState(this.blockPos); if (CaveVines.hasGlowBerries(now)) this.pickGlowBerry(now); return true; }); return; } // Weft - lane - as in pickSweetBerries: the berries fall before the vine is empty
+             CaveVines.use(Fox.this, state, Fox.this.level(), this.blockPos);
          }
  
          private void pickSweetBerries(BlockState state) {

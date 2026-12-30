@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
-@@ -137,6 +_,22 @@
+@@ -137,9 +_,26 @@
          this.items = items;
      }
  
@@ -23,11 +23,31 @@
      public static void serverTick(Level level, BlockPos pos, BlockState state, BrewingStandBlockEntity blockEntity) {
          ItemStack itemStack = blockEntity.items.get(4);
          if (blockEntity.fuel <= 0 && itemStack.is(ItemTags.BREWING_FUEL)) {
++            if (weft.lane.Steps.isStep(org.bukkit.event.inventory.BrewingStandFuelEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!blockEntity.isRemoved()) serverTick(level, pos, level.getBlockState(pos), blockEntity); }); return; } // Weft - lane - the powder is taken away after the event
+             // CraftBukkit start
+             org.bukkit.event.inventory.BrewingStandFuelEvent event = new org.bukkit.event.inventory.BrewingStandFuelEvent(
+                 org.bukkit.craftbukkit.block.CraftBlock.at(level, pos),
+@@ -161,6 +_,7 @@
+         boolean isBrewable = isBrewable(level.potionBrewing(), blockEntity.items);
+         boolean flag = blockEntity.brewTime > 0;
+         ItemStack itemStack1 = blockEntity.items.get(3);
++        if (!flag && isBrewable && blockEntity.fuel > 0 && weft.lane.Steps.isStep(org.bukkit.event.block.BrewingStartEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!blockEntity.isRemoved()) serverTick(level, pos, level.getBlockState(pos), blockEntity); }); return; } // Weft - lane - the stand is written after the event
+         if (flag) {
+             blockEntity.brewTime--;
+             boolean flag1 = blockEntity.brewTime == 0;
+@@ -197,6 +_,7 @@
+                 blockState = blockState.setValue(BrewingStandBlock.HAS_BOTTLE[i], potionBits[i]);
+             }
+ 
++            if (weft.lane.Lane.isCall() && blockEntity.isRemoved()) return; // Weft - lane - somebody else has taken the stand while the area waited: it would be written back
+             level.setBlock(pos, blockState, Block.UPDATE_CLIENTS);
+         }
+     }
 @@ -232,6 +_,7 @@
      }
  
      private static void doBrew(Level level, BlockPos pos, NonNullList<ItemStack> items, BrewingStandBlockEntity brewingStandBlockEntity) { // CraftBukkit
-+        if (weft.lane.Steps.isStep(org.bukkit.event.inventory.BrewEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!brewingStandBlockEntity.isRemoved()) doBrew(level, pos, brewingStandBlockEntity.items, brewingStandBlockEntity); }); return; } // Weft - lane
++        if (weft.lane.Steps.isBreak(org.bukkit.event.inventory.BrewEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!brewingStandBlockEntity.isRemoved()) doBrew(level, pos, brewingStandBlockEntity.items, brewingStandBlockEntity); }); return; } // Weft - lane
          ItemStack itemStack = items.get(3);
          PotionBrewing potionBrewing = level.potionBrewing();
  

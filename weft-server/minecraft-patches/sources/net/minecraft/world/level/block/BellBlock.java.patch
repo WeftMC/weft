@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/BellBlock.java
++++ b/net/minecraft/world/level/block/BellBlock.java
+@@ -74,6 +_,7 @@
+             if (hasNeighborSignal) {
+                 this.attemptToRing(level, pos, null);
+             }
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+ 
+             level.setBlock(pos, state.setValue(POWERED, hasNeighborSignal), Block.UPDATE_ALL);
+         }

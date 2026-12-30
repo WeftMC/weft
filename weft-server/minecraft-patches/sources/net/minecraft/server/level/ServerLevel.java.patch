@@ -830,6 +830,14 @@
              if (captureDrops != null && entity instanceof net.minecraft.world.entity.item.ItemEntity) {
                  captureDrops.add((net.minecraft.world.entity.item.ItemEntity) entity);
                  return true;
+@@ -1625,6 +_,7 @@
+             }
+             // CraftBukkit end
+ 
++            if (weft.lane.Steps.isStep(com.destroystokyo.paper.event.entity.EntityAddToWorldEvent.getHandlerList())) return weft.lane.Lane.ask(() -> this.moonrise$getEntityLookup().addNewEntity(entity)); // Weft - lane - who is in the middle of coming into the world can neither be removed nor moved: listeners for others would find it so
+             return this.moonrise$getEntityLookup().addNewEntity(entity); // Paper - rewrite chunk system
+         }
+     }
 @@ -1701,6 +_,19 @@
                  .callEvent();
          }

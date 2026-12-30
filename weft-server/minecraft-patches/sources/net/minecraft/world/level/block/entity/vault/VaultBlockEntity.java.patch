@@ -21,3 +21,11 @@
      public @Nullable VaultServerData getServerData() {
          return this.level != null && !this.level.isClientSide() ? this.serverData : null;
      }
+@@ -276,6 +_,7 @@
+         }
+ 
+         static void setVaultState(ServerLevel level, BlockPos pos, BlockState oldState, BlockState newState, VaultConfig config, VaultSharedData sharedData, @Nullable Player associatedPlayer) {
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(oldState.getBlock())) return; // Weft - lane - the area has waited for VaultDisplayItemEvent
+             VaultState vaultState = oldState.getValue(VaultBlock.STATE); final VaultState oldVaultState = vaultState;
+             VaultState vaultState1 = newState.getValue(VaultBlock.STATE); final VaultState newVaultState = vaultState1;
+             org.bukkit.entity.Player apiAssociatedPlayer = null;

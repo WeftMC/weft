@@ -4,7 +4,7 @@
      }
  
      private void turnToStatue(ServerLevel level) {
-+        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved() && level.getBlockState(this.blockPosition()).isAir()) this.turnToStatue(level); }); return; } // Weft - lane - the statue is there before the golem has gone: somebody else could have both
++        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList()) || weft.lane.Steps.isChange()) { weft.lane.Lane.call(() -> { if (this.isAlive() && level.getBlockState(this.blockPosition()).isAir()) this.turnToStatue(level); }); return; } // Weft - lane - the statue is there before the golem has gone: somebody else could have both
          BlockPos blockPos = this.blockPosition();
          // Paper start - call EntityChangeBlockEvent
          //level.setBlock(

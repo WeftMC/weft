@@ -128,6 +128,7 @@ class NoiseStepTest {
 
     @SuppressWarnings("unchecked")
     private static void sameChunks(final ResourceKey<NoiseGeneratorSettings> world, final Function<ChunkPos, Beardifier> structures) throws ReflectiveOperationException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(weft.worldgen.compile.CompiledStep.SWITCH.on()); // else there is no step of its own to compare
         final Holder<NoiseGeneratorSettings> holder = registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(world);
         final NoiseGeneratorSettings settings = holder.value();
         final RandomState mine = RandomState.create(settings, registries.lookupOrThrow(Registries.NOISE), 42L);

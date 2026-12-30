@@ -1,5 +1,32 @@
 --- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+@@ -176,6 +_,7 @@
+                 return false;
+             }
+ 
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return true; // Weft - lane - neighbours were told, and somebody else has taken the piston meanwhile
+             level.setBlock(pos, blockState, Block.UPDATE_ALL | Block.UPDATE_MOVE_BY_PISTON);
+             level.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.5F, level.random.nextFloat() * 0.25F + 0.6F);
+             level.gameEvent(GameEvent.BLOCK_ACTIVATE, pos, GameEvent.Context.of(blockState));
+@@ -183,8 +_,10 @@
+             BlockEntity blockEntity = level.getBlockEntity(pos.relative(direction));
+             if (blockEntity instanceof PistonMovingBlockEntity) {
+                 ((PistonMovingBlockEntity)blockEntity).finalTick();
++                if (weft.lane.Lane.isCall() && level.getBlockState(pos) != state) return false; // Weft - lane - neighbours were told, and somebody else has taken the piston meanwhile: it would be written back
+             }
+ 
++            final BlockState weft$head = level.getBlockState(pos.relative(direction)); // Weft - lane
+             BlockState blockState1 = Blocks.MOVING_PISTON
+                 .defaultBlockState()
+                 .setValue(MovingPistonBlock.FACING, direction)
+@@ -230,6 +_,7 @@
+                             }
+                         }
+                         // Paper end - Fix sticky pistons and BlockPistonRetractEvent
++                        if (weft.lane.Lane.isCall() && level.getBlockState(pos.relative(direction)) != weft$head) ((ServerLevel) level).getChunkSource().blockChanged(pos.relative(direction)); else // Weft - lane - somebody else has put something in the place of the head while the area waited: it stays
+                         level.removeBlock(pos.relative(direction), false);
+                     } else {
+                         this.moveBlocks(level, pos, direction, false);
 @@ -286,8 +_,44 @@
          }
      }
@@ -58,7 +85,7 @@
                  for (BlockPos brokenPos : broken) {
                      level.sendBlockUpdated(brokenPos, Blocks.AIR.defaultBlockState(), level.getBlockState(brokenPos), Block.UPDATE_ALL);
                  }
-@@ -349,12 +_,18 @@
+@@ -349,12 +_,19 @@
                      movedPos = movedPos.relative(direction);
                      level.sendBlockUpdated(movedPos, Blocks.AIR.defaultBlockState(), level.getBlockState(movedPos), Block.UPDATE_ALL);
                  }
@@ -67,6 +94,7 @@
              }
              // CraftBukkit end
  
++            final BlockState weft$base = level.getBlockState(pos); // Weft - lane
              for (int i1 = toDestroy.size() - 1; i1 >= 0; i1--) {
                  BlockPos blockPos2 = toDestroy.get(i1);
 +                // Weft start - lane - nobody else may break it once more between its item and its end
@@ -78,3 +106,11 @@
                  BlockState blockState1 = level.getBlockState(blockPos2);
                  BlockEntity blockEntity = blockState1.hasBlockEntity() ? level.getBlockEntity(blockPos2) : null;
                  dropResources(blockState1, level, blockPos2, blockEntity, pos); // Paper - Add BlockBreakBlockEvent
+@@ -367,6 +_,7 @@
+                 blockStates[i++] = blockState1;
+             }
+ 
++            if (!toDestroy.isEmpty() && weft.lane.Lane.isCall() && level.getBlockState(pos) != weft$base) return false; // Weft - lane - somebody else has taken the piston while the area waited: it would be written back
+             for (int i1 = toPush.size() - 1; i1 >= 0; i1--) {
+                 // Paper start - fix a variety of piston desync dupes
+                 boolean allowDesync = io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.allowPistonDuplication;
