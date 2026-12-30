@@ -88,7 +88,7 @@ The row with doors and trap doors counts items. The numbers before were made wit
 
 On Paper 26.2 and with `one-thread=true` it was 0 each time. The last row cannot happen there at all: nobody comes between.
 
-The same test with other things showed no fault, neither in `26.2-build.1` nor now: ice that melts, bells, furnaces, saplings, campfires, dispensers, eggs, TNT, crafters, hoppers, composters, bookshelves, endermen, copper golems, turtles, water, cactus, silverfish, pistons that are taken away, and leaves that decay under a block that was put there. In jukeboxes that a hopper fills there was 1 record too many of 29,820 with `26.2-build.1` and none of 30,255 now. A copper golem that is dying can still become a statue: 407 of 3,828, on Paper 155 of 1,690.
+The same test with other things showed no fault, neither in `26.2-build.1` nor now: ice that melts, bells, furnaces, saplings, campfires, dispensers, eggs, TNT, crafters, hoppers, bookshelves, endermen, copper golems, turtles, water, cactus, silverfish, pistons that are taken away, and leaves that decay under a block that was put there. Composters showed one only with settings that make every event wait: 46 bone meal too many of 55,134 with `26.2-build.1`, now 0 of 55,180. In jukeboxes that a hopper fills there was 1 record too many of 29,820 with `26.2-build.1` and none of 30,255 now. A copper golem that is dying can still become a statue: 407 of 3,828, on Paper 155 of 1,690.
 
 In a wider test a plugin hears almost every event, and in the middle of it takes blocks and items away or puts others there, somewhere else, with nearly every kind of block and thing of the game that does something by itself:
 
