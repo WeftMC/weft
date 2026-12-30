@@ -336,6 +336,9 @@ public final class Steps {
      * is left to do: it has fallen already.
      */
     public static void drop(final LivingEntity mob, final net.minecraft.world.entity.EquipmentSlot hand, final ItemStack held, final Runnable step) {
+        if (Lane.isCall() && mob.isRemoved()) { // earlier in the same turn, while it looked for a way: whoever has taken it out of the world has what it held
+            return;
+        }
         if (!isBreak(org.bukkit.event.entity.EntityDropItemEvent.getHandlerList())) {
             step.run();
             return;

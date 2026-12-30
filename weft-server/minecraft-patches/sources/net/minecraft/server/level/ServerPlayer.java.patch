@@ -265,7 +265,7 @@
 +        // Weft start - lane
 +        final int weftDeaths = this.weft$deaths; // a listener for somebody else can kill him while he waits: once is enough
 +        if (weft.area.Here.onAreaThread() && weft.team.Team.isRunning()) { weft.team.Team.alone(() -> { if (this.weft$deaths == weftDeaths) this.die(damageSource); }); return; } // Weft - team
-+        if (weft.lane.Steps.isStep(org.bukkit.event.entity.PlayerDeathEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.weft$deaths == weftDeaths) this.die(damageSource); }); return; }
++        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.PlayerDeathEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.weft$deaths == weftDeaths) this.die(damageSource); }); return; } // what he had is in the world before he has let go of it
 +        if (weft.lane.Lane.isInListeners()) weft.team.Team.restBeside(); // Weft - team - as above, if the whole hit is done for him
 +        ++this.weft$deaths;
 +        // Weft end - lane

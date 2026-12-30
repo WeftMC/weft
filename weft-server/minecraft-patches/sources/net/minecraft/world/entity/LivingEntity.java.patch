@@ -488,7 +488,7 @@
      }
  
      public void die(DamageSource damageSource) {
-+        if (!this.isRemoved() && !this.dead && weft.lane.Steps.isStep(org.bukkit.event.entity.EntityDeathEvent.getHandlerList())) { weft.lane.Lane.call(() -> this.weft$die(damageSource)); return; } // Weft - lane - not die: what a subclass does in front of this has happened
++        if (!this.isRemoved() && !this.dead && weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityDeathEvent.getHandlerList(), org.bukkit.event.entity.EntityDropItemEvent.getHandlerList())) { weft.lane.Lane.call(() -> this.weft$die(damageSource)); return; } // Weft - lane - not die: what a subclass does in front of this has happened. What it held and wore is in the world before it has let go of it: nobody else may take it in between
 +        this.weft$die(damageSource); // Weft - lane
 +    }
 +
