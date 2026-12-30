@@ -19,7 +19,7 @@ VERSIONS = [  # Minecraft, state ('' when it is no longer a beta), Java, tag of 
     ('26.2', 'Beta', 'Java 25', '26.2-build.2'),
     ('1.21.11', 'Beta', 'Java 21', '1.21.11-build.2'),
     ('1.21.4', 'Beta', 'Java 21', '1.21.4-build.8'),
-    ('1.20.1', 'Beta', 'Java 17 or newer', '1.20.1-build.6'),
+    ('1.20.1', 'Beta', 'Java 17 or newer', '1.20.1-build.7'),
 ]
 NEXT = []  # in the making
 
