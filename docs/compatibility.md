@@ -39,7 +39,7 @@ On a Mac with 18 processors and Java 25. Weft ran with several threads and its d
 
 **Scripts beside Paper:** four clients go through a fixed fight with these plugins and scripts and fixed dice, Skript 2.17.2 with Weft's faster ways against Paper. The 856 lines about what the clients got were the same, and so were 33,536 variables of the scripts. Of 415 lines that the scripts wrote, 407 were the same, and in 8 the parts of an item's text stand in another order. That order is another one after each start of Paper too.
 
-**Items and blocks that a plugin takes in just the wrong moment.** Test plugins do that all the time, in places far from the one where the server is at work. This is where several threads could go wrong. "Before" is what went wrong in builds without the repairs, none of which was ever released:
+**Items and blocks that a plugin takes in just the wrong moment.** Test plugins do that all the time, in places far from the one where the server is at work. This is where several threads could go wrong. "Before" is what went wrong without the repairs. The release for 26.3 that is out now (build 2) does not have all of them yet:
 
 | What | Before | Now |
 |---|---|---|
@@ -97,6 +97,7 @@ With builds of 29 December: everything else, so how often mobs appear and how fa
 - **Worlds of versions before 26.3**, data packs with worlds of their own, and plugins that make land.
 - **Plugins** that are not in the list below.
 - **Repairs found by reading the code only.** No test has shown these faults, before or after: End crystals and carts with TNT that are hit twice, falling blocks that land in one place in the same tick, two farmers at one plant, two children from one pair, eggs of turtles, statues of copper golems, blocks with silverfish in them, slimes that fall apart, pistons that somebody takes away while they go back, trial spawners, vaults and creaking hearts that somebody takes away in just the wrong moment.
+- **Plugins that listen to TradeResultUpdateEvent** with several tick threads: only the code was read.
 
 ## Skript on 26.4.1
 
@@ -146,6 +147,8 @@ Citizens 2.0.37 could not be tried: it wants to download libraries when it start
 - **Found by reading the code, never seen:** if a plugin writes its own data onto an entity in another place in the very moment in which that entity is saved, this one autosave can leave the entity out. The next save has it. And an arrow, sand or TNT that flies more than about 190 blocks in one step into land that is taken out of the memory in the same moment can be lost.
 - **On Paper 26.4.1 as well:** a client can show one item too many or too few for a moment when a throw and a packet about that slot cross. And if a script heals a dead player before he respawns, he cannot move until he dies again.
 - **Seen with 26.3, not explained:** in runs of many hours trial spawners in the End made more mobs than on Paper. With 26.4.1 only short runs were counted, and they were as on Paper.
+- **Seen once, not explained:** a test plugin placed blocks beside sticky pistons while the server was at work there. In about 12 million rounds one block was there twice. The same run repeated did not show it again, and Paper did not show it in 2.8 million rounds.
+- **A dolphin that a plugin removes** in the middle of its tick can still drop what it carries. Seen once. Nothing doubles.
 
 ## What plugins can notice
 

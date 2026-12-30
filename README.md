@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b>This is a beta.</b> Tested with bots only, not yet with many real players. Back up your worlds first.
+  <b>This is a beta.</b> Tested with bots only, not yet with real players. Back up your worlds first.
 </p>
 
 <p align="center">
