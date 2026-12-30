@@ -18,7 +18,143 @@ There are three kinds of optimizations.
 
 If even the random numbers have to match Paper, use Paper's code with `-Dweft.all=false`. With this setting, 910 comparisons in the same scenes were all identical too.
 
-## Changed since build 6
+## Changed since build 7
+
+Build 8 is build 7 with more repairs, and it sends fewer packets about things that lie still. The repair of the lost chests in build 7 is in it. There are no new settings.
+
+Nearly all of these faults need several tick threads and a plugin that changes blocks, items or mobs far away in just the moment in which something happens elsewhere. "By reading" means: we found the gap in the code and have not seen it happen with this version.
+
+### What comes back or is there twice
+
+Several threads compute the tick, but events are told one after the other on the main thread. The thread of an area waits for that. If a plugin changed something of that area while it waited, build 7 could write back in some places what it had read before. Now every such place looks again after the wait, or the main thread does the whole step.
+
+A test plugin aims at just these moments, in 24 or 60 places at once and without a break. Its numbers say what can happen, not how often it happens on a server. Paper ran the same test with a third of the places. With `one-thread=true` build 7 ran the same as Paper, except the two lines with an item sorter and a bookshelf, and did nothing wrong.
+
+| What a plugin did while the area waited | Build 7 | This build | Paper |
+|---|---|---|---|
+| Took a door away: it stood there again | 50 of 9,305 | 0 of 9,233 | 0 of 3,730 |
+| The same with a trap door | 59 of 9,251 | 0 of 9,234 | 0 of 3,652 |
+| The same with a bell | 78 of 9,194 | 0 of 9,151 | 0 of 3,598 |
+| The same with a furnace | 151 of 11,645 | 0 of 11,565 | 0 of 4,533 |
+| Broke a dispenser that placed a shulker box: the box was there twice, with what was in it | 4,350 of 4,351 | 0 of 3,641 | - |
+| Broke a dispenser that threw items: too many | 126 of 4,209,984 | 0 of 4,214,720 | 0 of 1,673,728 |
+| Took items from hoppers and from droppers that fill something: too many | 203 of 10,453,424 | 0 of 10,417,440 | 0 of 4,195,136 |
+| Broke or emptied a chest, hopper, barrel or dropper of an item sorter with comparators: items too many or too few | 6,519 of 35,813 | 0 of 20,610 | 0 of 3,774 |
+| Broke a hopper that fills a chiseled bookshelf or a jukebox: the item twice | 2,763 of 9,433 | 0 in 57,635 moves | 1,404 of 3,792, see below |
+| Took away the chest that a crafter fills: planks lost | 4 of 1,905,404 | 0 of 1,905,408 | 0 of 753,408 |
+| Took items that go into composters and bookshelves with a book: too many | 9 of 8,875,392 | 0 of 8,877,888 | 0 of 3,440,320 |
+| Broke a full composter while a villager emptied it: it came back | 4,933 of 4,933 | 0 of 1,684 | - |
+| Took blaze powder out of a brewing stand: too much | 11 of 1,065,472 | 0 of 1,063,616 | 0 of 424,000 |
+| Took dragon's breath out of a brewing stand while it brewed: it came back | 4,927 of 4,927 | 0 of 3,610 | - |
+| Took meat from a campfire: too much | 42 of 953,088 | 0 of 953,088 | 0 of 377,088 |
+| Broke ore that the TNT of a player just blew up: dropped twice | 16,380 of 16,380 | 0 of 16,594 | - |
+| Put a block where a tree was growing: written over | 29 of 3,235 | 0 of 3,235 | 0 of 1,253 |
+| Put a block where a nether portal was lit: written over | 216 of 6,345 | 0 of 6,233 | 0 of 2,509 |
+| Killed a zombie that turned into a drowned: it dropped its loot and turned all the same | 146 of 4,184 | 0 of 4,155 | 0 of 1,588 |
+| Killed a bee on its way into the hive: dead, and in the hive too | 102 of 6,333 | 0 of 6,191 | 0 of 2,487 |
+| Killed an enderman that put its block down: block twice | 396 of 27,100 | 0 of 27,110 | 0 of 10,857 |
+| Killed an enderman in just the step in which it took or put a block: block twice or lost | 186 of 186 | 0 of 1,139 | - |
+| Killed an enderman that took a melon: the block was lost | 30 of 10,426 | 0 of 10,344 | 0 of 4,161 |
+| Killed a piglin that let gold fall: the gold was lost | 16,829 of 16,829 | 0 of 6,868 | - |
+| Gave a villager other trades while it filled up its own: an error, and 100 ticks on one thread | 38 of 38 | 0 of 224 | - |
+| Killed a mob beside a sculk catalyst that spread: an error, and 100 ticks on one thread | 158 of 158 | 0 of 4,446 | - |
+
+Where Paper has a dash, the test was not run on it. The hopper beside a bookshelf or a jukebox: on Paper nothing waits, but there a listener can break the hopper in the middle of its own move, and then the item is twice as well. Where both numbers are the same or nearly so, it went wrong every time the plugin hit that moment. By chance that is very rare.
+
+Two wide tests go over all of this without knowing where a fault could be. They put 316 kinds of blocks, and mobs, items and shots beside them, into land that the areas compute, listen to about 75 kinds of events, and whenever an area waits, they take, swap or kill what it is just working on:
+
+| | Acts in the first and in the second test | First test: blocks that came back or were written over | Second test: items, things and blocks taken, and there all the same, or twice |
+|---|---|---|---|
+| Build 7 | 36,574 and 44,456 | 1,227 | 47 |
+| This build, three runs of the first test and one of the second | 112,448 and 45,111 | 179 | 0 |
+| Paper | 31,911 and 11,922 | 54 | 0 |
+
+What is left is the same as on Paper, and as often: water and lava that flow back, turtle eggs, and a block that a sticky piston pulls away. In build 7 it was brewing stands, bells, furnaces, sculk, vaults and pistons, and what foxes, dolphins and dispensers held or threw. Along the way the tests found three gaps of which we had not known: what a fox drops when it dies, a campfire that a splash potion puts out, and trial spawners and fire beside a comparator or without ground. They are closed too.
+
+### Repaired, but never seen
+
+These gaps were found by reading the code. No test has shown the fault, neither before nor after the repair, so "0" proves little here:
+
+- **Tried with build 7 too, and nothing went wrong:** water that flows, blocks that the game destroys by itself (`BlockDestroyEvent`), ice that melts, dead mobs that are healed, spawn eggs and TNT from dispensers, crafters whose items are taken, bone meal from composters, brewing stands that begin to brew, turtles that lay eggs, pandas that let slime balls fall, and trades that a plugin gives to a villager in the moment in which it rises a level.
+- **No test aims at them:** blocks with silverfish in them, leaves that decay, TNT that is lit (`TNTPrimeEvent`), the upper half of a pitcher crop, dripstones that grow together, lightning rods, pressure plates on which several stand, a player who dies while somebody takes what he drops, and the wire of the redstone experiment.
+
+### Other repairs
+
+**Faults that could stop the server:**
+
+- **Very many new chunks in big groups.** Since build 7 as many chunks are unloaded as come. But if a plugin asked for thousands at once, waited, and asked again, build 7 noticed it only after about a minute. In a test with 15,000 new places at once, again and again, 135,659 chunks waited meanwhile, and 2.6 of 3 GB were in use. The server got through it, with less memory it might not. Now it is noticed at once: at most 22,521 chunks, on Paper 19,950.
+- **`save-all flush` that stood still** until the watchdog stopped the server. We saw it once, with beta 5. In a library that Paper uses too, a task could be overlooked until the next one came. In a test with that library alone, 59 of 10,102 tasks lay there for longer than a second, now none of 122,817. A server has never shown it again, neither before nor after the repair.
+
+**Items and players:**
+
+- **Whoever is killed or sent away while he picks something up** got the item all the same: it was gone with him, or he took it along to the lobby. In a test with about 130,000 items each, this happened 1,648 and 1,546 times, now never. A mob that dies in that moment takes nothing either.
+- **Whoever has been sent away while a hit waits** for the main thread is not hit any more, and an arrow that a plugin has taken away hits nobody.
+- **Marks on maps:** the mark of a player on a map could jump a step while he stood somewhere else.
+
+**Blocks,** besides those in the table:
+
+- **Pistons** that did not move, or went back without their block, because a plugin had changed one of their blocks meanwhile. In a test made for this, 204 of 1,920 did not extend and 302 came back without the block. Now none, as on Paper.
+- **By reading:** sand that lands on a block that has just been placed, two farmers at one plant, beehives, creaking hearts and trial spawners that came back after they had been taken, and an item that a hopper put into a composter that was gone.
+
+**Mobs,** besides those in the table:
+
+- **Two villagers with the same bed or workplace:** 52 of 546 beds and 24 of 346 workplaces in a test, now none, as on Paper.
+- **Several knots of a lead at one fence** after loading: 10 too many at 5,000 fences, now none.
+- **By reading:** two children from one pair, End crystals and carts with TNT that explode twice, and armor stands, slimes, frames, paintings, boats, carts and drowning zombies that drop or split twice.
+
+**Skript:**
+
+- **"A trigger of Skript stays as it is"** with an `ArrayIndexOutOfBoundsException` below it, in the log: the thread that turns scripts into Java code read a list while the server changed it, and that part of a script stayed slow until the next start. Now it reads again. Seen once, with 1.21.11. A test that changes a list all the time shows it.
+- **The cooldown of a command** whose variable has a local variable in its name, for example `cooldown storage: {cool::%{_x}%}`, gave a script the wrong elapsed and remaining time. Repaired for all 24 releases.
+
+**Fewer packets about things that lie still:**
+
+- **Why:** for three of four items that lie on the ground, Paper sends their speed twice a second although they do not move. And whenever a player comes near an entity, Paper sends its place again to everybody who sees it. In a big fight with thousands of items on the ground, this was most of what the server sent.
+- **What is new:** once an item has lain still for 3 to 6 seconds, its speed is sent only once every 3 seconds, together with its place. When somebody comes near an entity at rest, only he is told its place if the others have been sent exactly the same already.
+- **In numbers:** in a fight with 60 bots the server sent 107,348 and 116,824 packets per second instead of 215,015, with 160 bots 1.36 to 1.40 million instead of 3.46 million, about 59% less (one run of build 6, three runs of versions between build 7 and this one, on a Mac).
+- **What players see:** the same as before. The place of everything that lies still is still sent every 3 seconds, so a client that has it wrong is put right as before. If the ground below an item is taken away, the item is told of in the same tick and not up to a second later. Where a block has changed or somebody digs, everybody gets the place as on Paper for 3 seconds.
+- **Turning it off:** `-Dweft.tracker.lying=false` for the items and `-Dweft.tracker.newcomers=false` for those who come.
+
+**In the log:** an error of the same kind in every tick is written once a minute and not twenty times a second, and full network threads are reported every ten minutes.
+
+### Checked for build 8
+
+On a Mac that had other work too, with bots and with plugins made for these tests. These are not measurements of speed. Everything here ran with the code of this build.
+
+- **Weft's own tests:** 496, in four modes. 479 ran with the default settings, 470 with all comparisons switched on, 425 with one thread and 301 with everything off. None failed. Those that look at something which is switched off stand aside.
+- **The lost chests of build 6:** the test of build 7 again, which saves and unloads land all the time. Three runs, one on the slow cores only and one with all of Weft's own checks on: 0 of 1,050 chests wrong in the world files of each run, 0 of 23,352 chests and 0 of 11,676 armor stands gone when their land came back.
+- **A plugin that builds, fills chests, moves and removes things at random** in land that comes and goes, three runs, one on the slow cores only and one with all checks on: 14,777 blocks and values, 5,479 chests among them, were compared with the world files. Nothing was wrong.
+- **Bots in a town, spread over the world, in a fight, in the Nether and the End, dying, with maps, and with one thread:** seven runs of one to three minutes with 40 or 60 bots, 23 plugins and scripts, and all of Weft's own checks on. 7.51 billion comparisons with the original code, no difference, no error of Weft, and nobody was thrown out. In the run for the other worlds the bots stood in the Nether and the End, and the scenes were at work there.
+- **A fight with 40 bots for three minutes,** with 23 plugins, 169 scripts and all checks on: 204 kills, and the scripts had the right numbers for all 40 players. Of 138 marked items none was there twice. 8 got lost, all of them thrown with a full inventory while a script cancelled the throw, which Paper loses too. No plugin saw an event off the server thread.
+- **With `-Dweft.all=false`** 40 bots walked about as with the rest, without an error of Weft.
+- **Trades of villagers:** 8,700 villagers and 1,392 wandering traders were asked, and all of them had their trades. Plugins heard of 25,752 new ones, as many as on Paper. In two more runs, in which villagers come and go with their land, 441 of them were compared in the world files: nothing wrong, missing or double.
+- **What a plugin does in just the moment of something else:** 130,164 items for those who are sent away and 130,392 for those who are killed, 1,920 pistons in each direction, 546 beds, 346 workplaces, 1,600 knots, 14,400 falling blocks, 432 crystals and 432 carts. Nothing was there twice or got lost.
+- **Players at chests:** 16 bots open shulker boxes, move, take and throw away what is in them, are sent away and leave, while the land is saved and unloaded. All 81,920 marked things were there, once each, before the stop and after the next start, with this build, build 7 and Paper.
+- **The same world state as Paper:** 1,002 comparisons in 22 small scenes beside Paper build 232, all identical. As before, that is with one thread and with the optimizations of random ticks and spawning turned off.
+- **Worlds:** a new one and one of build 7 were opened, used, saved and opened again, a new one also with `one-thread=true` and with `-Dweft.all=false`. What was put into a chest and what was named was there after each start.
+- **The state of each class:** a list of all fields that several threads can reach, 20,931 places in 9,578 classes. None is without a rule.
+
+**With the state before the last repairs,** which are those of the table above, "Repaired, but never seen" and the line of Skript. Not repeated with this build, if it does not stand above:
+
+- **The lost chests of build 6:** the test of build 7 again, which saves and unloads land all the time. Six runs, two of them on the slow cores only and two with all of Weft's own checks on: 0 of 1,050 chests wrong in the world files of each run, 0 of 46,704 chests and 0 of 23,352 armor stands gone when their land came back. A state of this version without the repair of build 7 lost 46 in the same test. Trades of villagers as on Paper, 25,752 new ones.
+- **Weft's own tests:** 472 with the default settings, 463 with all comparisons switched on, 418 with one thread and 294 with everything off. None failed. Those that look at something which is switched off stand aside.
+- **Bots in a town, spread over the world, in a fight, in the Nether and the End, dying, with maps, and with one thread:** nine runs of one to three minutes with 40 or 60 bots, 23 plugins and scripts, and all of Weft's own checks on. 9.52 billion comparisons with the original code, no difference, no error of Weft, and nobody was thrown out. In a tenth run for the packets with 60 bots it was 2.35 billion, no difference.
+- **A fight with 100 bots for ten minutes,** with 23 plugins and 169 scripts: 2,318 kills, and the scripts had the right numbers for all 100 players. Of 154 marked items none was there twice. 23 got lost, all of them thrown with a full inventory while a script cancelled the throw, which Paper loses too. No plugin saw an event off the server thread.
+- **Very many chunks,** with 3 GB of memory: if a plugin asks for 15,000 new places at once every 30 ticks, at most 22,521 chunks wait for their unload, on Paper 19,950. With the form of build 7 it was 135,659, and the memory was nearly full. When a plugin goes over a world that exists, as many wait as with build 7.
+- **Skript:** a set of scripts for texts, items, values, loops and cooldowns with all 24 releases, and 102 scripts with four players with the newest release of each line, 2.10 to 2.16. The players got the same and the scripts wrote the same as on Paper. The 102 scripts ran with six of the seven releases shortly before the repairs of build 7 were added, everything else after that. Also 171 scripts with a fixed fight, with Skript 2.14.3 and 2.16.2: all variables as on Paper.
+- **The same world state as Paper:** 1,002 comparisons in 22 small scenes beside Paper build 232, all identical. As before, that is with one thread and with the optimizations of random ticks and spawning turned off.
+- **The faults above,** each with the test that shows it: about 130,000 items for those who are sent away and for those who are killed, 1,920 pistons in each direction, 546 beds, 346 workplaces, 5,000 fences, 14,400 falling blocks. Nothing went wrong and nothing was there twice.
+- **What clients see of things that lie still,** beside Paper, with four clients that move everything themselves between two packets, as the game does: things at rest were at the same place in all 922,177 comparisons. Things that were just being moved (a piston, water, the ground dug away) were at another place for a moment in 2,469 of 285,555, mostly nearer to where the server had them than on Paper. Two runs of Paper differ in 450.
+- **An item whose block somebody digs away** falls for him at once and jumps back for a moment if the server is behind. In a test with 1,728 such falls this happened in 10 percent, and in 21 percent if others came and went nearby. On Paper it was 18 and 27 percent. This too was run before the repairs of build 7 were added.
+- **Blocks and items that a plugin takes or sets in just that moment,** 19 tests of about 45 seconds on several threads, with all checks on: nothing came back, was there twice or got lost.
+- **TNT cannon:** ten shots with 32 charges each. All charges of a shot exploded in the same tick, as on Paper. **Maps** in frames and in hands: 1,445 times a map on a client was compared with the server, and the colors were always right. Both were run shortly before the repairs of build 7 were added.
+- **Worlds:** a new one, and those of build 7, build 6 and Paper 1.21.4 were opened, used, saved and opened again, also with `one-thread=true` and `-Dweft.all=false`. After `stop`, after the signal SIGTERM and after a kill the saved chests and entities were there. Paper opened the worlds afterwards.
+
+**On Linux:** this build has not run there yet. How far the long run with an older build is, is in the notes of the [release](https://github.com/jayden0903/weft/releases).
+
+**Not repeated:** what stands below was checked with build 7, build 6, beta 5 and beta 4.
+
+## Changed in build 7
 
 Build 7 is build 6 with repairs. There are no new features and no new settings. The first repair is about things that players own, so please do not stay with an older build.
 
@@ -197,24 +333,20 @@ With bots, like everything here.
 
 ## Known and open
 
-**Repaired in build 7:** chests could lose what was in them, and armor stands and other entities could be gone, when land was saved and unloaded in the same moment. Build 6 and older builds have this fault. [More about it](#changed-since-build-6)
+**Repaired in build 7:** chests could lose what was in them, and armor stands and other entities could be gone, when land was saved and unloaded in the same moment. Build 6 and older builds have this fault. [More about it](#changed-in-build-7)
 
 **Also repaired in build 7:** a plugin that asked for very many chunks without a break, for example to draw a map of the whole world, could fill the memory until the server hardly went on.
 
-All of these are rare or hard to notice. All but the last three are only possible with several tick threads, and `one-thread=true` avoids them.
+All of these are rare or hard to notice. Big fights, an item on a block that is not really there, and a world that is unloaded inside an event can also happen with one thread. All others are only possible with several tick threads, and `one-thread=true` avoids them.
 
 - **A player who is moved in the middle of a tick** by a plugin counts for sounds, mobs and distances at his new place one tick later than on Paper.
 - **A sword that a plugin takes away while the hit waits for the main thread** still hits, because the damage was computed before. Nothing doubles.
-- **Some steps with several events in a row** look again only at the block that each event is about. The upper half of a pitcher crop, for example, can grow over a block that a plugin has put there in the same moment. An item that a hopper puts into a composter can be lost if a plugin takes the composter away in that moment.
+- **A door, a rail or a lamp** whose signal changes in the very moment in which a plugin changes the same block can miss that signal until the next change beside it. Found by reading the code, never seen.
 - **A plugin that replaces a block in the event about that same block,** for example farmland that a mob tramples: the block of the plugin stays. Paper writes its own over it.
-- **Two hits or two villagers in one tick:** a cart with TNT that two burning arrows hit, or an End crystal that is hit twice, could explode twice, and two villagers could take the same last bed or workplace. An armor stand that two hits destroy could drop its things twice. Found by reading the code, never seen.
-- **A piston whose block is replaced:** if a plugin replaces the block in front of a piston in the very moment in which the piston goes back or forth, the step is refused, and the piston stays where it is until something touches it. 8 of 50 in a test made for this, none on Paper. Nothing is lost.
-- **Very big fights with thousands of items on the ground:** with about 160 players in one fight on 8 processors and 5,000 to 9,000 items lying there, the network threads are full. The ticks go on at nearly full speed, but packets wait, up to 25 seconds in a test, and some players lose the connection, cannot join or are still kicked for flying. This happened in all four fights of about 160 bots with this version (they shared the 8 processors with the server), and with Weft for 1.21.11. It got better within half a minute when the items were cleared. What counts is players times items: by default Paper 1.21.4 shows an item to everybody within 96 blocks, Paper 1.20.1 within 32. Lower values under `entity-tracking-range` in `spigot.yml` help, for example `misc: 32` and 48 for players, animals and monsters, and so does a larger `merge-radius` for items, such as 2.5. In a test with 60 bots the server then sent 44,247 packets per second instead of 240,665. Things and players are seen from less far away then. Not tried with 160 bots yet, and not compared with Paper 1.21.4 at that size. Paper 1.21.11 lost 80 of 160 bots in the same fight, at 3 ticks per second.
-- **`save-all flush` can stand still,** and after 60 seconds the watchdog stops the server. Seen once, with beta 5 on a very busy computer, seconds after the start of a new world; the server still saved and stopped in order. It did not happen again in 823 such saves, 536 of them with this version. The likely cause is in a library that Paper uses too: a task that gets another place in the queue can be overlooked until the next task comes. A small test with that library alone shows it.
+- **Very big fights with thousands of items on the ground** can fill the network threads. With build 6, about 160 players in one fight on 8 processors, and 5,000 to 9,000 items lying there, the ticks went on at nearly full speed, but packets waited, up to 25 seconds in a test, and some players lost the connection, could not join or were kicked for flying. This happened in all four fights of about 160 bots (they shared the 8 processors with the server). This build sends less than half as many packets in such a fight, see above. Whether the waits are gone on such a server has not been tried yet. What counts is players times items: by default Paper 1.21.4 shows an item to everybody within 96 blocks, Paper 1.20.1 within 32. Lower values under `entity-tracking-range` in `spigot.yml` help too, for example `misc: 32` and 48 for players, animals and monsters, and so does a larger `merge-radius` for items, such as 2.5. Things and players are seen from less far away then.
+- **An item on a block that is not really there:** if a plugin shows a player blocks that are not in the world (`sendBlockChange`) and takes them back, or his client has filled or emptied a bucket that the server refuses, an item there can lie at the wrong height for him until its place is sent again, after 3 seconds at most. On Paper the same happens, but it ends sooner if just then somebody else comes near.
 - **A plugin that unloads a world inside an event** can hang the server if that event came in the middle of unloading a chunk. Plain Paper hangs in the same way, also with one thread.
 - **Found by reading the code, never seen:** if a plugin writes its own data onto an entity in another place in the very moment in which that entity is saved, this one autosave can leave the entity out. The next save has it, so only a crash in between would show it. And an arrow, sand or TNT that flies more than about 190 blocks in one step into land that is taken out of the memory in the same moment can be lost.
-- **A line of Skript in the log:** "a trigger of Skript stays as it is" with an error below it. That part of a script then runs as on Paper, only not faster. Seen once, with Weft for 1.21.11, whose code is the same there.
-- **The cooldown of a Skript command:** if the variable that stores it has a local variable in its name, for example `cooldown storage: {cool::%{_x}%}`, a script can read a wrong elapsed or remaining time. `-Dweft.skript.code=false` avoids it. Found with Weft for 1.21.11 (60 of 1,416 lines of a test made for it), read in the code of this version.
 
 ## Checked for beta 4
 
@@ -278,6 +410,7 @@ All of this was done with bots. No run lasted for hours, and there were no real 
 - `Bukkit.getName()` returns `Weft`, not `Paper`.
 - If a plugin edits chunk data directly through server internals, random ticks may notice the changed blocks late, after up to about 13 seconds.
 - If the disk cannot keep up, Weft saves chunks a little later. A villager without offers draws them when it is saved, so with the same seed the offers can differ from Paper's. This was seen on 2 processors. `-Dweft.savegate=false` turns it off.
+- A plugin that listens to packets sees fewer of those about the speed and the place of things that lie still, see [above](#changed-since-build-7).
 - While helper threads are at work, events of places far from each other can come in another order. `one-thread=true` in `config/weft.properties` turns this off.
 - If a mob throws an exception while several threads tick, it stays in the world at first, and Weft ticks on one thread for 5 seconds to look whether it happens there too. Paper removes it at once.
 - Between two ticks, what others look and sound like (arm swings, sounds, particles, block cracks) can arrive up to about 25 ms later than on Paper, up to 50 ms when a network thread is nearly full. The order of the packets stays the same, and answers to a player's own actions are not held back.

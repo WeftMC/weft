@@ -40,6 +40,13 @@ With 4 or more processors, Weft ticks the world on several threads. They are at 
 | `-Dweft.net.streamHandlers=<names>` | For handlers next to the socket that only count bytes: several packets may reach them in one buffer. If this helps, Weft names the handler in the log |
 | `-Dweft.via.pass=false` | Packets that need no translation go through ViaVersion again. Weft knows only version 5.13.2 |
 
+## Fewer packets (on by default)
+
+| Option | What it does |
+|---|---|
+| `-Dweft.tracker.lying=false` | The speed of items that lie still is sent about twice a second again, as on Paper |
+| `-Dweft.tracker.newcomers=false` | When somebody comes near an entity at rest, everybody who sees it is told its place again, as on Paper |
+
 ## Long ticks, memory and Skript (on by default)
 
 | Option | What it does |
