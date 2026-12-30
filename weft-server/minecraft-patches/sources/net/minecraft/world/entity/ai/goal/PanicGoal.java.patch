@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/ai/goal/PanicGoal.java
++++ b/net/minecraft/world/entity/ai/goal/PanicGoal.java
+@@ -97,6 +_,7 @@
+     protected @Nullable BlockPos lookForWater(final BlockGetter level, final Entity mob, final int xzDist) {
+         BlockPos mobPosition = mob.blockPosition();
+         return !level.getBlockState(mobPosition).getCollisionShape(level, mobPosition).isEmpty()
++                || weft.ai.BlockScans.nothing(level, mobPosition, xzDist, 1, state -> state.getFluidState().is(FluidTags.WATER)) // Weft - block scans
+             ? null
+             : BlockPos.findClosestMatch(mob.blockPosition(), xzDist, 1, pos -> level.getFluidState(pos).is(FluidTags.WATER)).orElse(null);
+     }

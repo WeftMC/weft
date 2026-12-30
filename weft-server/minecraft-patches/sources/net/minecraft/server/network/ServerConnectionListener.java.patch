@@ -1,0 +1,80 @@
+--- a/net/minecraft/server/network/ServerConnectionListener.java
++++ b/net/minecraft/server/network/ServerConnectionListener.java
+@@ -61,6 +_,7 @@
+         Connection connection;
+         while ((connection = this.pending.poll()) != null) {
+             this.connections.add(connection);
++            connection.weft$place = ++this.weft$places; // Weft - areas
+             connection.isPending = false; // Paper - Optimize network
+         }
+     }
+@@ -179,7 +_,9 @@
+                             connection.setListenerForServerboundHandshake(
+                                 new MemoryServerHandshakePacketListenerImpl(ServerConnectionListener.this.server, connection)
+                             );
++                            synchronized (ServerConnectionListener.this.connections) { connection.weft$place = ++ServerConnectionListener.this.weft$places; // Weft - areas
+                             ServerConnectionListener.this.connections.add(connection);
++                            } // Weft - areas
+                             ChannelPipeline pipeline = channel.pipeline();
+                             Connection.configureInMemoryPipeline(pipeline, PacketFlow.SERVERBOUND);
+                             if (SharedConstants.DEBUG_FAKE_LATENCY_MS > 0) {
+@@ -273,6 +_,30 @@
+         }
+     }
+ 
++    // Weft start - areas
++    /** The last number that a connection has got when it came into the list. */
++    private int weft$places;
++
++    /** One connection, with what {@link #tick} does about exceptions. */
++    public void weft$tick(final Connection connection) {
++        if (connection.handleConnectionDisconnectOnNextTick && connection.isConnected()) {
++            return;
++        }
++        try {
++            connection.tick();
++        } catch (Exception var7) {
++            if (connection.isMemoryConnection()) {
++                throw new ReportedException(CrashReport.forThrowable(var7, "Ticking memory connection"));
++            }
++
++            LOGGER.warn("Failed to handle packet for {}", connection.getLoggableAddress(this.server.logIPs()), var7);
++            Component component = Component.literal("Internal server error");
++            connection.send(new ClientboundDisconnectPacket(component), PacketSendListener.thenRun(() -> connection.disconnect(component)));
++            connection.setReadOnly();
++        }
++    }
++    // Weft end - areas
++
+     public void tick() {
+         synchronized (this.connections) {
+             // Spigot start
+@@ -280,12 +_,16 @@
+             // This prevents players from 'gaming' the server, and strategically relogging to increase their position in the tick order
+             if (org.spigotmc.SpigotConfig.playerShuffle > 0 && MinecraftServer.currentTick % org.spigotmc.SpigotConfig.playerShuffle == 0) {
+                 Collections.shuffle(this.connections);
++                for (final Connection connection : this.connections) connection.weft$place = ++this.weft$places; // Weft - areas
+             }
+             // Spigot end
++            if (weft.team.PlayerTurns.areAllDone(this.connections.size()) || weft.area.AreaRun.haveTicked(this.connections.size())) return; // Weft - team, areas - nothing is left to do
+             Iterator<Connection> iterator = this.connections.iterator();
+ 
+             while (iterator.hasNext()) {
+                 Connection connection = iterator.next();
++                if (connection.weft$tickedAt == MinecraftServer.currentTick) { connection.weft$afterArea(); continue; } // Weft - areas
++                if (connection.weft$place == 0) connection.weft$place = ++this.weft$places; // Weft - areas - a plugin has put it into the list: from the next tick on it ticks with its area
+                 if (!connection.isConnecting()) {
+                     if (connection.isConnected()) {
+                         // Paper start - Force kill connection ticking
+@@ -309,8 +_,10 @@
+                         }
+                     } else {
+                         if (connection.preparing) continue; // Spigot - Fix a race condition where a Connection could be unregistered just before connection
++                        if (weft.net.LeaveQueue.hasToWait(connection)) continue; // Weft - many leaves at once
+                         iterator.remove();
+-                        connection.handleDisconnection();
++                        connection.weft$place = 0; // Weft - areas
++                        weft.net.LeaveQueue.leave(connection); // Weft - many leaves at once
+                     }
+                 }
+             }

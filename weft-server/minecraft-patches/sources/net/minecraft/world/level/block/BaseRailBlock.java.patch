@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/BaseRailBlock.java
++++ b/net/minecraft/world/level/block/BaseRailBlock.java
+@@ -84,6 +_,7 @@
+         if (!level.isClientSide() && level.getBlockState(pos).is(this)) {
+             RailShape shape = state.getValue(this.getShapeProperty());
+             if (shouldBeRemoved(pos, level, shape)) {
++                if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(level, pos, this, () -> { dropResources(state, level, pos); return level.removeBlock(pos, movedByPiston); }); return; } // Weft - lane - nobody else may break it once more between its item and its end
+                 dropResources(state, level, pos);
+                 level.removeBlock(pos, movedByPiston);
+             } else {

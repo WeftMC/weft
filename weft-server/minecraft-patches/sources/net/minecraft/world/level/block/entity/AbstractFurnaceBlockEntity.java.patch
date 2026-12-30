@@ -1,0 +1,26 @@
+--- a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
+@@ -176,7 +_,15 @@
+         output.store("RecipesUsed", RECIPES_USED_CODEC, this.recipesUsed);
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        return this.litTimeRemaining <= 0 && this.cookingTimer <= 0 && (this.items.get(0).isEmpty() || this.items.get(1).isEmpty());
++    }
++    // Weft end - skip idle block entities
++
+     public static void serverTick(final ServerLevel level, final BlockPos pos, BlockState state, final AbstractFurnaceBlockEntity entity) {
++        if (!entity.items.get(0).isEmpty() && (entity.litTimeRemaining > 1 ? entity.cookingTimer + 1 >= entity.cookingTotalTime && weft.lane.Steps.isStep(org.bukkit.event.inventory.FurnaceSmeltEvent.getHandlerList()) : !entity.items.get(1).isEmpty() && weft.lane.Steps.isStep(org.bukkit.event.inventory.FurnaceBurnEvent.getHandlerList()))) { final BlockState weftState = state; weft.lane.Lane.call(() -> { if (!entity.isRemoved()) serverTick(level, pos, weftState, entity); }); return; } // Weft - lane
+         boolean changed = false;
+         boolean isLit;
+         boolean wasLit;
+@@ -260,6 +_,7 @@
+             entity.cookingTimer = Mth.clamp(entity.cookingTimer - 2, 0, entity.cookingTotalTime);
+         }
+ 
++        if (weft.lane.Lane.isCall() && entity.isRemoved()) return; // Weft - lane - somebody has broken it while the area waited for FurnaceStartSmeltEvent
+         if (wasLit != isLit) {
+             changed = true;
+             state = state.setValue(AbstractFurnaceBlock.LIT, isLit);

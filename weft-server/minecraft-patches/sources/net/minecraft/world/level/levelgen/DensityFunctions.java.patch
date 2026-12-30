@@ -1,0 +1,96 @@
+--- a/net/minecraft/world/level/levelgen/DensityFunctions.java
++++ b/net/minecraft/world/level/levelgen/DensityFunctions.java
+@@ -278,7 +_,7 @@
+         return new DensityFunctions.FindTopSurface(density, upperBound, lowerBound, stepSize);
+     }
+ 
+-    private record Ap2(
++    record Ap2( // Weft - compiled noise - was private
+         @Override DensityFunctions.TwoArgumentSimpleFunction.Type type,
+         @Override DensityFunction argument1,
+         @Override DensityFunction argument2,
+@@ -461,7 +_,7 @@
+         }
+     }
+ 
+-    private record Constant(double value) implements DensityFunction.SimpleFunction {
++    record Constant(double value) implements DensityFunction.SimpleFunction { // Weft - compiled noise - was private
+         private static final KeyDispatchDataCodec<DensityFunctions.Constant> CODEC = DensityFunctions.singleArgumentCodec(
+             DensityFunctions.NOISE_VALUE_CODEC, DensityFunctions.Constant::new, DensityFunctions.Constant::value
+         );
+@@ -509,11 +_,13 @@
+         }
+         private static final ThreadLocal<java.util.Map<SimplexNoise, NoiseCache>> noiseCache = ThreadLocal.withInitial(java.util.WeakHashMap::new);
+         // Paper end - Perf: Optimize end generation
++        private final weft.worldgen.climate.EndIslands weft$islands; // Weft - end islands
+ 
+         public EndIslandDensityFunction(final long seed) {
+             RandomSource islandRandom = new LegacyRandomSource(seed);
+             islandRandom.consumeCount(17292);
+             this.islandNoise = new SimplexNoise(islandRandom);
++            this.weft$islands = new weft.worldgen.climate.EndIslands(this.islandNoise); // Weft - end islands
+         }
+ 
+         private static float getHeightValue(final SimplexNoise islandNoise, final int sectionX, final int sectionZ) {
+@@ -560,6 +_,16 @@
+ 
+         @Override
+         public double compute(final DensityFunction.FunctionContext context) {
++            // Weft start - end islands
++            if (weft.worldgen.climate.EndIslands.SWITCH.on()) {
++                final float height = this.weft$islands.height(context.blockX() / 8, context.blockZ() / 8);
++                if (weft.Weft.VERIFY) {
++                    final float paper = getHeightValue(this.islandNoise, context.blockX() / 8, context.blockZ() / 8);
++                    weft.Verify.check("gen.endislands", Float.compare(height, paper) == 0, () -> "at " + context.blockX() + " " + context.blockZ() + ": " + height + ", Paper " + paper);
++                }
++                return (height - 8.0) / 128.0;
++            }
++            // Weft end - end islands
+             return (getHeightValue(this.islandNoise, context.blockX() / 8, context.blockZ() / 8) - 8.0) / 128.0;
+         }
+ 
+@@ -579,7 +_,7 @@
+         }
+     }
+ 
+-    private record FindTopSurface(DensityFunction density, DensityFunction upperBound, int lowerBound, int cellHeight) implements DensityFunction {
++    record FindTopSurface(DensityFunction density, DensityFunction upperBound, int lowerBound, int cellHeight) implements DensityFunction { // Weft - noise step - package-private
+         private static final MapCodec<DensityFunctions.FindTopSurface> DATA_CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+                     DensityFunction.CODEC.fieldOf("density").forGetter(DensityFunctions.FindTopSurface::density),
+@@ -668,7 +_,7 @@
+         }
+     }
+ 
+-    private record IntervalSelect(DensityFunction input, DoubleList thresholds, List<DensityFunction> functions) implements DensityFunction {
++    record IntervalSelect(DensityFunction input, DoubleList thresholds, List<DensityFunction> functions) implements DensityFunction { // Weft - compiled noise - was private
+         private static final Codec<DoubleList> THRESHOLDS_CODEC = DensityFunctions.NOISE_VALUE_CODEC.listOf().xmap(DoubleArrayList::new, Function.identity());
+         public static final MapCodec<DensityFunctions.IntervalSelect> DATA_CODEC = RecordCodecBuilder.<DensityFunctions.IntervalSelect>mapCodec(
+                 i -> i.group(
+@@ -889,7 +_,7 @@
+         }
+     }
+ 
+-    private record MulOrAdd(
++    record MulOrAdd( // Weft - compiled noise - was private
+         DensityFunctions.MulOrAdd.Type specificType, @Override DensityFunction input, @Override double minValue, @Override double maxValue, double argument
+     ) implements DensityFunctions.TwoArgumentSimpleFunction, DensityFunctions.PureTransformer {
+         @Override
+@@ -1006,7 +_,7 @@
+         double transform(final double input);
+     }
+ 
+-    private record RangeChoice(DensityFunction input, double minInclusive, double maxExclusive, DensityFunction whenInRange, DensityFunction whenOutOfRange)
++    record RangeChoice(DensityFunction input, double minInclusive, double maxExclusive, DensityFunction whenInRange, DensityFunction whenOutOfRange) // Weft - compiled noise - was private
+         implements DensityFunction {
+         public static final MapCodec<DensityFunctions.RangeChoice> DATA_CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+@@ -1401,7 +_,7 @@
+         }
+     }
+ 
+-    private record YClampedGradient(int fromY, int toY, double fromValue, double toValue) implements DensityFunction.SimpleFunction {
++    record YClampedGradient(int fromY, int toY, double fromValue, double toValue) implements DensityFunction.SimpleFunction { // Weft - compiled noise - was private
+         private static final MapCodec<DensityFunctions.YClampedGradient> DATA_CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+                     Codec.intRange(DimensionType.MIN_Y * 2, DimensionType.MAX_Y * 2).fieldOf("from_y").forGetter(DensityFunctions.YClampedGradient::fromY),

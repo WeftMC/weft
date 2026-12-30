@@ -1,0 +1,30 @@
+--- a/net/minecraft/world/entity/monster/warden/WardenAi.java
++++ b/net/minecraft/world/entity/monster/warden/WardenAi.java
+@@ -51,7 +_,8 @@
+     private static final int SNIFFING_DURATION = Mth.ceil(83.2F);
+     public static final int DIGGING_COOLDOWN = 1200;
+     private static final int DISTURBANCE_LOCATION_EXPIRY_TIME = 100;
+-    private static final BehaviorControl<Warden> DIG_COOLDOWN_SETTER = BehaviorBuilder.create(
++    // Weft - state - one for each brain: it remembers whether it is running
++    private static BehaviorControl<Warden> weft$digCooldownSetter() { return BehaviorBuilder.create(
+         i -> i.group(i.registered(MemoryModuleType.DIG_COOLDOWN)).apply(i, cooldown -> (level, body, timestamp) -> {
+             if (i.tryGet(cooldown).isPresent()) {
+                 cooldown.setWithExpiry(Unit.INSTANCE, 1200L);
+@@ -59,7 +_,7 @@
+ 
+             return true;
+         })
+-    );
++    ); } // Weft - state
+ 
+     protected static List<ActivityData<Warden>> getActivities(final Warden body) {
+         return List.of(
+@@ -140,7 +_,7 @@
+             Activity.FIGHT,
+             10,
+             ImmutableList.of(
+-                DIG_COOLDOWN_SETTER,
++                weft$digCooldownSetter(), // Weft - state
+                 StopAttackingIfTargetInvalid.<Warden>create(
+                     (level, target) -> !body.getAngerLevel().isAngry() || !body.canTargetEntity(target), WardenAi::onTargetInvalid, false
+                 ),

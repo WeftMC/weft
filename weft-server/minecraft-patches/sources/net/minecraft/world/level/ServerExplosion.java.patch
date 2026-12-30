@@ -1,0 +1,44 @@
+--- a/net/minecraft/world/level/ServerExplosion.java
++++ b/net/minecraft/world/level/ServerExplosion.java
+@@ -512,7 +_,7 @@
+                                     }
+                                 }
+                             } else {
+-                                entity.hurtServer(this.level, this.damageSource, this.damageCalculator.getEntityDamageAmount(this, entity, exposure));
++                                entity.weft$hurt(this.level, this.damageSource, this.damageCalculator.getEntityDamageAmount(this, entity, exposure));
+                             }
+ 
+                             if (entity.lastDamageCancelled) { // SPIGOT-5339, SPIGOT-6252, SPIGOT-6777: Skip entity if damage event was cancelled
+@@ -534,6 +_,7 @@
+                             // Paper end - knockback events
+                         }
+                         // CraftBukkit end
++                        if (weft.lane.PluginTurns.isGuest(entity)) { final Vec3 push = knockback; weft.lane.Lane.call(() -> entity.push(push)); } else // Weft - lane
+                         entity.push(knockback);
+                         if (entity.is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile) {
+                             projectile.setOwner(this.damageSource.getEntity());
+@@ -541,7 +_,7 @@
+                             this.hitPlayers.put(player, knockback);
+                         }
+ 
+-                        entity.onExplosionHit(this.source);
++                        weft.lane.PluginTurns.on(entity, () -> entity.onExplosionHit(this.source)); // Weft - lane
+                     }
+                 }
+             }
+@@ -549,6 +_,7 @@
+     }
+ 
+     private void interactWithBlocks(final List<BlockPos> targetBlocks) {
++        if (!targetBlocks.isEmpty() && (weft.lane.Steps.isStep(org.bukkit.event.block.BlockPhysicsEvent.getHandlerList(), org.bukkit.event.entity.EntityExplodeEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.block.BlockExplodeEvent.getHandlerList(), org.bukkit.event.block.TNTPrimeEvent.getHandlerList()) || weft.lane.Steps.isBreak())) { weft.lane.Lane.call(() -> this.interactWithBlocks(targetBlocks)); return; } // Weft - lane
+         List<ServerExplosion.StackCollector> stacks = new ArrayList<>();
+         Util.shuffle(targetBlocks, this.level.random);
+ 
+@@ -623,6 +_,7 @@
+     }
+ 
+     public int explode() {
++        weft.area.Gate.outside(weft.area.Cause.EXPLOSION, this.level, BlockPos.containing(this.center)); // Weft - areas
+         // Paper start - collision optimisations
+         this.blockCache = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+         this.chunkPosCache = new long[CHUNK_CACHE_WIDTH * CHUNK_CACHE_WIDTH];

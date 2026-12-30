@@ -1,0 +1,30 @@
+--- a/net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.java
++++ b/net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.java
+@@ -25,6 +_,7 @@
+     private static final int BATCH_SIZE = 5;
+     private static final int RATE = 20;
+     private static final int OK_DISTANCE_SQR = 4;
++    private static final Predicate<Holder<PoiType>> HOME = p -> p.is(PoiTypes.HOME); // Weft - free points of interest - one for all
+ 
+     public static BehaviorControl<PathfinderMob> create(final float speedModifier) {
+         Long2LongMap batchCache = new Long2LongOpenHashMap();
+@@ -39,8 +_,9 @@
+                         }
+ 
+                         PoiManager poiManager = level.getPoiManager();
++                        if (weft.ai.PoiAbsence.ask(poiManager, HOME, PoiManager.Occupancy.ANY, body.blockPosition(), timestamp) != weft.ai.PoiAbsence.LOOK) return false; // Weft - free points of interest - there is none, or he looks again in the next tick
+                         Optional<BlockPos> closest = poiManager.findClosest(
+-                            p -> p.is(PoiTypes.HOME), body.blockPosition(), AcquirePoi.SCAN_RANGE, PoiManager.Occupancy.ANY
++                            HOME, body.blockPosition(), AcquirePoi.SCAN_RANGE, PoiManager.Occupancy.ANY
+                         );
+                         if (!closest.isEmpty() && !(closest.get().distSqr(body.blockPosition()) <= OK_DISTANCE_SQR)) {
+                             MutableInt triedCount = new MutableInt(0);
+@@ -59,7 +_,7 @@
+                                 return true;
+                             };
+                             Set<Pair<Holder<PoiType>, BlockPos>> pois = poiManager.findAllWithType(
+-                                    p -> p.is(PoiTypes.HOME), cacheTest, body.blockPosition(), AcquirePoi.SCAN_RANGE, PoiManager.Occupancy.ANY
++                                    HOME, cacheTest, body.blockPosition(), AcquirePoi.SCAN_RANGE, PoiManager.Occupancy.ANY
+                                 )
+                                 .collect(Collectors.toSet());
+                             Path path = AcquirePoi.findPathToPois(body, pois);

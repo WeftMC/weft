@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/level/storage/CommandStorage.java
++++ b/net/minecraft/world/level/storage/CommandStorage.java
+@@ -15,7 +_,7 @@
+ 
+ public class CommandStorage {
+     private static final String COMMAND_STORAGE = "command_storage";
+-    private final Map<String, CommandStorage.Container> namespaces = new HashMap<>();
++    private final Map<String, CommandStorage.Container> namespaces = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state - loot tables of several areas ask it, and the first one who does puts something in
+     private final SavedDataStorage savedDataStorage;
+ 
+     public CommandStorage(final SavedDataStorage savedDataStorage) {
+@@ -68,7 +_,7 @@
+         private final Map<String, CompoundTag> storage;
+ 
+         private Container(final Map<String, CompoundTag> storage) {
+-            this.storage = new HashMap<>(storage);
++            this.storage = new java.util.concurrent.ConcurrentHashMap<>(storage); // Weft - state
+         }
+ 
+         private Container() {

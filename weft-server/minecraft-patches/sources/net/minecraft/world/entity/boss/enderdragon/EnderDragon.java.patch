@@ -1,0 +1,32 @@
+--- a/net/minecraft/world/entity/boss/enderdragon/EnderDragon.java
++++ b/net/minecraft/world/entity/boss/enderdragon/EnderDragon.java
+@@ -414,10 +_,10 @@
+                 double xd = entity.getX() - xm;
+                 double zd = entity.getZ() - zm;
+                 double dd = Math.max(xd * xd + zd * zd, 0.1);
+-                entity.push(xd / dd * 4.0, 0.2F, zd / dd * 4.0, this); // Paper - Add EntityKnockbackByEntityEvent and EntityPushedByEntityAttackEvent
++                weft.lane.PluginTurns.on(entity, () -> entity.push(xd / dd * 4.0, 0.2F, zd / dd * 4.0, this)); // Paper - Add EntityKnockbackByEntityEvent and EntityPushedByEntityAttackEvent
+                 if (!this.phaseManager.getCurrentPhase().isSitting() && livingTarget.getLastHurtByMobTimestamp() < entity.tickCount - 2) {
+                     DamageSource damageSource = this.damageSources().mobAttack(this);
+-                    entity.hurtServer(serverLevel, damageSource, 5.0F);
++                    entity.weft$hurt(serverLevel, damageSource, 5.0F);
+                     EnchantmentHelper.doPostAttackEffects(serverLevel, entity, damageSource);
+                 }
+             }
+@@ -428,7 +_,7 @@
+         for (Entity target : entities) {
+             if (target instanceof LivingEntity) {
+                 DamageSource damageSource = this.damageSources().mobAttack(this);
+-                target.hurtServer(level, damageSource, 10.0F);
++                target.weft$hurt(level, damageSource, 10.0F);
+                 EnchantmentHelper.doPostAttackEffects(level, target, damageSource);
+             }
+         }
+@@ -474,6 +_,7 @@
+         if (!destroyedBlock) {
+             return hitWall;
+         }
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityExplodeEvent.getHandlerList())) return weft.lane.Lane.ask(() -> !this.isRemoved() && this.checkWalls(level, bb)); // Weft - lane - nothing has happened so far: nobody else may take the blocks between the event and their end
+ 
+         org.bukkit.event.entity.EntityExplodeEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callEntityExplodeEvent(this, destroyedBlocks, 0F, this.explosionSource.getBlockInteraction());
+         if (event.isCancelled()) {

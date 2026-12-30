@@ -1,0 +1,32 @@
+--- a/net/minecraft/world/level/chunk/ImposterProtoChunk.java
++++ b/net/minecraft/world/level/chunk/ImposterProtoChunk.java
+@@ -34,10 +_,28 @@
+     private final boolean allowWrites;
+ 
+     public ImposterProtoChunk(final LevelChunk wrapped, final boolean allowWrites) {
+-        super(wrapped.getPos(), UpgradeData.EMPTY, wrapped.levelHeightAccessor, wrapped.getLevel().palettedContainerFactory(), wrapped.getBlendingData());
++        super(
++            wrapped.getPos(),
++            UpgradeData.EMPTY,
++            // Weft start - sections of the imposter
++            wrapped.getSections(),
++            new net.minecraft.world.ticks.ProtoChunkTicks<>(),
++            new net.minecraft.world.ticks.ProtoChunkTicks<>(),
++            // Weft end - sections of the imposter
++            wrapped.levelHeightAccessor,
++            wrapped.getLevel().palettedContainerFactory(),
++            wrapped.getBlendingData()
++        );
+         this.wrapped = wrapped;
+         this.allowWrites = allowWrites;
+     }
++
++    // Weft start - sections of the imposter
++    @Override
++    public void setNoiseBiome(final int quartX, final int quartY, final int quartZ, final Holder<Biome> biome) {
++        // it always wrote into the sections of its own, which nobody read
++    }
++    // Weft end - sections of the imposter
+ 
+     // Paper start - rewrite chunk system
+     @Override

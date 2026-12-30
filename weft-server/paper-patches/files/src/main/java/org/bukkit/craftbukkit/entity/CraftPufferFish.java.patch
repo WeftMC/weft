@@ -1,0 +1,10 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPufferFish.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPufferFish.java
+@@ -12,6 +_,7 @@
+ 
+     @Override
+     public Pufferfish getHandle() {
++        weft.lane.Api.entity(this.entity); // Weft - lane
+         return (Pufferfish) this.entity;
+     }
+ 

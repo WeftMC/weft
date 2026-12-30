@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/item/consume_effects/TeleportRandomlyConsumeEffect.java
++++ b/net/minecraft/world/item/consume_effects/TeleportRandomlyConsumeEffect.java
+@@ -40,6 +_,7 @@
+     @Override
+     public boolean apply(final Level level, final ItemStack stack, final LivingEntity user) {
+         boolean teleported = false;
++        if (user instanceof net.minecraft.world.entity.player.Player) weft.team.Team.beforeLeaving(); // Weft - block entities beside players - each try moves him
+ 
+         for (int attempt = 0; attempt < 16; attempt++) {
+             double xx = user.getX() + (user.getRandom().nextDouble() - 0.5) * this.diameter;

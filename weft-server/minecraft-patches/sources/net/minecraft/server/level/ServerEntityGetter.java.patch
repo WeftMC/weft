@@ -1,0 +1,12 @@
+--- a/net/minecraft/server/level/ServerEntityGetter.java
++++ b/net/minecraft/server/level/ServerEntityGetter.java
+@@ -92,7 +_,9 @@
+         double best = -1.0;
+         T result = null;
+ 
++        final double limit = weft.entity.Targeting.limit(targetConditions, source); // Weft - target range first
+         for (T entity : entities) {
++            if (weft.entity.Targeting.isBeyond(limit, targetConditions, this.getLevel(), source, entity)) continue; // Weft - target range first
+             if (targetConditions.test(this.getLevel(), source, entity)) {
+                 double dist = entity.distanceToSqr(x, y, z);
+                 if (best == -1.0 || dist < best) {

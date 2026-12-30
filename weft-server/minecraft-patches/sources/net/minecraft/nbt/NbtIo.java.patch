@@ -1,0 +1,28 @@
+--- a/net/minecraft/nbt/NbtIo.java
++++ b/net/minecraft/nbt/NbtIo.java
+@@ -167,7 +_,12 @@
+         }
+     }
+ 
+-    public static void writeUnnamedTagWithFallback(final Tag tag, final DataOutput output) throws IOException {
++    public static void writeUnnamedTagWithFallback(final Tag tag, DataOutput output) throws IOException {
++        // Weft start - sections saved without codecs: chunks are written straight into the array that is packed
++        if (output instanceof weft.world.SavePack.Stream stream && stream.direct() != null) {
++            output = stream.direct();
++        }
++        // Weft end - sections saved without codecs
+         writeUnnamedTag(tag, new NbtIo.StringFallbackDataOutput(output));
+     }
+ 
+@@ -194,8 +_,11 @@
+     }
+ 
+     public static class StringFallbackDataOutput extends DelegateDataOutput {
++        final DataOutput weft$parent; // Weft - sections saved without codecs
++
+         public StringFallbackDataOutput(final DataOutput parent) {
+             super(parent);
++            this.weft$parent = parent; // Weft - sections saved without codecs
+         }
+ 
+         @Override

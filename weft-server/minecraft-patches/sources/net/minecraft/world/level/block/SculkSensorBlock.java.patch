@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/block/SculkSensorBlock.java
++++ b/net/minecraft/world/level/block/SculkSensorBlock.java
+@@ -208,6 +_,7 @@
+     public static void deactivate(final Level level, final BlockPos pos, final BlockState state) {
+         // Paper start - Call BlockRedstoneEvent
+         int newCurrent = org.bukkit.craftbukkit.event.CraftEventFactory.callRedstoneChange(level, pos, state.getValue(POWER), 0).getNewCurrent();
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         if (newCurrent > 0) {
+             level.setBlock(pos, state.setValue(POWER, newCurrent), Block.UPDATE_ALL);
+             return;
+@@ -233,6 +_,7 @@
+     ) {
+         // Paper start - Call BlockRedstoneEvent
+         calculatedPower = org.bukkit.craftbukkit.event.CraftEventFactory.callRedstoneChange(level, pos, state.getValue(POWER), calculatedPower).getNewCurrent();
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return; // Weft - lane - as in deactivate
+         if (calculatedPower == 0) {
+             return;
+         }

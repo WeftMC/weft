@@ -1,0 +1,644 @@
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -88,11 +_,35 @@
+     public final void moonrise$setFullChunk(final int chunkX, final int chunkZ, final LevelChunk chunk) {
+         final long key = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkKey(chunkX, chunkZ);
+         if (chunk == null) {
++            if (this.weft$chunkGrid != null) this.weft$chunkGrid.remove(chunkX, chunkZ); // Weft - chunk cache - before the table
+             this.fullChunks.remove(key);
++            this.level.weft$areas.removed(chunkX, chunkZ); // Weft - areas - after nobody can find it
+         } else {
++            this.level.weft$areas.added(chunk); // Weft - areas - before anybody can find it
+             this.fullChunks.put(key, chunk);
+-        }
+-    }
++            if (this.weft$chunkGrid != null) this.weft$chunkGrid.put(chunkX, chunkZ, chunk); // Weft - chunk cache - after the table
++        }
++        if (weft.spawn.SpawnReach.SWITCH.enabled()) weft.spawn.SpawnReach.forget(this.level, chunkX, chunkZ); // Weft - spawn reach
++        weft.entity.Surroundings.chunkChanged(chunkX, chunkZ); // Weft - surroundings
++    }
++
++    // Weft start - chunk cache
++    private final weft.world.@Nullable ChunkGrid weft$chunkGrid = weft.world.ChunkGrid.SWITCH.enabled() ? new weft.world.ChunkGrid() : null;
++
++    @Nullable
++    final LevelChunk weft$fullChunk(final int chunkX, final int chunkZ) {
++        if (weft.world.ChunkGrid.SWITCH.on()) {
++            final LevelChunk chunk = this.weft$chunkGrid.get(chunkX, chunkZ);
++            if (chunk != null) {
++                if (weft.Weft.VERIFY && Thread.currentThread() == this.mainThread) {
++                    weft.Verify.check("chunkcache", chunk == this.getChunkAtIfLoadedImmediately(chunkX, chunkZ), () -> chunkX + ", " + chunkZ);
++                }
++                return chunk;
++            }
++        }
++        return this.getChunkAtIfLoadedImmediately(chunkX, chunkZ);
++    }
++    // Weft end - chunk cache
+ 
+     @Override
+     public final LevelChunk moonrise$getFullChunkIfLoaded(final int chunkX, final int chunkZ) {
+@@ -116,6 +_,7 @@
+ 
+         if (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.level, chunkX, chunkZ)) {
+             ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler.pushChunkWait(this.level, chunkX, chunkZ);
++            if (!completable.isDone()) completable.whenComplete((weftChunk, weftThrown) -> weft.engine.Nap.chunkWork()); // Weft - wake the thread that waits for it
+             this.mainThreadProcessor.managedBlock(completable::isDone);
+             ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler.popChunkWait();
+         }
+@@ -128,6 +_,14 @@
+         return ret;
+     }
+ 
++    // Weft start - areas
++    private ChunkAccess weft$loadOnMain(final int chunkX, final int chunkZ, final ChunkStatus toStatus) {
++        final ChunkAccess[] chunk = new ChunkAccess[1];
++        weft.lane.Lane.call(weft.area.Here.now(), () -> chunk[0] = this.getChunkFallback(chunkX, chunkZ, toStatus, true));
++        return chunk[0];
++    }
++    // Weft end - areas
++
+     private ChunkAccess getChunkFallback(final int chunkX, final int chunkZ, final ChunkStatus toStatus,
+                                          final boolean load) {
+         final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler chunkTaskScheduler = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler();
+@@ -140,6 +_,15 @@
+         if (ifPresent != null && (toStatus != ChunkStatus.FULL || currentChunk.isFullChunkReady())) {
+             return ifPresent;
+         }
++        // Weft start - areas - the chunk system belongs to the main thread, and what it loads comes into lists of the level that everybody reads
++        weft.area.Gate.outside(weft.area.Cause.CHUNK);
++        if (weft.area.Here.onAreaThread()) {
++            return load ? this.weft$loadOnMain(chunkX, chunkZ, toStatus) : null;
++        }
++        if (load) weft.lane.Lane.reach(this.level);
++        // Weft end - areas
++        if (weft.engine.WeftEngine.inLoop()) throw weft.engine.WeftAbort.INSTANCE; // Weft - engine - loading runs tasks, or waits for the main thread, which waits for this loop
++        weft.world.ChunkPreview.pauseReaders(); // Weft - chunk preview
+ 
+         final ca.spottedleaf.moonrise.common.PlatformHooks platformHooks = ca.spottedleaf.moonrise.common.PlatformHooks.get();
+ 
+@@ -181,6 +_,24 @@
+         }
+     }
+     // Paper end - chunk tick iteration optimisations
++    // Weft start - spawn loop
++    private weft.spawn.@Nullable SpawnLoop weft$spawnLoop; // made in the first tick, the level is not complete before
++
++    /** Between two ticks, see {@link weft.world.Pause}. */
++    public final void weft$prepareSpawns(final long until) {
++        if (this.weft$spawnLoop != null) {
++            this.weft$spawnLoop.prepare(this.level.weft$tickTable, until);
++        }
++    }
++
++    public weft.spawn.SpawnLoop weft$spawnLoop() { // Weft - areas - public
++        if (this.weft$spawnLoop == null) {
++            this.weft$spawnLoop = new weft.spawn.SpawnLoop(this.level);
++        }
++        return this.weft$spawnLoop;
++    }
++    // Weft end - spawn loop
++
+ 
+     public ServerChunkCache(
+         final ServerLevel level,
+@@ -434,6 +_,33 @@
+         return this.mainThreadProcessor.pollTask();
+     }
+ 
++    // Weft start - mid-tick precheck
++    /** Main thread only. False proves that {@link #pollTask()} would do nothing and return false. */
++    public boolean weft$hasPollWork() {
++        final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler scheduler = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler();
++        return weft.Weft.VERIFY ? this.weft$verifyPollWork(scheduler) : this.weft$hasPollWork(scheduler);
++    }
++
++    private boolean weft$hasPollWork(final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler scheduler) {
++        return weft.area.ChunkWork.hasLater() || scheduler.chunkHolderManager.weft$hasTicketUpdates() || this.mainThreadProcessor.weft$hasPendingTasks() || scheduler.weft$hasMainThreadTasks();
++    }
++
++    /** Polls although there is nothing to do. Only what another thread adds in between may be found then, and the counts tell whether one did. */
++    private boolean weft$verifyPollWork(final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler scheduler) {
++        final long chunkTasks = scheduler.weft$scheduledMainThreadTasks();
++        final long others = this.mainThreadProcessor.weft$workOfOtherThreads.get();
++        if (this.weft$hasPollWork(scheduler)) {
++            return true;
++        }
++        final boolean chunkTaskMissed = scheduler.weft$queueHasTask() && scheduler.weft$scheduledMainThreadTasks() == chunkTasks;
++        final boolean ticketsMissed = this.runDistanceManagerUpdates();
++        final boolean ran = this.pollTask();
++        final boolean added = scheduler.weft$scheduledMainThreadTasks() != chunkTasks || this.mainThreadProcessor.weft$othersAdded(others);
++        weft.Verify.check("midtick", !chunkTaskMissed && (!ticketsMissed && !ran || added), () -> "missed work in " + this.level + ": chunk task " + chunkTaskMissed + ", tickets " + ticketsMissed + ", any " + ran);
++        return false;
++    }
++    // Weft end - mid-tick precheck
++
+     public boolean runDistanceManagerUpdates() {
+         return ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates(); // Paper - rewrite chunk system
+     }
+@@ -480,25 +_,244 @@
+ 
+     @Override
+     public void tick(final BooleanSupplier haveTime, final boolean tickChunks) {
++        if (weft.kinds.LandAhead.SWITCH.enabled()) weft.kinds.LandAhead.close(); // Weft - chunk loaders ahead of the tick
+         ProfilerFiller profiler = Profiler.get();
+         profiler.push("purge");
++        long weftSystem = weft.Timings.start(); // Weft - timings
+         if (this.level.tickRateManager().runsNormally() || !tickChunks || this.level.spigotConfig.unloadFrozenChunks) { // Spigot
+             this.ticketStorage.purgeStaleTickets(this.chunkMap);
+         }
+ 
+         this.runDistanceManagerUpdates();
++        this.level.weft$structureStarts.tick(); // Weft - structure starts
+         profiler.popPush("chunks");
+         if (tickChunks) {
+             ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getPlayerChunkLoader().tick(); // Paper - rewrite chunk system
++            weft.Timings.end(weft.Timings.Phase.CHUNK_SYSTEM, weftSystem); // Weft - timings
+             this.tickChunks();
++            final long weftTracker = weft.Timings.start(); // Weft - timings
+             this.chunkMap.tick();
++            weft.Timings.end(weft.Timings.Phase.TRACKER, weftTracker); // Weft - timings
+         }
+ 
+         profiler.popPush("unload");
++        weftSystem = weft.Timings.start(); // Weft - timings
+         this.chunkMap.tick(haveTime);
++        weft.Timings.end(weft.Timings.Phase.CHUNK_SYSTEM, weftSystem); // Weft - timings
+         profiler.pop();
+         this.clearCache();
+     }
++
++    // Weft start - areas - the parts of tick(hasTimeLeft, true) for AreaRun
++    /** Old tickets, status changes, what players load. Main thread.
++     * @param weftBeside whether {@link weft.area.ChunkWork} changes the status of chunks while the areas run */
++    public void weft$beforeAreas(final boolean weftBeside) {
++        final long start = weft.Timings.start();
++        if (weft.kinds.LandAhead.SWITCH.enabled()) weft.kinds.LandAhead.close(); // chunk loaders ahead of the tick
++        if (this.level.tickRateManager().runsNormally() || this.level.spigotConfig.unloadFrozenChunks) { // Spigot
++            if (weftBeside) {
++                this.chunkMap.level.moonrise$getChunkTaskScheduler().chunkHolderManager.weft$tickBeside();
++                this.ticketStorage.setDirty(); // as in purgeStaleTickets
++            } else {
++                this.ticketStorage.purgeStaleTickets(this.chunkMap);
++            }
++        }
++        weft.Timings.end(weft.Timings.Phase.CHUNK_TICKETS, start);
++        final long status = weft.Timings.start();
++        if (!weftBeside)
++        this.runDistanceManagerUpdates();
++        weft.Timings.end(weft.Timings.Phase.CHUNK_STATUS, status);
++        this.level.weft$structureStarts.tick();
++        ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getPlayerChunkLoader().tick(); // Paper - rewrite chunk system
++        weft.Timings.end(weft.Timings.Phase.CHUNK_SYSTEM, start);
++    }
++
++    /** Random ticks, spawning, custom spawners, and the changed blocks go to the players. For an undivided level. */
++    public void weft$tickChunks(final weft.area.Area area) {
++        this.tickChunks();
++    }
++
++    // for a divided level
++    private boolean weft$areasTick;
++    private long weft$passed;
++    private int weft$randomTicking;
++    private List<MobCategory> weft$categories = List.of();
++    private NaturalSpawner.@Nullable SpawnState weft$state;
++    private boolean weft$askSpawnListeners;
++    private boolean weft$asksRange; // whether the players get their PlayerNaturallySpawnCreaturesEvent in this tick. Inhabited time and lightning ask it too, also if no category spawns
++
++    /** What the chunk loops of the areas have in common. If they can not do it, because mobs are not counted per player or because of a switch, Paper's loop runs here. Main thread at the front. */
++    public void weft$beforeChunks() {
++        final long gameTime = this.level.getGameTime();
++        this.weft$passed = gameTime - this.lastInhabitedUpdate;
++        this.lastInhabitedUpdate = gameTime;
++        this.weft$areasTick = false;
++        if (this.level.isDebug() || !this.level.tickRateManager().runsNormally() || !this.level.paperConfig().unsupportedSettings.ticking.chunks) { // Paper - option to disable ticking
++            return;
++        }
++        if (!weft.world.TickTable.isUsable(this.level)) {
++            for (final weft.area.Area area : this.level.weft$areas.all()) {
++                if (area.table() != null) area.table().leaveOut();
++            }
++            final ProfilerFiller profiler = Profiler.get();
++            profiler.push("tickingChunks");
++            this.tickChunks(profiler, this.weft$passed);
++            profiler.pop();
++            return;
++        }
++        this.weft$areasTick = true;
++        long start = weft.Timings.start();
++        this.weft$state = this.weft$countMobs();
++        this.weft$spawnLoop().front();
++        weft.Timings.end(weft.Timings.Phase.SPAWN_COUNT, start);
++        start = weft.Timings.start();
++        final boolean spawns = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty();
++        this.weft$randomTicking = this.level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
++        this.weft$categories = List.of();
++        this.weft$asksRange = spawns && (this.spawnEnemies || this.spawnFriendlies);
++        if (this.weft$asksRange) {
++            this.weft$askSpawnListeners = com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent.getHandlerList().getRegisteredListeners().length != 0;
++            if (this.weft$askSpawnListeners) this.weft$askSpawnListeners(this.level.players());
++            final long every = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL);
++            this.weft$categories = NaturalSpawner.getFilteredSpawningCategories(this.weft$state, this.spawnFriendlies, this.spawnEnemies, every != 0L && gameTime % every == 0L, this.level);
++        }
++        if (spawns) {
++            this.level.tickCustomSpawners(this.spawnEnemies);
++        }
++        weft.Timings.end(weft.Timings.Phase.CUSTOM_SPAWNERS, start);
++    }
++
++    /** As in {@link #tickChunks(ProfilerFiller, long)}. */
++    private NaturalSpawner.SpawnState weft$countMobs() {
++        final int chunks = this.distanceManager.getNaturalSpawnChunkCount();
++        final NaturalSpawner.SpawnState state;
++        if ((this.spawnFriendlies || this.spawnEnemies) && weft.spawn.MobCount.SWITCH.on() && weft.spawn.MobLedger.SWITCH.on()) {
++            state = this.weft$spawnLoop().countMobs(chunks, this::getFullChunk, true); // each area does it for its players, see weft$tickArea
++        } else if (this.spawnFriendlies || this.spawnEnemies) {
++            for (final ServerPlayer player : this.level.players()) {
++                for (int i = 0; i < ServerPlayer.MOBCATEGORY_TOTAL_ENUMS; ++i) {
++                    player.mobCounts[i] = 0;
++                    player.mobBackoffCounts[i] = Math.max(player.mobBackoffCounts[i] - 1, 0);
++                }
++            }
++            state = weft.spawn.MobCount.SWITCH.on() ? this.weft$spawnLoop().countMobs(chunks, this::getFullChunk) : NaturalSpawner.createState(chunks, this.level.getAllEntities(), this::getFullChunk, null, true);
++        } else {
++            state = NaturalSpawner.createState(chunks, this.level.getAllEntities(), this::getFullChunk, null, false);
++        }
++        this.lastSpawnState = state;
++        return state;
++    }
++
++    private static final weft.Switch weft$KEEP_SPAWN_RANGE = weft.Switch.of("spawnrange.keep", true);
++
++    private static boolean weft$says(final com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent event, final ServerPlayer player, final int range) {
++        return event != null && !event.isCancelled() && event.getSpawnRadius() == (byte)range && event.getPlayer() == player.getBukkitEntity();
++    }
++
++    /** PlayerNaturallySpawnCreaturesEvent, also if nobody listens: it says how far from a player mobs may spawn. */
++    private void weft$askSpawnListeners(final List<ServerPlayer> players) {
++        for (final ServerPlayer player : players) {
++            final int range = Math.min(Math.min(this.level.spigotConfig.mobSpawnRange, player.getBukkitEntity().getViewDistance()), 8);
++            if (!this.weft$askSpawnListeners && weft$KEEP_SPAWN_RANGE.on() && weft$says(player.playerNaturallySpawnedEvent, player, range)) continue; // nobody sees the object, and the one of the last tick says the same
++            player.playerNaturallySpawnedEvent = new com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent(player.getBukkitEntity(), (byte)range);
++            if (this.weft$askSpawnListeners) player.playerNaturallySpawnedEvent.callEvent();
++        }
++    }
++
++    /** The same for one player of an area, if nobody listens. The event stays the same as long as it says the same. */
++    public void weft$giveSpawnRange(final ServerPlayer player) {
++        if (!this.weft$asksRange || this.weft$askSpawnListeners) return; // the old one stays as in Paper, or it was called at the front
++        final int range = Math.min(Math.min(this.level.spigotConfig.mobSpawnRange, player.getBukkitEntity().getViewDistance()), 8);
++        final com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent known = player.playerNaturallySpawnedEvent;
++        if (known == null || known.isCancelled() || known.getSpawnRadius() != (byte)range) {
++            player.playerNaturallySpawnedEvent = new com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent(player.getBukkitEntity(), (byte)range);
++        }
++    }
++
++    /** Whether the chunks of the areas tick. After the front. */
++    public boolean weft$areasTick() {
++        return this.weft$areasTick;
++    }
++
++    /** Whether mobs can appear in this area in this tick. After the front. */
++    public boolean weft$spawnsIn(final weft.area.Area area) {
++        return this.weft$areasTick && !this.weft$categories.isEmpty() && (this.spawnFriendlies || this.spawnEnemies);
++    }
++
++    /** Random ticks and spawning in an area of a divided level. Whoever runs it. */
++    public void weft$tickArea(final weft.area.Here here, final weft.area.Area area) {
++        final weft.world.TickTable table = area.table();
++        final long x15l = weft.Timings.start();
++        final boolean marked = weft.world.LoopAhead.isOn(table) && this.weft$areasTick;
++        final boolean asked = marked && this.weft$spawnsIn(area);
++        if (marked) table.ahead().finish(area.spawnLoop(), asked);
++        if (asked) this.level.weft$mobLedger.checkInArea(area); else
++        if (this.weft$areasTick && (this.spawnFriendlies || this.spawnEnemies)) this.level.weft$mobLedger.countInArea(area);
++        weft.Timings.end(weft.Timings.Phase.X_LEDGER, x15l);
++        if (!this.weft$areasTick || table.size() == 0 && table.isUpToDate()) {
++            return;
++        }
++        final long x15a = weft.Timings.start(); if (this.weft$asksRange && !this.weft$askSpawnListeners && !marked) this.weft$askSpawnListeners(area.players()); weft.Timings.end(weft.Timings.Phase.X_SPAWN_LISTENERS, x15a); // before begin, which marks who is close enough
++        final long x15t = weft.Timings.start();
++        table.begin(marked ? null : area::forEachPlayer, weft.Weft.VERIFY ? this::weft$isNearPlayer : null);
++        weft.Timings.end(weft.Timings.Phase.X_TABLE_BEGIN, x15t);
++        try {
++            weft.spawn.SpawnLoop spawning = null;
++            if (!this.weft$categories.isEmpty()) {
++                final long x15b = weft.Timings.start(); spawning = area.spawnLoop();
++                spawning.start(this.weft$state.weft$forArea(), this.weft$categories, table); weft.Timings.end(weft.Timings.Phase.X_SPAWN_START, x15b);
++            }
++            table.run(spawning, this.weft$passed, this.weft$randomTicking);
++            if (spawning != null) spawning.end();
++        } finally {
++            final long x15e = weft.Timings.start(); table.end(); weft.Timings.end(weft.Timings.Phase.X_TABLE_END, x15e);
++        }
++    }
++
++    /** The changed blocks and the light of an area go to the players. */
++    public void weft$broadcast(final weft.area.Area area) {
++        final Set<ChunkHolder> changed = area.changedChunks();
++        if (changed.isEmpty() || this.level.isDebug()) {
++            return;
++        }
++        if (!weft.net.ChangedBlocks.begin(area, changed)) {
++            changed.forEach(weft.net.ChangedBlocks::broadcast);
++        }
++        changed.clear();
++    }
++
++    /** Where a changed chunk waits until its players are told. */
++    private Set<ChunkHolder> weft$changedChunks(final int chunkX, final int chunkZ) {
++        return this.level.weft$areas.isDivided() ? this.level.weft$areas.owner(chunkX, chunkZ).changedChunks() : this.chunkHoldersToBroadcast;
++    }
++
++    /** Whoever runs the area. */
++    public void weft$track(final weft.area.Area area) {
++        final long start = weft.Timings.start();
++        this.chunkMap.tick();
++        weft.Timings.end(weft.Timings.Phase.TRACKER, start);
++    }
++
++    /** Chunks that nobody needs. Main thread. */
++    /** The first part of {@link #weft$unload}, while the areas run. Main thread. */
++    public void weft$unloadBeside() {
++        final long start = weft.Timings.start();
++        this.chunkMap.weft$unloadBeside();
++        weft.Timings.end(weft.Timings.Phase.CHUNK_BESIDE, start);
++    }
++
++    public void weft$unload(final BooleanSupplier hasTimeLeft) {
++        final long start = weft.Timings.start();
++        this.chunkMap.tick(hasTimeLeft);
++        weft.Timings.end(weft.Timings.Phase.CHUNK_UNLOAD, start);
++        weft.Timings.end(weft.Timings.Phase.CHUNK_SYSTEM, start);
++        this.clearCache();
++    }
++
++    public Set<ChunkHolder> weft$changedChunks() {
++        return this.chunkHoldersToBroadcast;
++    }
++    // Weft end - areas
+ 
+     private void tickChunks() {
+         long time = this.level.getGameTime();
+@@ -513,7 +_,9 @@
+                 profiler.pop();
+             }
+ 
++            final long weftBroadcast = weft.Timings.start(); // Weft - timings
+             this.broadcastChangedChunks(profiler);
++            weft.Timings.end(weft.Timings.Phase.BROADCAST, weftBroadcast); // Weft - timings
+             profiler.pop();
+         }
+     }
+@@ -533,7 +_,12 @@
+     }
+ 
+     private void tickChunks(final ProfilerFiller profiler, final long timeDiff) {
++        // Weft start - tick table
++        final weft.world.TickTable weftTable = weft.world.TickTable.isUsable(this.level) ? this.level.weft$tickTable : null; // what ticks the chunks in this tick, or null
++        if (weftTable == null && this.level.weft$tickTable != null) this.level.weft$tickTable.leaveOut(); // Weft - live ticks
++        // Weft end - tick table
+         profiler.push("naturalSpawnCount");
++        long weftT = weft.Timings.start(); // Weft - timings
+         int chunkCount = this.distanceManager.getNaturalSpawnChunkCount();
+         // Paper start - Optional per player mob spawns
+         NaturalSpawner.SpawnState spawnCookie;
+@@ -552,12 +_,19 @@
+                 }
+                 // Paper end - per player mob spawning backoff
+             }
++            // Weft start - mob count
++            if (weft.spawn.MobCount.SWITCH.on()) {
++                spawnCookie = this.weft$spawnLoop().countMobs(chunkCount, this::getFullChunk);
++            } else
++            // Weft end - mob count
+             spawnCookie = NaturalSpawner.createState(chunkCount, this.level.getAllEntities(), this::getFullChunk, null, true);
+         } else {
+             spawnCookie = NaturalSpawner.createState(chunkCount, this.level.getAllEntities(), this::getFullChunk, !this.level.paperConfig().entities.spawning.perPlayerMobSpawns ? new LocalMobCapCalculator(this.chunkMap) : null, false);
+         }
+         // Paper end - Optional per player mob spawns
+         this.lastSpawnState = spawnCookie;
++        weft.Timings.end(weft.Timings.Phase.SPAWN_COUNT, weftT); // Weft - timings
++        weftT = weft.Timings.start(); // Weft - timings
+         boolean doMobSpawning = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty(); // CraftBukkit
+         int tickSpeed = this.level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+         List<MobCategory> spawningCategories;
+@@ -577,10 +_,18 @@
+         }
+ 
+         List<LevelChunk> spawningChunks = this.spawningChunks;
++        weft.spawn.SpawnLoop spawnLoop = null; // Weft - spawn loop
+ 
+         try {
+             profiler.popPush("filteringSpawningChunks");
+-            this.chunkMap.collectSpawningChunks(spawningChunks);
++            // Weft start - tick table
++            final long weftList = weft.Timings.start();
++            if (weftTable != null) {
++                weftTable.begin(visitor -> this.level.moonrise$getNearbyPlayers().weft$forEachAround(visitor), this::weft$isNearPlayer);
++            } else // the list stays empty then
++            this.weft$collectSpawningChunks(spawningChunks); // Weft - player grid
++            weft.Timings.end(weft.Timings.Phase.CHUNK_LIST, weftList);
++            // Weft end - tick table
+             profiler.popPush("shuffleSpawningChunks");
+             // Paper start - chunk tick iteration optimisation
+             this.shuffleRandom.setSeed(this.level.getRandom().nextLong());
+@@ -588,22 +_,68 @@
+             // Paper end - chunk tick iteration optimisation
+             profiler.popPush("tickSpawningChunks");
+ 
++            // Weft start - tick table - both loops
++            if (weftTable != null) {
++                final weft.spawn.SpawnLoop spawning = spawningCategories.isEmpty() ? null : this.weft$spawnLoop();
++                if (spawning != null) spawning.start(spawnCookie, spawningCategories, weftTable);
++                weftTable.run(spawning, timeDiff, tickSpeed);
++                if (spawning != null) spawning.end();
++            }
++            // Weft end - tick table - both loops
++            // Weft start - spawn loop
++            if (weftTable == null && !spawningCategories.isEmpty() && (weft.spawn.SpawnLoop.CAPS.on() || weft.spawn.PlayerGrid.SWITCH.on())) {
++                spawnLoop = this.weft$spawnLoop();
++                spawnLoop.start(spawnCookie, spawningCategories, spawningChunks);
++            }
++            // Weft end - spawn loop
+             for (LevelChunk chunk : spawningChunks) {
++                // Weft start - spawn loop
++                if (spawnLoop != null) {
++                    chunk.incrementInhabitedTime(timeDiff);
++                    this.level.tickThunder(chunk);
++                    final long weftSpawn = weft.Timings.startDetail();
++                    spawnLoop.spawn(chunk);
++                    weft.Timings.endDetail(weft.Timings.Phase.SPAWN, weftSpawn);
++                    continue;
++                }
++                // Weft end - spawn loop
+                 this.tickSpawningChunk(chunk, timeDiff, spawningCategories, spawnCookie);
+             }
+         } finally {
+             spawningChunks.clear();
++            if (weftTable != null) weftTable.end(); // Weft - tick table
+         }
++
++        if (spawnLoop != null) spawnLoop.end(); // Weft - spawn loop
+ 
+         profiler.popPush("tickTickingChunks");
++        if (weftTable == null) // Weft - tick table - it has done that already
+         this.iterateTickingChunksFaster(); // Paper - chunk tick iteration optimizations
++        weft.Timings.end(weft.Timings.Phase.CHUNK_LOOP, weftT); // Weft - timings
+         if (doMobSpawning) {
+             profiler.popPush("customSpawners");
++            weftT = weft.Timings.start(); // Weft - timings
+             this.level.tickCustomSpawners(this.spawnEnemies);
++            weft.Timings.end(weft.Timings.Phase.CUSTOM_SPAWNERS, weftT); // Weft - timings
+         }
+ 
+         profiler.pop();
+     }
++
++    // Weft start - player grid
++    private void weft$collectSpawningChunks(final List<LevelChunk> output) {
++        if (weft.spawn.PlayerGrid.SWITCH.on()) {
++            final ca.spottedleaf.moonrise.common.list.ReferenceList<LevelChunk> chunks = ((ca.spottedleaf.moonrise.patches.chunk_tick_iteration.ChunkTickServerLevel)this.level).moonrise$getPlayerTickingChunks();
++            this.weft$spawnLoop().nearGrid().collectNear(chunks.getRawDataUnchecked(), chunks.size(), output, this::weft$isNearPlayer);
++        } else {
++            this.chunkMap.collectSpawningChunks(output);
++        }
++    }
++
++    private boolean weft$isNearPlayer(final LevelChunk chunk) {
++        return this.chunkMap.isChunkNearPlayer(this.chunkMap, chunk.getPos(), chunk);
++    }
++    // Weft end - player grid
+ 
+     private void tickSpawningChunk(
+         final LevelChunk chunk, final long timeDiff, final List<MobCategory> spawningCategories, final NaturalSpawner.SpawnState spawnCookie
+@@ -616,7 +_,9 @@
+ 
+         if (!spawningCategories.isEmpty()) {
+             if (this.level.getWorldBorder().isWithinBounds(chunkPos)) { // Paper - rewrite chunk system
++                final long weftSpawn = weft.Timings.startDetail(); // Weft - timings
+                 NaturalSpawner.spawnForChunk(this.level, chunk, spawnCookie, spawningCategories);
++                weft.Timings.endDetail(weft.Timings.Phase.SPAWN, weftSpawn); // Weft - timings
+             }
+         }
+     }
+@@ -663,7 +_,7 @@
+         int zc = SectionPos.blockToSectionCoord(pos.getZ());
+         ChunkHolder chunk = this.getVisibleChunkIfPresent(ChunkPos.pack(xc, zc));
+         if (chunk != null && chunk.blockChanged(pos)) {
+-            this.chunkHoldersToBroadcast.add(chunk);
++            this.weft$changedChunks(xc, zc).add(chunk); // Weft - areas
+         }
+     }
+ 
+@@ -671,11 +_,32 @@
+     public void onLightUpdate(final LightLayer layer, final SectionPos pos) {
+         this.mainThreadProcessor.execute(() -> {
+             ChunkHolder chunk = this.getVisibleChunkIfPresent(pos.chunk().pack());
++            weft.lane.Lane.reach(this.level, pos.x(), pos.z()); // Weft - areas
+             if (chunk != null && chunk.sectionLightChanged(layer, pos.y())) {
+-                this.chunkHoldersToBroadcast.add(chunk);
+-            }
+-        });
+-    }
++                this.weft$changedChunks(pos.x(), pos.z()).add(chunk); // Weft - areas
++            }
++        });
++    }
++
++    // Weft start - light of new chunks
++    @Override
++    public void weft$onLightUpdates(LightLayer type, int chunkX, int chunkZ, int lowest, long sections) {
++        this.mainThreadProcessor.execute(() -> {
++            ChunkHolder holder = this.getVisibleChunkIfPresent(ChunkPos.pack(chunkX, chunkZ));
++            weft.lane.Lane.reach(this.level, chunkX, chunkZ); // Weft - areas
++            if (holder == null) {
++                return;
++            }
++            boolean changed = false;
++            for (long left = sections; left != 0L; left &= left - 1L) {
++                changed |= holder.sectionLightChanged(type, lowest + Long.numberOfTrailingZeros(left));
++            }
++            if (changed) {
++                this.weft$changedChunks(chunkX, chunkZ).add(holder); // Weft - areas
++            }
++        });
++    }
++    // Weft end - light of new chunks
+ 
+     public boolean hasActiveTickets() {
+         return this.ticketStorage.shouldKeepDimensionActive();
+@@ -721,7 +_,11 @@
+     }
+ 
+     public boolean hasEntityWithId(final int id) {
+-        return this.chunkMap.hasEntityWithId(id);
++        // Weft start - state - whoever makes an entity asks, also threads that generate the world, while others change the map
++        synchronized (this.chunkMap.entityMap) {
++            return this.chunkMap.hasEntityWithId(id);
++        }
++        // Weft end - state
+     }
+ 
+     public void removeEntity(final Entity entity) {
+@@ -801,6 +_,40 @@
+             super("Chunk source main thread executor for " + level.dimension().identifier(), false);
+         }
+ 
++        // Weft start - generation gives way to the tick, but not if the tick waits for it
++        @Override
++        public void managedBlock(final BooleanSupplier isDone) {
++            final boolean weftTicking = weft.worldgen.GiveWay.waits();
++            final boolean weftOnMain = this.isSameThread(); // Weft - wake the thread that waits for a chunk
++            final BooleanSupplier weftOuter = weftOnMain ? this.weft$isDone : null; // Weft - wake the thread that waits for a chunk
++            if (weftOnMain) this.weft$isDone = isDone; // Weft - wake the thread that waits for a chunk
++            try {
++                super.managedBlock(isDone);
++            } finally {
++                if (weftOnMain) this.weft$isDone = weftOuter; // Weft - wake the thread that waits for a chunk
++                weft.worldgen.GiveWay.waited(weftTicking);
++            }
++            // Weft end - generation gives way to the tick, but not if the tick waits for it
++        }
++
++        // Weft start - wake the thread that waits for a chunk
++        /** What the server thread waits for just now, or null. Server thread only. */
++        @Nullable
++        private BooleanSupplier weft$isDone;
++
++        @Override
++        protected void waitForTasks() {
++            final BooleanSupplier isDone = this.weft$isDone;
++            if (isDone == null || !this.isSameThread()) {
++                super.waitForTasks();
++                return;
++            }
++            weft.net.News.flushIfDue();
++            Thread.yield();
++            weft.engine.Nap.forChunk("waiting for tasks", () -> isDone.getAsBoolean() || ServerChunkCache.this.weft$hasPollWork(((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)ServerChunkCache.this.level).moonrise$getChunkTaskScheduler()), 100_000L);
++        }
++        // Weft end - wake the thread that waits for a chunk
++
+         @Override
+         public Runnable wrapRunnable(final Runnable runnable) {
+             return runnable;
+@@ -829,6 +_,18 @@
+ 
+         @Override
+         protected boolean pollTask() {
++            // Weft start - main epoch - every chunk task on the main thread comes from here
++            weft.world.ChunkPreview.pauseReaders();
++            weft.MainEpoch.changed();
++            final boolean ran = this.weft$pollTask();
++            if (!ran && weft.engine.HopperPrecheck.FEATURE.enabled()) weft.engine.HopperPrecheck.polledNothing(); // Weft - hopper precheck
++            weft.MainEpoch.changed();
++            return ran;
++        }
++
++        private boolean weft$pollTask() {
++            // Weft end - main epoch
++            if (weft.area.ChunkWork.runLater()) return true; // Weft - areas
+             if (ServerChunkCache.this.runDistanceManagerUpdates()) {
+                 return true;
+             }

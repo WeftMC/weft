@@ -1,0 +1,24 @@
+--- a/net/minecraft/world/level/biome/MultiNoiseBiomeSource.java
++++ b/net/minecraft/world/level/biome/MultiNoiseBiomeSource.java
+@@ -40,6 +_,21 @@
+         return this.parameters.map(direct -> direct, preset -> preset.value().parameters());
+     }
+ 
++    // Weft start - biome columns
++    Climate.RTree<Holder<Biome>> weft$tree() {
++        return this.parameters().index;
++    }
++
++    /** Asks something about biomes and forgets which one was found last, as if nobody had asked. */
++    public boolean weft$withoutMemory(final java.util.function.BooleanSupplier question) {
++        final Climate.RTree<Holder<Biome>> tree = this.weft$tree();
++        final var before = tree.lastResult.get();
++        final boolean answer = question.getAsBoolean();
++        tree.lastResult.set(before);
++        return answer;
++    }
++    // Weft end - biome columns
++
+     @Override
+     protected Stream<Holder<Biome>> collectPossibleBiomes() {
+         return this.parameters().values().stream().map(Pair::getSecond);

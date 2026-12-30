@@ -1,0 +1,59 @@
+--- a/net/minecraft/network/protocol/game/ClientboundLightUpdatePacketData.java
++++ b/net/minecraft/network/protocol/game/ClientboundLightUpdatePacketData.java
+@@ -36,6 +_,15 @@
+         this.skyUpdates = Lists.newArrayList();
+         this.blockUpdates = Lists.newArrayList();
+ 
++        // Weft start - collect light data without copying it twice
++        if (weft.net.LightData.SWITCH.on() && weft.net.LightData.collect(
++            chunkPos, lightEngine, skyChangedLightSectionFilter, blockChangedLightSectionFilter, this.skyYMask, this.blockYMask, this.emptySkyYMask, this.emptyBlockYMask, this.skyUpdates, this.blockUpdates
++        )) {
++            if (weft.Weft.VERIFY) weft.net.LightData.verify(this, chunkPos, lightEngine, skyChangedLightSectionFilter, blockChangedLightSectionFilter);
++            return;
++        }
++        // Weft end - collect light data without copying it twice
++
+         for (int sectionIndex = 0; sectionIndex < lightEngine.getLightSectionCount(); sectionIndex++) {
+             if (skyChangedLightSectionFilter == null || skyChangedLightSectionFilter.get(sectionIndex)) {
+                 this.prepareSectionData(chunkPos, lightEngine, LightLayer.SKY, sectionIndex, this.skyYMask, this.emptySkyYMask, this.skyUpdates);
+@@ -55,6 +_,40 @@
+         this.skyUpdates = input.readList(DATA_LAYER_STREAM_CODEC);
+         this.blockUpdates = input.readList(DATA_LAYER_STREAM_CODEC);
+     }
++
++    // Weft start - share chunk data between players
++    private ClientboundLightUpdatePacketData(ClientboundLightUpdatePacketData other) {
++        this.skyYMask = (BitSet)other.skyYMask.clone();
++        this.blockYMask = (BitSet)other.blockYMask.clone();
++        this.emptySkyYMask = (BitSet)other.emptySkyYMask.clone();
++        this.emptyBlockYMask = (BitSet)other.emptyBlockYMask.clone();
++        this.skyUpdates = Lists.newArrayList();
++        this.blockUpdates = Lists.newArrayList();
++        other.skyUpdates.forEach(data -> this.skyUpdates.add(data.clone()));
++        other.blockUpdates.forEach(data -> this.blockUpdates.add(data.clone()));
++    }
++
++    private ClientboundLightUpdatePacketData() {
++        this.skyYMask = new BitSet();
++        this.blockYMask = new BitSet();
++        this.emptySkyYMask = new BitSet();
++        this.emptyBlockYMask = new BitSet();
++        this.skyUpdates = Lists.newArrayList();
++        this.blockUpdates = Lists.newArrayList();
++    }
++
++    /** All light of a chunk. Its arrays belong to the chunk, nobody may write into them. Null if this is not the server's own light engine. */
++    @Nullable
++    public static ClientboundLightUpdatePacketData weft$lent(ChunkPos chunkPos, LevelLightEngine lightEngine) {
++        ClientboundLightUpdatePacketData data = new ClientboundLightUpdatePacketData();
++        return weft.net.LightData.collectLent(chunkPos, lightEngine, data.skyYMask, data.blockYMask, data.emptySkyYMask, data.emptyBlockYMask, data.skyUpdates, data.blockUpdates) ? data : null;
++    }
++
++    /** Nothing in the copy belongs to this one. */
++    ClientboundLightUpdatePacketData weft$copy() {
++        return new ClientboundLightUpdatePacketData(this);
++    }
++    // Weft end - share chunk data between players
+ 
+     public void write(final FriendlyByteBuf output) {
+         output.writeBitSet(this.skyYMask);

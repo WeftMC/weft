@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/ai/behavior/AnimalPanic.java
++++ b/net/minecraft/world/entity/ai/behavior/AnimalPanic.java
+@@ -110,6 +_,8 @@
+             return Optional.empty();
+         }
+ 
++        if (weft.ai.BlockScans.nothing(level, mobPosition, 5, 1, state -> state.getFluidState().is(FluidTags.WATER))) return Optional.empty(); // Weft - block scans
++
+         Predicate<BlockPos> posPredicate;
+         if (Mth.ceil(mob.getBbWidth()) == 2) {
+             posPredicate = from -> BlockPos.squareOutSouthEast(from).allMatch(pos -> level.getFluidState(pos).is(FluidTags.WATER));

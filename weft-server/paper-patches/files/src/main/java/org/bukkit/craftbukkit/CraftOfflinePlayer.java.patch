@@ -1,0 +1,10 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftOfflinePlayer.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftOfflinePlayer.java
+@@ -379,6 +_,7 @@
+             return CraftLocation.toBukkit(respawnConfig.respawnData().pos(), level, respawnConfig.respawnData().yaw(), respawnConfig.respawnData().pitch());
+         }
+ 
++        weft.lane.Api.around(level, respawnConfig.respawnData().pos().getX(), respawnConfig.respawnData().pos().getZ(), 4.0); // Weft - lane
+         return ServerPlayer.findRespawnAndUseSpawnBlock(level, respawnConfig, false)
+             .map(resolvedPos -> CraftLocation.toBukkit(resolvedPos.position(), level, resolvedPos.yaw(), resolvedPos.pitch()))
+             .orElse(null);

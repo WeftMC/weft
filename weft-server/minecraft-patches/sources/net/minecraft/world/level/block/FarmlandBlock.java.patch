@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/level/block/FarmlandBlock.java
++++ b/net/minecraft/world/level/block/FarmlandBlock.java
+@@ -124,8 +_,8 @@
+                 level.getCraftServer().getPluginManager().callEvent((org.bukkit.event.entity.EntityInteractEvent) cancellable);
+             }
+ 
+-            if (cancellable.isCancelled()) {
+-                return;
++            if (cancellable.isCancelled() || weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) { // Weft - lane - somebody else has taken it while the area waited: there would be dirt
++                    return;
+             }
+ 
+             if (!org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(entity, pos, Blocks.DIRT.defaultBlockState())) {

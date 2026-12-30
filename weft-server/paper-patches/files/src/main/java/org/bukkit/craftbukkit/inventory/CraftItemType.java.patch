@@ -1,0 +1,11 @@
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftItemType.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftItemType.java
+@@ -103,7 +_,7 @@
+     @Override
+     public ItemStack createItemStack(final int amount, final @Nullable Consumer<? super M> metaConfigurator) {
+         final net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(this.getHandle(), amount);
+-        final CraftItemStack mirror = CraftItemStack.asCraftMirror(stack);
++        final CraftItemStack mirror = CraftItemStack.weft$own(stack); // Weft - lane
+         if (metaConfigurator != null) {
+             mirror.editMeta(this.getItemMetaClass(), metaConfigurator);
+         }

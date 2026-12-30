@@ -1,0 +1,118 @@
+--- a/net/minecraft/stats/ServerStatsCounter.java
++++ b/net/minecraft/stats/ServerStatsCounter.java
+@@ -36,6 +_,7 @@
+ import net.minecraft.util.Util;
+ import net.minecraft.util.datafix.DataFixTypes;
+ import net.minecraft.world.entity.player.Player;
++import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
+ public class ServerStatsCounter extends StatsCounter {
+@@ -51,6 +_,47 @@
+         }, map -> map.entrySet().stream().collect(Collectors.groupingBy(entry -> entry.getKey().getType(), Util.toMap())));
+     private final Path file;
+     private final Set<Stat<?>> dirty = Sets.newHashSet();
++    // Weft start - count without a search
++    public static final weft.Switch weft$SWITCH = weft.Switch.of("statclocks", true);
++    private final int[] weft$clocks = new int[Stats.weft$CLOCKS.length];
++    /**
++     * The clocks whose value is in the array, by index. The map may still have an older one, but it does have one, and
++     * the statistic is in the set of changed ones.
++     */
++    private int weft$running;
++    private final boolean weft$exact = this.getClass() == ServerStatsCounter.class;
++
++    /** Does what {@link #increment} does. False: nothing was done. */
++    public boolean weft$advance(Stat<?> stat, int amount) {
++        final int clock = stat.weft$clock;
++        if (clock < 0 || (this.weft$running & 1 << clock) == 0 || !weft$SWITCH.on() || org.spigotmc.SpigotConfig.disableStatSaving || !org.spigotmc.SpigotConfig.forcedStats.isEmpty()) {
++            return false;
++        }
++        final int value = (int)Math.min((long)this.weft$clocks[clock] + amount, 2147483647L);
++        this.weft$clocks[clock] = value;
++        if (weft.Weft.VERIFY) {
++            final int expected = (int)Math.min((long)this.stats.getInt(stat) + amount, 2147483647L);
++            this.stats.put(stat, expected);
++            weft.Verify.check("statclocks", value == expected && this.dirty.contains(stat), () -> stat + " " + value + " " + expected);
++        }
++        return true;
++    }
++
++    /** Writes the values where Paper has them. */
++    private void weft$settle() {
++        for (int clocks = this.weft$running; clocks != 0; clocks &= clocks - 1) {
++            final int clock = Integer.numberOfTrailingZeros(clocks);
++            this.stats.put(Stats.weft$CLOCKS[clock], this.weft$clocks[clock]);
++        }
++        this.weft$running = 0; // after the map, somebody may read on another thread
++    }
++
++    @Override
++    public int getValue(Stat<?> stat) {
++        final int clock = stat.weft$clock;
++        return clock >= 0 && (this.weft$running & 1 << clock) != 0 ? this.weft$clocks[clock] : super.getValue(stat);
++    }
++    // Weft end - count without a search
+ 
+     private static <T> Codec<Map<Stat<?>, Integer>> createTypedStatsCodec(final StatType<T> type) {
+         Codec<T> valueCodec = type.getRegistry().byNameCodec();
+@@ -65,6 +_,7 @@
+ 
+     public ServerStatsCounter(final MinecraftServer server, final Path file) {
+         this.file = file;
++        weft.save.PlayerFiles.await(file); // Weft - files of players on a thread of their own
+         if (Files.isRegularFile(file)) {
+             try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                 JsonElement element = StrictJsonParser.parse(reader);
+@@ -90,6 +_,7 @@
+ 
+     public void save() {
+         if (org.spigotmc.SpigotConfig.disableStatSaving) return; // Spigot
++        weft.save.PlayerFiles.await(this.file); // Weft - files of players on a thread of their own
+         try {
+             FileUtil.createDirectoriesSafe(this.file.getParent());
+ 
+@@ -101,15 +_,35 @@
+         }
+     }
+ 
++    // Weft start - files of players on a thread of their own
++    /** The first half of {@link #save}: what is to be written. Null if there is nothing. */
++    public weft.save.PlayerFiles.@Nullable Write weft$take() {
++        if (org.spigotmc.SpigotConfig.disableStatSaving) return null;
++        this.weft$settle(); // Weft - count without a search - the clocks are in the map only then
++        return weft.save.PlayerFiles.checked(weft.save.PlayerStatistics.of(this.file, this.stats), "statistics", out -> weft.save.PlayerStatistics.write(this.toJson(), out));
++    }
++    // Weft end - files of players on a thread of their own
++
+     @Override
+     public void setValue(final Player player, final Stat<?> stat, final int count) {
+         if (org.spigotmc.SpigotConfig.disableStatSaving) return; // Spigot
+         if (stat.getType() == Stats.CUSTOM && stat.getValue() instanceof final net.minecraft.resources.Identifier key && org.spigotmc.SpigotConfig.forcedStats.get(key) != null) return; // Paper - disable saving forced stats
+         super.setValue(player, stat, count);
+         this.dirty.add(stat);
++        // Weft start - count without a search
++        if (stat.weft$clock >= 0) {
++            if (this.weft$exact && weft$SWITCH.on()) {
++                this.weft$clocks[stat.weft$clock] = count;
++                this.weft$running |= 1 << stat.weft$clock;
++            } else {
++                this.weft$running &= ~(1 << stat.weft$clock);
++            }
++        }
++        // Weft end - count without a search
+     }
+ 
+     private Set<Stat<?>> getDirty() {
++        this.weft$settle(); // Weft - count without a search
+         Set<Stat<?>> result = Sets.newHashSet(this.dirty);
+         this.dirty.clear();
+         return result;
+@@ -127,6 +_,7 @@
+     }
+ 
+     protected JsonElement toJson() {
++        this.weft$settle(); // Weft - count without a search
+         JsonObject result = new JsonObject();
+         result.add("stats", STATS_CODEC.encodeStart(JsonOps.INSTANCE, this.stats).getOrThrow());
+         result.addProperty("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());

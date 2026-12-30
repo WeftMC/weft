@@ -1,0 +1,83 @@
+--- a/net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement.java
++++ b/net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement.java
+@@ -134,7 +_,7 @@
+                                 Math.min(centerY + maxDistanceFromCenter.vertical() + 1, heightAccessor.getMaxY() + 1 - dimensionPadding.top()),
+                                 centerZ + maxDistanceFromCenter.horizontal() + 1
+                             );
+-                            VoxelShape shape = Shapes.join(Shapes.create(aabb), Shapes.create(AABB.of(box)), BooleanOp.ONLY_FIRST);
++                            MutableObject<VoxelShape> shape = weft.worldgen.climate.FreeSpace.around(aabb, box); // Weft - world generation - a list of boxes instead of a shape
+                             addPieces(
+                                 context.randomState(),
+                                 maxDepth,
+@@ -198,12 +_,12 @@
+         final Registry<StructureTemplatePool> pools,
+         final PoolElementStructurePiece centerPiece,
+         final List<PoolElementStructurePiece> pieces,
+-        final VoxelShape shape,
++        final MutableObject<VoxelShape> shape, // Weft - world generation
+         final PoolAliasLookup poolAliasLookup,
+         final LiquidSettings liquidSettings
+     ) {
+         JigsawPlacement.Placer placer = new JigsawPlacement.Placer(pools, maxDepth, chunkGenerator, structureTemplateManager, pieces, random);
+-        placer.tryPlacingChildren(centerPiece, new MutableObject<>(shape), 0, doExpansionHack, heightAccessor, randomState, poolAliasLookup, liquidSettings);
++        placer.tryPlacingChildren(centerPiece, shape, 0, doExpansionHack, heightAccessor, randomState, poolAliasLookup, liquidSettings); // Weft - world generation
+ 
+         while (placer.placing.hasNext()) {
+             JigsawPlacement.PieceState state = placer.placing.next();
+@@ -305,7 +_,7 @@
+             Rotation sourceRotation = sourcePiece.getRotation();
+             StructureTemplatePool.Projection sourceProjection = sourceElement.getProjection();
+             boolean sourceRigid = sourceProjection == StructureTemplatePool.Projection.RIGID;
+-            MutableObject<VoxelShape> sourceFree = new MutableObject<>();
++            MutableObject<VoxelShape> sourceFree = weft.worldgen.climate.FreeSpace.create(); // Weft - world generation
+             BoundingBox sourceBB = sourcePiece.getBoundingBox();
+             int sourceBoxY = sourceBB.minY();
+ 
+@@ -340,6 +_,11 @@
+                             MutableObject<VoxelShape> childrenFree;
+                             if (attachInsideSource) {
+                                 childrenFree = sourceFree;
++                                // Weft start - world generation
++                                if (sourceFree instanceof final weft.worldgen.climate.FreeSpace space) {
++                                    if (!space.started()) space.start(AABB.of(sourceBB));
++                                } else
++                                // Weft end - world generation
+                                 if (sourceFree.get() == null) {
+                                     sourceFree.setValue(Shapes.create(AABB.of(sourceBB)));
+                                 }
+@@ -364,6 +_,7 @@
+                                     List<StructureTemplate.JigsawBlockInfo> targetJigsaws = targetElement.getShuffledJigsawBlocks(
+                                         this.structureTemplateManager, BlockPos.ZERO, targetRotation, this.random
+                                     );
++                                    if (childrenFree instanceof weft.worldgen.climate.FreeSpace && !weft.worldgen.climate.FreeSpace.canAttach(sourceJigsaw, targetJigsaws)) continue; // Weft - world generation - nothing below would do anything
+                                     BoundingBox hackBox = targetElement.getBoundingBox(this.structureTemplateManager, BlockPos.ZERO, targetRotation);
+                                     int expandTo;
+                                     if (doExpansionHack && hackBox.getYSpan() <= 16) {
+@@ -403,6 +_,12 @@
+                                                 this.structureTemplateManager, rawTargetBoxPos, targetRotation
+                                             );
+                                             int rawTargetY = rawTargetBB.minY();
++                                            // Weft start - world generation - out of reach at every height: do not ask for the height of the ground
++                                            if (childrenFree instanceof final weft.worldgen.climate.FreeSpace space && !space.fitsAside(rawTargetBB)
++                                                && this.chunkGenerator.getClass() == net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.class) {
++                                                continue;
++                                            }
++                                            // Weft end - world generation
+                                             StructureTemplatePool.Projection targetProjection = targetElement.getProjection();
+                                             boolean targetRigid = targetProjection == StructureTemplatePool.Projection.RIGID;
+                                             int targetJigsawLocalY = targetJigsawLocalPos.getY();
+@@ -435,9 +_,13 @@
+                                                 targetBB.encapsulate(new BlockPos(targetBB.minX(), targetBB.minY() + newSize, targetBB.minZ()));
+                                             }
+ 
+-                                            if (!Shapes.joinIsNotEmpty(
++                                            // Weft start - world generation
++                                            final weft.worldgen.climate.FreeSpace boxes = childrenFree instanceof final weft.worldgen.climate.FreeSpace space ? space : null;
++                                            if (boxes != null ? boxes.fits(targetBB) : !Shapes.joinIsNotEmpty(
+                                                 childrenFree.get(), Shapes.create(AABB.of(targetBB).deflate(0.25)), BooleanOp.ONLY_SECOND
+                                             )) {
++                                                if (boxes != null) boxes.take(targetBB); else
++                                                // Weft end - world generation
+                                                 childrenFree.setValue(
+                                                     Shapes.joinUnoptimized(childrenFree.get(), Shapes.create(AABB.of(targetBB)), BooleanOp.ONLY_FIRST)
+                                                 );

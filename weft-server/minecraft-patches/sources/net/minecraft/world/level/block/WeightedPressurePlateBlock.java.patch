@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/WeightedPressurePlateBlock.java
++++ b/net/minecraft/world/level/block/WeightedPressurePlateBlock.java
+@@ -43,6 +_,7 @@
+         // int min = Math.min(getEntityCount(level, TOUCH_AABB.move(pos), Entity.class), this.maxWeight);
+         int count = 0;
+         for (Entity entity : getEntities(level, TOUCH_AABB.move(pos), Entity.class)) {
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return 0; // Weft - lane - somebody else has taken it while the area waited for the one before: in Paper nobody hears of a plate that has gone
+             org.bukkit.event.Cancellable cancellable;
+ 
+             if (entity instanceof net.minecraft.world.entity.player.Player player) {

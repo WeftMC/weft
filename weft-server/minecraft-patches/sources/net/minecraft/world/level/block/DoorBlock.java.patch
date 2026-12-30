@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/DoorBlock.java
++++ b/net/minecraft/world/level/block/DoorBlock.java
+@@ -232,6 +_,7 @@
+             if (!org.bukkit.craftbukkit.event.CraftEventFactory.callBinaryRedstoneChange(level, pos, signal)) {
+                 return;
+             }
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+             // Paper end - Call BlockRedstoneEvent
+             if (signal != state.getValue(OPEN)) {
+                 this.playSound(null, level, pos, signal);

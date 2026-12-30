@@ -1,0 +1,44 @@
+--- a/net/minecraft/advancements/triggers/LightningStrikeTrigger.java
++++ b/net/minecraft/advancements/triggers/LightningStrikeTrigger.java
+@@ -21,10 +_,41 @@
+     }
+ 
+     public void trigger(final ServerPlayer player, final LightningBolt lightning, final List<Entity> entitiesAround) {
++        // Weft start - ask about the bystanders of a lightning only if the rest is right
++        if (weft$LAZY.on()) {
++            final LootContext strike = EntityPredicate.createContext(player, lightning);
++            final LootContext[] contexts = new LootContext[entitiesAround.size()];
++            this.trigger(player, t -> {
++                final boolean matches = (t.lightning.isEmpty() || t.lightning.get().matches(strike))
++                    && (t.bystander.isEmpty() || weft$anyMatches(t.bystander.get(), player, entitiesAround, contexts));
++                if (weft.Weft.VERIFY) {
++                    weft.Verify.check("lightningtrigger", matches == t.matches(strike, entitiesAround.stream().map(v -> EntityPredicate.createContext(player, v)).toList()), () -> "another answer for " + player);
++                }
++                return matches;
++            });
++            return;
++        }
++        // Weft end - ask about the bystanders of a lightning only if the rest is right
+         List<LootContext> entitiesAroundContexts = entitiesAround.stream().map(v -> EntityPredicate.createContext(player, v)).collect(Collectors.toList());
+         LootContext lightningContext = EntityPredicate.createContext(player, lightning);
+         this.trigger(player, t -> t.matches(lightningContext, entitiesAroundContexts));
+     }
++
++    // Weft start - ask about the bystanders of a lightning only if the rest is right
++    private static final weft.Switch weft$LAZY = weft.Switch.of("lightningtrigger", true);
++
++    private static boolean weft$anyMatches(final ContextAwarePredicate predicate, final ServerPlayer player, final List<Entity> entities, final LootContext[] contexts) {
++        for (int i = 0; i < contexts.length; ++i) {
++            if (contexts[i] == null) {
++                contexts[i] = EntityPredicate.createContext(player, entities.get(i));
++            }
++            if (predicate.matches(contexts[i])) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - ask about the bystanders of a lightning only if the rest is right
+ 
+     public record TriggerInstance(
+         @Override Optional<ContextAwarePredicate> player, Optional<ContextAwarePredicate> lightning, Optional<ContextAwarePredicate> bystander

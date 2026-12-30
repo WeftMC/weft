@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/levelgen/placement/PlacedFeature.java
++++ b/net/minecraft/world/level/levelgen/placement/PlacedFeature.java
+@@ -43,6 +_,7 @@
+     }
+ 
+     private boolean placeWithContext(final PlacementContext context, final RandomSource random, final BlockPos origin) {
++        if (weft.worldgen.Positions.SWITCH.on()) return weft.worldgen.Positions.place(this, context, random, origin, null); // Weft - feature positions without streams
+         Stream<BlockPos> placements = Stream.of(origin);
+ 
+         for (PlacementModifier placementModifier : this.placement) {

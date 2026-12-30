@@ -1,0 +1,10 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftIllager.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftIllager.java
+@@ -12,6 +_,7 @@
+ 
+     @Override
+     public AbstractIllager getHandle() {
++        weft.lane.Api.entity(this.entity); // Weft - lane
+         return (AbstractIllager) this.entity;
+     }
+ }

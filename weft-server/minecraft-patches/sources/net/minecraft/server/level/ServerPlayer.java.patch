@@ -1,0 +1,419 @@
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -224,6 +_,25 @@
+     private static final AttributeModifier CREATIVE_ENTITY_INTERACTION_RANGE_MODIFIER = new AttributeModifier(
+         Identifier.withDefaultNamespace("creative_mode_entity_range"), 2.0, AttributeModifier.Operation.ADD_VALUE
+     );
++    private static final weft.Switch weft$HELD_MAPS = weft.Switch.of("heldmaps", true); // Weft - look for maps without searching for the list of every slot
++    public final weft.net.ViewerState weft$viewerState = new weft.net.ViewerState(); // Weft - skip unchanged viewers in the entity tracker
++
++    // Weft start - ask only who hides somebody
++    private static final weft.Switch WEFT_CAN_SEE = weft.Switch.of("cansee", true);
++
++    /** {@code getBukkitEntity().canSee(entity.getBukkitEntity())}. Most players have nothing hidden, and most entities are visible by default. */
++    public final boolean weft$canSee(final Entity entity) {
++        if (WEFT_CAN_SEE.on() && entity.visibleByDefault && this.getBukkitEntityRaw() instanceof final org.bukkit.craftbukkit.entity.CraftPlayer own
++            && own.getClass() == org.bukkit.craftbukkit.entity.CraftPlayer.class && !own.weft$hasHidden()) {
++            final org.bukkit.craftbukkit.entity.CraftEntity other = entity.getBukkitEntityRaw();
++            if (other == null || weft.entity.ClassInfo.isVanilla(other.getClass())) {
++                if (weft.Weft.VERIFY) weft.Verify.check("cansee", own.canSee(entity.getBukkitEntity()), () -> this + " does not see " + entity);
++                return true;
++            }
++        }
++        return this.getBukkitEntity().canSee(entity.getBukkitEntity());
++    }
++    // Weft end - ask only who hides somebody
+     private static final Component SPAWN_SET_MESSAGE = Component.translatable("block.minecraft.set_spawn");
+     private static final AttributeModifier WAYPOINT_TRANSMIT_RANGE_CROUCH_MODIFIER = new AttributeModifier(
+         Identifier.withDefaultNamespace("waypoint_transmit_range_crouch"), -1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+@@ -275,7 +_,7 @@
+     private @Nullable BlockPos raidOmenPosition;
+     private Vec3 lastKnownClientMovement = Vec3.ZERO;
+     private Input lastClientInput = Input.EMPTY;
+-    private final Set<ThrownEnderpearl> enderPearls = new HashSet<>();
++    private final Set<ThrownEnderpearl> enderPearls = new HashSet<>(); // Weft - state - locked, a pearl can be in another area than its player
+     private long timeEntitySatOnShoulder;
+     private CompoundTag shoulderEntityLeft = new CompoundTag();
+     private CompoundTag shoulderEntityRight = new CompoundTag();
+@@ -407,6 +_,8 @@
+         }
+         // CraftBukkit end
+     };
++    public weft.skript.compile.Note[] weft$notes; // Weft - Skript - what scripts would do for this player
++    public int weft$listIndex; // Weft - only ask those who see the board: where the player was in PlayerList.players
+     private Set<DebugSubscription<?>> requestedDebugSubscriptions = Set.of();
+     private int containerCounter;
+     public boolean wonGame;
+@@ -422,6 +_,8 @@
+     public final int[] mobCounts = new int[MOBCATEGORY_TOTAL_ENUMS];
+     // Paper end - Optional per player mob spawns
+     public final int[] mobBackoffCounts = new int[MOBCATEGORY_TOTAL_ENUMS]; // Paper - per player mob count backoff
++    public final int[] weft$mobsAround = new int[MOBCATEGORY_TOTAL_ENUMS]; // Weft - mob ledger - the mobs in the chunks where this player is in the TICK_VIEW_DISTANCE list
++    public int weft$fullCategories; // Weft - spawn caps - bit per mob category that may not spawn near this player, only valid inside weft.spawn.SpawnLoop
+     // CraftBukkit start
+     public @Nullable String lastKnownName; // Better rename detection
+     public String displayName;
+@@ -614,10 +_,11 @@
+     }
+ 
+     private void saveEnderPearls(final ValueOutput playerOutput) {
+-        if (!this.enderPearls.isEmpty()) {
++        final Set<ThrownEnderpearl> enderPearls = this.weft$enderPearls(); // Weft - state
++        if (!enderPearls.isEmpty()) { // Weft - state
+             ValueOutput.ValueOutputList pearlsOutput = playerOutput.childrenList("ender_pearls");
+ 
+-            for (ThrownEnderpearl enderPearl : this.enderPearls) {
++            for (ThrownEnderpearl enderPearl : enderPearls) { // Weft - state
+                 if (enderPearl.level().paperConfig().misc.legacyEnderPearlBehavior) continue; // Paper - Allow using old ender pearl behavior
+                 if (enderPearl.isRemoved()) {
+                     LOGGER.warn("Trying to save removed ender pearl, skipping");
+@@ -710,25 +_,20 @@
+         CriteriaTriggers.ENTER_BLOCK.trigger(this, state);
+     }
+ 
++    // Weft start - passive blocks
++    @Override
++    protected int weft$passiveBlocksAsked() {
++        return weft.entity.InsideBlocks.askedBy(this);
++    }
++    // Weft end - passive blocks
++
+     @Override
+     protected ItemCooldowns createItemCooldowns() {
+         return new ServerItemCooldowns(this);
+     }
+ 
+-    @Override
+-    public void tick() {
+-        // CraftBukkit start
+-        if (this.joining) {
+-            this.joining = false;
+-        }
+-        // CraftBukkit end
+-        this.connection.tickClientLoadTimeout();
+-        this.gameMode.tick();
+-        this.wardenSpawnTracker.tick();
+-        if (this.invulnerableTime > 0) {
+-            this.invulnerableTime--;
+-        }
+-
++    // Weft start - lane - from tick()
++    private void weft$tickMenu() {
+         // Paper start - Configurable container update tick rate
+         if (--this.containerUpdateDelay <= 0) {
+             this.containerMenu.broadcastChanges();
+@@ -743,10 +_,36 @@
+             this.closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE); // Paper - Inventory close reason
+             this.containerMenu = this.inventoryMenu;
+         }
++    }
++    // Weft end - lane
++
++    @Override
++    public void tick() {
++        // CraftBukkit start
++        if (this.joining) {
++            this.joining = false;
++        }
++        // CraftBukkit end
++        this.connection.tickClientLoadTimeout();
++        this.gameMode.tick();
++        this.wardenSpawnTracker.tick();
++        if (this.invulnerableTime > 0) {
++            this.invulnerableTime--;
++        }
++
++        weft.lane.Menus.tick(this, this::weft$tickMenu); // Weft - lane - the next two are a method now
+ 
+         Entity camera = this.getCamera();
+         if (camera != this) {
+             if (camera.isAlive()) {
++                // Weft start - lane - whom he watches can be in another area, which has to know at once that he is there, as after a teleport
++                if (weft.lane.Lane.isForeign(camera)) {
++                    weft.lane.Lane.travel(this, this.level(), camera.getX(), camera.getZ(), () -> {
++                        this.absSnapTo(camera.getX(), camera.getY(), camera.getZ(), camera.getYRot(), camera.getXRot());
++                        return null;
++                    });
++                } else
++                // Weft end - lane
+                 this.absSnapTo(camera.getX(), camera.getY(), camera.getZ(), camera.getYRot(), camera.getXRot());
+                 this.level().getChunkSource().move(this);
+                 if (this.wantsToStopRiding()) {
+@@ -768,7 +_,31 @@
+         this.advancements.flushDirty(this, true);
+     }
+ 
++    // Weft start - attribute values
++    private static final weft.Switch weft$REACH = weft.Switch.of("reachattributes", true);
++    private int weft$reachSeen; // weft$attributeChanges after the modifiers were set or removed
++    private boolean weft$reachKnown;
++    private boolean weft$reachCreative;
++    private boolean weft$reachCrouching;
++    // Weft end - attribute values
++
+     private void updatePlayerAttributes() {
++        // Weft start - attribute values
++        final boolean weftCreative = this.isCreative();
++        final boolean weftCrouching = this.isCrouching();
++        final boolean weftSame = this.weft$reachKnown && this.weft$reachSeen == this.weft$attributeChanges && this.weft$reachCreative == weftCreative && this.weft$reachCrouching == weftCrouching
++            && this.weft$isCountingAttributeChanges() && weft$REACH.on();
++        if (weftSame && !weft.Weft.VERIFY) return;
++        this.weft$updatePlayerAttributes();
++        if (weftSame) weft.Verify.check("reachattributes", this.weft$reachSeen == this.weft$attributeChanges, this::toString);
++        this.weft$reachKnown = this.weft$isCountingAttributeChanges();
++        this.weft$reachSeen = this.weft$attributeChanges;
++        this.weft$reachCreative = weftCreative;
++        this.weft$reachCrouching = weftCrouching;
++    }
++
++    private void weft$updatePlayerAttributes() {
++        // Weft end - attribute values
+         AttributeInstance blockInteractionRange = this.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+         if (blockInteractionRange != null) {
+             if (this.isCreative()) {
+@@ -797,32 +_,68 @@
+         }
+     }
+ 
++    // Weft start - team
++    /** The tick in which a team has run the second half of its turn, and what was thrown there. */
++    public int weft$secondHalf = -1;
++    /** The last tick in which that has written something that is not his own, see {@link weft.area.Cause}. */
++    public int weft$hadRight = -2;
++    /** He is back where he was at the end of this part of his tick, see {@link ca.spottedleaf.moonrise.common.misc.NearbyPlayers#weft$goes}, and whether he has been in another chunk. */
++    public boolean weft$comesBack;
++    /** His entry in the lists of who is near which chunk, or null if he is in none. */
++    public Object weft$nearby;
++    public boolean weft$wasAway;
++    /** About so many nanoseconds the second half of his tick has taken lately, 0 if nobody has looked. Whoever has his turn writes it. */
++    public int weft$turnCost;
++    /** Verify mode, while a team runs: where he is for all others. */
++    public volatile net.minecraft.world.phys.@Nullable Vec3 weft$stands;
++    @Nullable
++    public Throwable weft$secondHalfFailure;
++    // Weft end - team
++
+     public void doTick() {
++        if (weft.area.Areas.VERIFY) weft.area.Witness.entity(this, "doTick"); // Weft - areas
+         try {
+             if (this.valid && (!this.isSpectator() || !this.touchingUnloadedChunk())) { // Paper - don't tick dead players that are not in the world currently (pending respawn)
+                 super.tick();
+-                if (!this.containerMenu.stillValid(this)) {
++                if (!weft.lane.Menus.isValid(this)) { // Weft - lane
+                     this.closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason.CANT_USE); // Paper - Inventory close reason
+                     this.containerMenu = this.inventoryMenu;
+                 }
+ 
+                 this.foodData.tick(this);
+-                this.awardStat(Stats.PLAY_TIME);
+-                this.awardStat(Stats.TOTAL_WORLD_TIME);
++                this.weft$awardClock(0, Stats.PLAY_TIME); // Weft - count without a search
++                this.weft$awardClock(1, Stats.TOTAL_WORLD_TIME); // Weft - count without a search
+                 if (this.isAlive()) {
+-                    this.awardStat(Stats.TIME_SINCE_DEATH);
++                    this.weft$awardClock(2, Stats.TIME_SINCE_DEATH); // Weft - count without a search
+                 }
+ 
+                 if (this.isDiscrete()) {
+-                    this.awardStat(Stats.CROUCH_TIME);
++                    this.weft$awardClock(4, Stats.CROUCH_TIME); // Weft - count without a search
+                 }
+ 
+                 if (!this.isSleeping()) {
+-                    this.awardStat(Stats.TIME_SINCE_REST);
++                    this.weft$awardClock(3, Stats.TIME_SINCE_REST); // Weft - count without a search
+                 }
+             }
+ 
+-            for (int i = 0; i < this.getInventory().getContainerSize(); i++) {
++            // Weft start - look for maps without searching for the list of every slot
++            final boolean weftNoMaps = !weft.player.Baggage.mayHave(this.getInventory(), weft.player.Baggage.MAP);
++            if (weftNoMaps && weft.Weft.VERIFY) weft.Verify.check("baggage.maps", !this.getInventory().contains(stack -> stack.has(DataComponents.MAP_ID)), this::toString);
++            final boolean weftPlain = !weftNoMaps && weft$HELD_MAPS.on() && this.getInventory().getClass() == net.minecraft.world.entity.player.Inventory.class;
++            if (weftPlain) {
++                final net.minecraft.core.NonNullList<ItemStack> items = this.getInventory().getNonEquipmentItems();
++                final net.minecraft.world.entity.EquipmentSlot[] worn = net.minecraft.world.entity.player.Inventory.EQUIPMENT_SLOTS_SORTED_BY_INDEX;
++                if (weft.Weft.VERIFY) weft.Verify.check("heldmaps", items.size() + worn.length == this.getInventory().getContainerSize(), () -> items.size() + " and " + worn.length);
++                for (int i = 0, size = items.size(), all = size + worn.length; i < all; ++i) {
++                    final ItemStack itemStack = i < size ? items.get(i) : this.getInventory().equipment.get(worn[i - size]);
++                    if (weft.Weft.VERIFY) weft.Verify.check("heldmaps", itemStack == this.getInventory().getItem(i), itemStack::toString);
++                    if (itemStack != ItemStack.EMPTY && !itemStack.isEmpty()) {
++                        this.synchronizeSpecialItemUpdates(itemStack);
++                    }
++                }
++            }
++            // Weft end - look for maps without searching for the list of every slot
++            for (int i = 0; !weftPlain && !weftNoMaps && i < this.getInventory().getContainerSize(); i++) { // Weft - look for maps without searching for the list of every slot
+                 ItemStack itemStack = this.getInventory().getItem(i);
+                 if (!itemStack.isEmpty()) {
+                     this.synchronizeSpecialItemUpdates(itemStack);
+@@ -967,6 +_,7 @@
+     }
+ 
+     public boolean setEntityOnShoulder(final CompoundTag entityTag) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - in the turn of the parrot, and the fields are written before entityData
+         if (this.isPassenger() || !this.onGround() || this.isInWater() || this.isInPowderSnow) {
+             return false;
+         } else if (this.getShoulderEntityLeft().isEmpty()) {
+@@ -1130,8 +_,16 @@
+         }
+     }
+     // Paper end - Expand PlayerDeathEvent API
++    private int weft$deaths; // Weft - lane
+     @Override
+     public void die(final DamageSource source) {
++        // Weft start - lane
++        final int weftDeaths = this.weft$deaths; // a listener for somebody else can kill him while he waits: once is enough
++        if (weft.area.Here.onAreaThread() && weft.team.Team.isRunning()) { weft.team.Team.alone(() -> { if (this.weft$deaths == weftDeaths) this.die(source); }); return; } // Weft - team
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.PlayerDeathEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.weft$deaths == weftDeaths) this.die(source); }); return; }
++        if (weft.lane.Lane.isInListeners()) weft.team.Team.restBeside(); // Weft - team - as above, if the whole hit is done for him
++        ++this.weft$deaths;
++        // Weft end - lane
+         // this.gameEvent(GameEvent.ENTITY_DIE); // Paper - move below event cancellation check
+         boolean showDeathMessage = this.level().getGameRules().get(GameRules.SHOW_DEATH_MESSAGES);
+         // CraftBukkit start - fire PlayerDeathEvent
+@@ -1260,6 +_,7 @@
+ 
+     @Override
+     public void awardKillScore(final Entity victim, final DamageSource killingBlow) {
++        if (weft.lane.Lane.isForeign(this)) { weft.lane.Lane.foreign(this, () -> this.awardKillScore(victim, killingBlow)); return; } // Weft - lane
+         if (victim != this) {
+             super.awardKillScore(victim, killingBlow);
+             Scoreboard scoreboard = this.level().getScoreboard();
+@@ -1300,6 +_,7 @@
+                 && !(entity instanceof AbstractArrow arrow && arrow.getOwner() instanceof Player owner && !this.canHarmPlayer(owner))
+         )) return false; // Paper - split the if statement. If below statement is false, hurtServer would not have been evaluated. Return false.
+         // Paper start - cancellable death events
++        weft.area.Gate.writes(this, weft.area.Cause.DAMAGE); // Weft - areas
+         this.queueHealthUpdatePacket = true;
+         boolean damaged = super.hurtServer(level, source, damage);
+         this.queueHealthUpdatePacket = false;
+@@ -1473,6 +_,8 @@
+ 
+     @Override
+     public @Nullable ServerPlayer teleport(TeleportTransition transition) { // Paper - make non-final
++        if (weft.lane.Lane.isJourney(this, transition.newLevel(), transition.position().x, transition.position().z)) { final TeleportTransition weftTo = transition; return weft.lane.Lane.travel(this, weftTo.newLevel(), weftTo.position().x, weftTo.position().z, () -> this.teleport(weftTo)); } // Weft - lane
++        weft.area.Gate.changes(this, weft.area.Cause.TELEPORT); // Weft - areas
+         if (this.isSleeping()) return null; // CraftBukkit - SPIGOT-3154
+         if (this.isRemoved()) {
+             return null;
+@@ -1507,6 +_,7 @@
+         if (!newExit.equals(exit)) {
+             newLevel = ((org.bukkit.craftbukkit.CraftWorld) newExit.getWorld()).getHandle();
+             transition = transition.withChangedLocation(newExit).withVelocity(Vec3.ZERO).withRelatives(Set.of());
++            weft.lane.Api.at(newLevel, newExit.getX(), newExit.getZ()); // Weft - lane - where a listener sends him
+         }
+         // CraftBukkit end
+         if (!transition.asPassenger()) {
+@@ -1957,6 +_,7 @@
+ 
+     @Override
+     public void doCloseContainer() {
++        if (this.containerMenu.weft$ofPlugin && weft.lane.Lane.isCall()) { weft.lane.Lane.call(this::doCloseContainer); return; } // Weft - lane
+         this.containerMenu.removed(this);
+         this.inventoryMenu.transferState(this.containerMenu);
+         this.containerMenu = this.inventoryMenu;
+@@ -2049,12 +_,18 @@
+ 
+     @Override
+     public void awardStat(final Stat<?> stat, final int count) {
++        if (weft.lane.Lane.isForeign(this)) { weft.lane.Lane.foreign(this, () -> this.awardStat(stat, count)); return; } // Weft - lane
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas
++        if (!this.stats.weft$advance(stat, count)) // Weft - count without a search
+         this.stats.increment(this, stat, count);
++        if (stat.weft$boards == null && weft.player.BoardIndex.SWITCH.on() && !weft.Weft.VERIFY) return; // Weft - boards by criterion
+         this.level().getCraftServer().getScoreboardManager().forAllObjectives(stat, this, score -> score.add(count)); // CraftBukkit - Get our scores instead
+     }
+ 
+     @Override
+     public void resetStat(final Stat<?> stat) {
++        if (weft.lane.Lane.isForeign(this)) { weft.lane.Lane.foreign(this, () -> this.resetStat(stat)); return; } // Weft - lane
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas
+         this.stats.setValue(this, stat, 0);
+         this.level().getCraftServer().getScoreboardManager().forAllObjectives(stat, this, ScoreAccess::reset); // CraftBukkit - Get our scores instead
+     }
+@@ -2872,20 +_,39 @@
+ 
+     @Override
+     public Vec3 getKnownMovement() {
++        this.weft$catchUpWithClient(); // Weft - count client ticks
+         Entity vehicle = this.getVehicle();
+         return vehicle != null && vehicle.getControllingPassenger() != this ? vehicle.getKnownMovement() : this.lastKnownClientMovement;
+     }
+ 
+     @Override
+     public Vec3 getKnownSpeed() {
++        this.weft$catchUpWithClient(); // Weft - count client ticks
+         Entity vehicle = this.getVehicle();
+         return vehicle != null && vehicle.getControllingPassenger() != this ? vehicle.getKnownSpeed() : this.lastKnownClientMovement;
+     }
+ 
+     public void setKnownMovement(final Vec3 lastKnownClientMovement) {
++        this.weft$catchUpWithClient(); // Weft - count client ticks
+         this.lastKnownClientMovement = lastKnownClientMovement;
+     }
+ 
++    // Weft start - count client ticks
++    private void weft$catchUpWithClient() {
++        if (this.connection == null || !weft.area.Here.owns(this)) return;
++        if (weft.team.Team.isRunning()) { // several turns can ask for the same player at once
++            synchronized (this.connection.weft$clientTicks) {
++                this.connection.weft$clientTicks(this.connection.weft$clientTicks.untilNow());
++            }
++        } else
++        this.connection.weft$clientTicks(this.connection.weft$clientTicks.untilNow());
++    }
++
++    public void weft$setKnownMovement(Vec3 knownMovement) {
++        this.lastKnownClientMovement = knownMovement;
++    }
++    // Weft end - count client ticks
++
+     @Override
+     protected float getEnchantedDamage(final Entity entity, final float dmg, final DamageSource damageSource) {
+         return EnchantmentHelper.modifyDamage(this.level(), this.getWeaponItem(), entity, damageSource, dmg);
+@@ -2912,17 +_,33 @@
+     }
+ 
+     public void registerEnderPearl(final ThrownEnderpearl enderPearl) {
+-        this.enderPearls.add(enderPearl);
++        if (weft.lane.Lane.isForeign(this)) { weft.lane.Lane.foreign(this, () -> this.registerEnderPearl(enderPearl)); return; } // Weft - lane
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas
++        synchronized (this.enderPearls) { this.enderPearls.add(enderPearl); } // Weft - state
+     }
+ 
+     public void deregisterEnderPearl(final ThrownEnderpearl enderPearl) {
+-        this.enderPearls.remove(enderPearl);
++        if (weft.lane.Lane.isForeign(this)) { weft.lane.Lane.foreign(this, () -> this.deregisterEnderPearl(enderPearl)); return; } // Weft - lane
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas
++        synchronized (this.enderPearls) { this.enderPearls.remove(enderPearl); } // Weft - state
+     }
+ 
+     public Set<ThrownEnderpearl> getEnderPearls() {
+         return this.enderPearls;
+     }
+ 
++    // Weft start - state
++    /** To look at all of them. While several threads tick it is a copy. */
++    public Set<ThrownEnderpearl> weft$enderPearls() {
++        if (!weft.state.Shared.isShared()) {
++            return this.enderPearls;
++        }
++        synchronized (this.enderPearls) {
++            return new HashSet<>(this.enderPearls);
++        }
++    }
++    // Weft end - state
++
+     public CompoundTag getShoulderEntityLeft() {
+         return this.shoulderEntityLeft;
+     }
+@@ -3117,7 +_,7 @@
+         this.setArrowCount(0, true); // CraftBukkit - ArrowBodyCountChangeEvent
+         this.removeArrowTime = 0;
+         this.removeAllEffects(org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DEATH);
+-        this.effectsDirty = true;
++        this.effectsDirty = true; this.weft$dataDirty = true; // Weft - skip idle entities
+         this.containerMenu = this.inventoryMenu;
+         this.lastHurtByPlayer = null;
+         this.lastHurtByMob = null;

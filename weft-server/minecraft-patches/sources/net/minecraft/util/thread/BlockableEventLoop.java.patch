@@ -1,0 +1,94 @@
+--- a/net/minecraft/util/thread/BlockableEventLoop.java
++++ b/net/minecraft/util/thread/BlockableEventLoop.java
+@@ -111,6 +_,7 @@
+ 
+     @CheckReturnValue
+     public CompletableFuture<Void> submit(final Runnable runnable) {
++        if (weft.lane.Lane.isCall()) return weft.lane.Lane.ask(() -> this.submit(runnable)); // Weft - lane
+         if (this.scheduleExecutables()) {
+             return this.submitAsync(runnable);
+         }
+@@ -120,6 +_,7 @@
+     }
+ 
+     public void executeBlocking(final Runnable runnable) {
++        if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.executeBlocking(runnable)); return; } // Weft - lane
+         if (!this.isSameThread()) {
+             this.submitAsync(runnable).join();
+         } else {
+@@ -137,12 +_,23 @@
+ 
+     @Override
+     public void schedule(final R r) {
++        this.weft$countOthers(1L); // Weft - mid-tick precheck
+         this.pendingRunnables.add(r);
++        this.weft$countOthers(1L << 32); // Weft - mid-tick precheck
++        this.weft$wake(false); // Weft - wake the main thread once
++    }
++
++    // Weft start - wake the main thread once
++    /** After work was added. {@code mayWait}: the thread may finish a short nap first. */
++    protected void weft$wake(final boolean mayWait) {
+         LockSupport.unpark(this.getRunningThread());
+     }
+ 
++    // Weft end - wake the main thread once
++
+     @Override
+     public void execute(final Runnable command) {
++        if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.execute(command)); return; } // Weft - lane
+         R task = this.wrapRunnable(command);
+         if (this.scheduleExecutables()) {
+             this.schedule(task);
+@@ -164,6 +_,25 @@
+         }
+     }
+ 
++    // Weft start - mid-tick precheck
++    /** For verification only: how often other threads began to add work (low half) and were done with it (high half). */
++    public final java.util.concurrent.atomic.AtomicLong weft$workOfOtherThreads = new java.util.concurrent.atomic.AtomicLong();
++
++    public final void weft$countOthers(final long amount) {
++        if (weft.Weft.VERIFY && !this.isSameThread()) this.weft$workOfOtherThreads.getAndAdd(amount);
++    }
++
++    /** Whether another thread may have added work since the count was read. One that had begun before may be done only now. */
++    public final boolean weft$othersAdded(final long since) {
++        return (int)since != (int)(since >>> 32) || this.weft$workOfOtherThreads.get() != since;
++    }
++
++    /** False proves that {@link #pollTask()} of this class would find nothing. */
++    public boolean weft$hasPendingTasks() {
++        return this.pendingRunnables.peek() != null || delayedCrash != null; // pollTask also throws what has happened on another thread
++    }
++    // Weft end - mid-tick precheck
++
+     protected boolean shouldRunAllTasks() {
+         return this.blockingCount > 0;
+     }
+@@ -184,6 +_,7 @@
+     }
+ 
+     public void managedBlock(final BooleanSupplier condition) {
++        if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.managedBlock(condition)); return; } // Weft - lane
+         this.blockingCount++;
+ 
+         try {
+@@ -198,13 +_,16 @@
+     }
+ 
+     protected void waitForTasks() {
++        if (this.isSameThread()) weft.net.News.flushIfDue(); // Weft - flush rule between ticks
+         Thread.yield();
+-        LockSupport.parkNanos("waiting for tasks", 100000L);
++        weft.engine.Nap.nanos("waiting for tasks", 100000L);
+     }
+ 
+     protected void doRunTask(final R task) {
+         try (Zone ignored = TracyClient.beginZone("Task", SharedConstants.IS_RUNNING_IN_IDE)) {
++            final long weftSince = weft.Timings.start(); // Weft - timings
+             task.run();
++            if (weft.area.Trace.ON) weft.area.Trace.task(task instanceof net.minecraft.server.TickTask weftTask ? weftTask.weft$task() : task, weftSince); // Weft - timings
+         } catch (Exception e) {
+             LOGGER.error(LogUtils.FATAL_MARKER, "Error executing task on {}", this.name(), e);
+             if (isNonRecoverable(e)) {

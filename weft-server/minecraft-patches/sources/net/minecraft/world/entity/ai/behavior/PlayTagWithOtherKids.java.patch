@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/ai/behavior/PlayTagWithOtherKids.java
++++ b/net/minecraft/world/entity/ai/behavior/PlayTagWithOtherKids.java
+@@ -69,6 +_,7 @@
+         final MemoryAccessor<?, WalkTarget> walkTarget,
+         final LivingEntity kidToChase
+     ) {
++        weft.area.Gate.looksAt(kidToChase); // Weft - areas - may be one that only another kid sees
+         interactionTarget.set(kidToChase);
+         lookTarget.set(new EntityTracker(kidToChase, true));
+         walkTarget.set(new WalkTarget(new EntityTracker(kidToChase, false), 0.6F, 1));

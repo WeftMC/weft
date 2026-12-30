@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/levelgen/structure/TemplateStructurePiece.java
++++ b/net/minecraft/world/level/levelgen/structure/TemplateStructurePiece.java
+@@ -90,7 +_,12 @@
+         final BlockPos referencePos
+     ) {
+         this.placeSettings.setBoundingBox(chunkBB);
+-        this.boundingBox = this.template.getBoundingBox(this.placeSettings, this.templatePosition);
++        // Weft start - not a new box that says the same: chunks around are built on other threads and read it
++        final BoundingBox weft$box = this.template.getBoundingBox(this.placeSettings, this.templatePosition);
++        if (!weft$box.equals(this.boundingBox)) {
++            this.boundingBox = weft$box;
++        }
++        // Weft end - not a new box that says the same
+         if (this.template.placeInWorld(level, this.templatePosition, referencePos, this.placeSettings, random, Block.UPDATE_CLIENTS)) {
+             for (StructureTemplate.StructureBlockInfo dataMarker : this.template
+                 .filterBlocks(this.templatePosition, this.placeSettings, Blocks.STRUCTURE_BLOCK)) {

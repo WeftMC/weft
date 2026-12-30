@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/levelgen/structure/placement/ConcentricRingsStructurePlacement.java
++++ b/net/minecraft/world/level/levelgen/structure/placement/ConcentricRingsStructurePlacement.java
+@@ -82,6 +_,7 @@
+ 
+     @Override
+     protected boolean isPlacementChunk(final ChunkGeneratorStructureState generatorState, final int sourceX, final int sourceZ) {
++        if (weft.worldgen.climate.Structures.SWITCH.on()) return generatorState.weft$isRingPosition(this, sourceX, sourceZ); // Weft - world generation - no search in the list
+         List<ChunkPos> positions = generatorState.getRingPositionsFor(this);
+         return positions != null && positions.contains(new ChunkPos(sourceX, sourceZ));
+     }

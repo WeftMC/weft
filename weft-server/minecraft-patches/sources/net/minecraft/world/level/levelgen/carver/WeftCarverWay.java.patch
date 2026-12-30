@@ -1,0 +1,204 @@
+--- /dev/null
++++ b/net/minecraft/world/level/levelgen/carver/WeftCarverWay.java
+@@ -1,0 +_,201 @@
++package net.minecraft.world.level.levelgen.carver;
++
++import org.jspecify.annotations.Nullable;
++import net.minecraft.core.SectionPos;
++import net.minecraft.util.Mth;
++import net.minecraft.util.RandomSource;
++import net.minecraft.world.level.ChunkPos;
++
++/** The ways of the caves and canyons of the game: the same random numbers and the same ellipsoids in the same order. Who extends this says what happens with them. */
++abstract class WeftCarverWay {
++
++    static final long A = 25214903917L;
++    static final long MASK = (1L << 48) - 1L;
++
++    /** LegacyRandomSource for one thread. */
++    static final class Numbers {
++        private long seed;
++
++        Numbers(final long seed) {
++            this.seed = (seed ^ A) & MASK;
++        }
++
++        int next(final int bits) {
++            final long next = this.seed * A + 11L & MASK;
++            this.seed = next;
++            return (int)(next >> 48 - bits);
++        }
++
++        float nextFloat() {
++            return this.next(24) * 5.9604645E-8F;
++        }
++
++        long nextLong() {
++            final int high = this.next(32);
++            final int low = this.next(32);
++            return ((long)high << 32) + low;
++        }
++
++        int nextInt(final int bound) {
++            if ((bound & bound - 1) == 0) {
++                return (int)((long)bound * this.next(31) >> 31);
++            }
++            int i;
++            int value;
++            do {
++                i = this.next(31);
++                value = i % bound;
++            } while (i - value + (bound - 1) < 0);
++            return value;
++        }
++    }
++
++    private final CarvingContext heights;
++
++    WeftCarverWay(final CarvingContext heights) {
++        this.heights = heights;
++    }
++
++    /** What comes next are the ellipsoids of a carver with this configuration. */
++    abstract void start(CarverConfiguration config, boolean nether);
++
++    /** A new tunnel begins. @param branch of the last one that was none itself */
++    void begin(final boolean branch, final double floorLevel, final float @Nullable [] widths) {
++    }
++
++    /** WorldCarver.canReach, for the chunk that is carved: false ends the tunnel. */
++    abstract boolean canReach(double x, double z, int step, int steps, float width);
++
++    /** With the shape of a cave, or of a canyon if there are widths. */
++    abstract void ellipsoid(double x, double y, double z, double horizontal, double vertical, double floorLevel, float @Nullable [] widths);
++
++    static boolean known(final ConfiguredWorldCarver<?> carver) {
++        final Class<?> type = carver.worldCarver().getClass();
++        return (type == CaveWorldCarver.class || type == NetherWorldCarver.class || type == CanyonWorldCarver.class)
++            && !net.minecraft.SharedConstants.DEBUG_CARVERS && !carver.config().debugSettings.isDebugMode();
++    }
++
++    /** What a carver that starts in a chunk does. @param random after the question whether it starts there */
++    final void carve(final ConfiguredWorldCarver<?> carver, final RandomSource random, final ChunkPos from) {
++        this.start(carver.config(), carver.worldCarver().getClass() == NetherWorldCarver.class);
++        if (carver.worldCarver() instanceof final CaveWorldCarver cave) {
++            this.caves(cave, (CaveCarverConfiguration)carver.config(), random, from);
++        } else {
++            this.canyon((CanyonWorldCarver)carver.worldCarver(), (CanyonCarverConfiguration)carver.config(), random, from);
++        }
++    }
++
++    // ---- caves
++
++    /** CaveWorldCarver.carve */
++    private void caves(final CaveWorldCarver carver, final CaveCarverConfiguration config, final RandomSource random, final ChunkPos from) {
++        final int range = SectionPos.sectionToBlockCoord(carver.getRange() * 2 - 1);
++        final int count = random.nextInt(random.nextInt(random.nextInt(carver.getCaveBound()) + 1) + 1);
++        for (int i = 0; i < count; ++i) {
++            final double x = from.getBlockX(random.nextInt(16));
++            final double y = config.y.sample(random, this.heights);
++            final double z = from.getBlockZ(random.nextInt(16));
++            final double horizontal = config.horizontalRadiusMultiplier.sample(random);
++            final double vertical = config.verticalRadiusMultiplier.sample(random);
++            final double floorLevel = config.floorLevel.sample(random);
++            int tunnels = 1;
++            if (random.nextInt(4) == 0) {
++                final double scale = config.yScale.sample(random);
++                final float size = 1.0F + random.nextFloat() * 6.0F;
++                final double radius = 1.5 + Mth.sin((float)(Math.PI / 2)) * size;
++                this.begin(false, floorLevel, null);
++                this.ellipsoid(x + 1.0, y, z, radius, radius * scale, floorLevel, null);
++                tunnels += random.nextInt(4);
++            }
++            for (int t = 0; t < tunnels; ++t) {
++                final float yaw = random.nextFloat() * (float)(Math.PI * 2);
++                final float pitch = (random.nextFloat() - 0.5F) / 4.0F;
++                final float thickness = carver.getThickness(random);
++                final int steps = range - random.nextInt(range / 4);
++                this.tunnel(random.nextLong(), x, y, z, horizontal, vertical, thickness, yaw, pitch, 0, steps, carver.getYScale(), floorLevel, false);
++            }
++        }
++    }
++
++    /** CaveWorldCarver.createTunnel */
++    private void tunnel(
++        final long seed, double x, double y, double z, final double horizontal, final double vertical, final float thickness, float yaw, float pitch,
++        final int first, final int steps, final double ratio, final double floorLevel, final boolean branch
++    ) {
++        this.begin(branch, floorLevel, null);
++        final Numbers random = new Numbers(seed);
++        final int split = random.nextInt(steps / 2) + steps / 4;
++        final boolean steep = random.nextInt(6) == 0;
++        float yawChange = 0.0F;
++        float pitchChange = 0.0F;
++        for (int i = first; i < steps; ++i) {
++            final float cos = Mth.cos(pitch);
++            x += Mth.cos(yaw) * cos;
++            y += Mth.sin(pitch);
++            z += Mth.sin(yaw) * cos;
++            pitch *= steep ? 0.92F : 0.7F;
++            pitch += pitchChange * 0.1F;
++            yaw += yawChange * 0.1F;
++            pitchChange *= 0.9F;
++            yawChange *= 0.75F;
++            pitchChange += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 2.0F;
++            yawChange += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 4.0F;
++            if (i == split && thickness > 1.0F) {
++                this.tunnel(random.nextLong(), x, y, z, horizontal, vertical, random.nextFloat() * 0.5F + 0.5F, yaw - (float)(Math.PI / 2), pitch / 3.0F, i, steps, 1.0, floorLevel, true);
++                this.tunnel(random.nextLong(), x, y, z, horizontal, vertical, random.nextFloat() * 0.5F + 0.5F, yaw + (float)(Math.PI / 2), pitch / 3.0F, i, steps, 1.0, floorLevel, true);
++                return;
++            }
++            if (random.nextInt(4) != 0) {
++                if (!this.canReach(x, z, i, steps, thickness)) {
++                    return;
++                }
++                final double radius = 1.5 + Mth.sin((float)Math.PI * i / steps) * thickness;
++                this.ellipsoid(x, y, z, radius * horizontal, radius * ratio * vertical, floorLevel, null);
++            }
++        }
++    }
++
++    // ---- canyons
++
++    /** CanyonWorldCarver.carve and doCarve */
++    private void canyon(final CanyonWorldCarver carver, final CanyonCarverConfiguration config, final RandomSource start, final ChunkPos from) {
++        final int range = (carver.getRange() * 2 - 1) * 16;
++        double x = from.getBlockX(start.nextInt(16));
++        double y = config.y.sample(start, this.heights);
++        double z = from.getBlockZ(start.nextInt(16));
++        float yaw = start.nextFloat() * (float)(Math.PI * 2);
++        float pitch = config.verticalRotation.sample(start);
++        final double ratio = config.yScale.sample(start);
++        final float thickness = config.shape.thickness.sample(start);
++        final int steps = (int)(range * config.shape.distanceFactor.sample(start));
++        final RandomSource random = new net.minecraft.world.level.levelgen.SingleThreadedRandomSource(start.nextLong());
++        final float[] widths = carver.initWidthFactors(this.heights, config, random);
++        this.begin(false, 0.0, widths);
++        float yawChange = 0.0F;
++        float pitchChange = 0.0F;
++        for (int i = 0; i < steps; ++i) {
++            double radius = 1.5 + Mth.sin(i * (float)Math.PI / steps) * thickness;
++            double height = radius * ratio;
++            radius *= config.shape.horizontalRadiusFactor.sample(random);
++            height = carver.updateVerticalRadius(config, random, height, steps, i);
++            final float cos = Mth.cos(pitch);
++            final float sin = Mth.sin(pitch);
++            x += Mth.cos(yaw) * cos;
++            y += sin;
++            z += Mth.sin(yaw) * cos;
++            pitch *= 0.7F;
++            pitch += pitchChange * 0.05F;
++            yaw += yawChange * 0.05F;
++            pitchChange *= 0.8F;
++            yawChange *= 0.5F;
++            pitchChange += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 2.0F;
++            yawChange += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 4.0F;
++            if (random.nextInt(4) != 0) {
++                if (!this.canReach(x, z, i, steps, thickness)) {
++                    return;
++                }
++                this.ellipsoid(x, y, z, radius, height, 0.0, widths);
++            }
++        }
++    }
++}

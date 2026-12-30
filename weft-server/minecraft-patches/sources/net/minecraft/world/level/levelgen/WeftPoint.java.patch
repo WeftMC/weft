@@ -1,0 +1,161 @@
+--- /dev/null
++++ b/net/minecraft/world/level/levelgen/WeftPoint.java
+@@ -1,0 +_,158 @@
++package net.minecraft.world.level.levelgen;
++
++import com.google.common.collect.MapMaker;
++import java.util.HashMap;
++import java.util.Map;
++import java.util.concurrent.ConcurrentMap;
++import org.jspecify.annotations.Nullable;
++import net.minecraft.core.QuartPos;
++import net.minecraft.util.KeyDispatchDataCodec;
++import net.minecraft.world.level.biome.Climate;
++import net.minecraft.world.level.levelgen.synth.BlendedNoise;
++import weft.Switch;
++
++/**
++ * The climate at one place: where a structure starts, which carvers a chunk has, the search for a biome or for the spawn. {@link Climate.Sampler} computes its six numbers one after the
++ * other, and each of them asks for the shift of the noises again, the depth for three of the other numbers too. Here the functions are the same ones, but each noise in them is computed once
++ * per question. Only for the sampler of a whole world ({@link RandomState#sampler}); those of a chunk have their own memory.
++ */
++public final class WeftPoint {
++    public static final Switch SWITCH = Switch.of("gen.singlebiome", true);
++    private static final ConcurrentMap<Climate.Sampler, WeftPoint> KNOWN = new MapMaker().weakKeys().makeMap(); // compares samplers by identity
++    private static final int MOST = Long.SIZE;
++
++    /** A place, with the noises that are known there. For one question of one thread. */
++    private static final class At implements DensityFunction.FunctionContext {
++        private final int x;
++        private final int y;
++        private final int z;
++        private final double[] values;
++        private long known;
++
++        At(final int x, final int y, final int z, final int noises) {
++            this.x = x;
++            this.y = y;
++            this.z = z;
++            this.values = new double[noises];
++        }
++
++        @Override
++        public int blockX() {
++            return this.x;
++        }
++
++        @Override
++        public int blockY() {
++            return this.y;
++        }
++
++        @Override
++        public int blockZ() {
++            return this.z;
++        }
++    }
++
++    /** A noise that is computed once per place. A function that looks at other places brings a context of its own. */
++    private static final class Kept implements DensityFunction.SimpleFunction {
++        private final DensityFunction noise;
++        private final int number;
++
++        Kept(final DensityFunction noise, final int number) {
++            this.noise = noise;
++            this.number = number;
++        }
++
++        @Override
++        public double compute(final DensityFunction.FunctionContext context) {
++            if (!(context instanceof final At at)) {
++                return this.noise.compute(context);
++            }
++            final long bit = 1L << this.number;
++            if ((at.known & bit) != 0L) {
++                return at.values[this.number];
++            }
++            final double value = this.noise.compute(at);
++            at.known |= bit;
++            return at.values[this.number] = value;
++        }
++
++        @Override
++        public double minValue() {
++            return this.noise.minValue();
++        }
++
++        @Override
++        public double maxValue() {
++            return this.noise.maxValue();
++        }
++
++        @Override
++        public KeyDispatchDataCodec<? extends DensityFunction> codec() {
++            return this.noise.codec();
++        }
++    }
++
++    // not the sampler itself: it would never go
++    private final DensityFunction[] paper;
++    private volatile DensityFunction @Nullable [] functions;
++    private int noises; // written before the field above
++
++    private WeftPoint(final Climate.Sampler sampler) {
++        this.paper = new DensityFunction[]{sampler.temperature(), sampler.humidity(), sampler.continentalness(), sampler.erosion(), sampler.depth(), sampler.weirdness()};
++    }
++
++    /** For the sampler of a world. */
++    static void register(final Climate.Sampler sampler) {
++        if (SWITCH.enabled()) {
++            KNOWN.put(sampler, new WeftPoint(sampler));
++        }
++    }
++
++    /** Null: Paper has to do it. */
++    public static @Nullable WeftPoint of(final Climate.Sampler sampler) {
++        return SWITCH.on() ? KNOWN.get(sampler) : null;
++    }
++
++    private static boolean isNoise(final DensityFunction f) {
++        return f instanceof DensityFunctions.ShiftedNoise || f instanceof DensityFunctions.Noise || f instanceof DensityFunctions.ShiftNoise || f instanceof DensityFunctions.EndIslandDensityFunction
++            || f instanceof BlendedNoise;
++    }
++
++    private synchronized DensityFunction[] functions() {
++        DensityFunction[] functions = this.functions;
++        if (functions == null) {
++            final Map<DensityFunction, Kept> kept = new HashMap<>(); // the same noise at the same place with the same shift is one entry
++            final DensityFunction.Visitor visitor = f -> {
++                if (!isNoise(f)) {
++                    return f;
++                }
++                final Kept known = kept.get(f);
++                if (known != null || kept.size() == MOST) {
++                    return known != null ? known : f;
++                }
++                final Kept made = new Kept(f, kept.size());
++                kept.put(f, made);
++                return made;
++            };
++            functions = new DensityFunction[this.paper.length];
++            for (int i = 0; i < functions.length; ++i) {
++                functions[i] = this.paper[i].mapAll(visitor);
++            }
++            this.noises = kept.size();
++            this.functions = functions;
++        }
++        return functions;
++    }
++
++    /** {@code Climate.Sampler.sample} */
++    public Climate.TargetPoint sample(final int quartX, final int quartY, final int quartZ) {
++        DensityFunction[] functions = this.functions;
++        if (functions == null) {
++            functions = this.functions();
++        }
++        final At at = new At(QuartPos.toBlock(quartX), QuartPos.toBlock(quartY), QuartPos.toBlock(quartZ), this.noises);
++        return Climate.target(
++            (float)functions[0].compute(at), (float)functions[1].compute(at), (float)functions[2].compute(at), (float)functions[3].compute(at), (float)functions[4].compute(at), (float)functions[5].compute(at)
++        );
++    }
++}

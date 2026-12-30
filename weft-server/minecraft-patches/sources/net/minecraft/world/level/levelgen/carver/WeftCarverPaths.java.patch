@@ -1,0 +1,378 @@
+--- /dev/null
++++ b/net/minecraft/world/level/levelgen/carver/WeftCarverPaths.java
+@@ -1,0 +_,375 @@
++package net.minecraft.world.level.levelgen.carver;
++
++import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
++import it.unimi.dsi.fastutil.ints.IntArrayList;
++import java.lang.ref.SoftReference;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.concurrent.atomic.AtomicReferenceArray;
++import org.jspecify.annotations.Nullable;
++import net.minecraft.core.Holder;
++import net.minecraft.util.Mth;
++import net.minecraft.world.level.ChunkPos;
++import net.minecraft.world.level.levelgen.RandomState;
++import net.minecraft.world.level.levelgen.WorldgenRandom;
++
++/**
++ * What the carvers that start in one chunk do, before anybody asks which blocks of which chunk. Each of the 289 chunks around has to know it, and in the game each of them goes the whole way
++ * again, with all of its random numbers. Here the way is gone once and kept as a list of ellipsoids; {@link #play} gives those that reach into a chunk, in the order of the game.
++ *
++ * <p>A tunnel ends where it cannot reach the chunk any more. That is the only thing that depends on the chunk, and it decides nothing else: each tunnel has a random of its own, so the others
++ * stay as they are, but for the two branches of a tunnel, which are only there if it got so far. The list has all steps, and the end is looked for per chunk.</p>
++ *
++ * <p>Never changed once it is made, so all threads may use it.</p>
++ */
++public final class WeftCarverPaths {
++
++    private static final int SIDE = 64; // chunks along x and z that have different places in the table
++    private static final int MOST = 100_000;
++    /** Numbers per ellipsoid in {@link #at}: x, y, z, horizontal and vertical radius. */
++    private static final int STRIDE = 5;
++
++    // which carvers of which chunk these are
++    private final long seed;
++    private final int chunkX;
++    private final int chunkZ;
++    private final Object carvers;
++    private final int minGenY;
++    private final int genDepth;
++
++    /** The carvers are not all known, or do too much to keep it: they have to run for each chunk. */
++    final boolean direct;
++    /** Of the tunnels. A room is a tunnel of one ellipsoid. */
++    final int count;
++    /** Per tunnel: the first of its ellipsoids, then the one after the last of the last tunnel. */
++    private final int[] first;
++    /** Per tunnel: the one of which it is a branch, or -1. */
++    private final int[] parent;
++    /** Per tunnel: the blocks that it can touch, from and to, x and then z. After the last one those of all together. */
++    private final int[] box;
++    /** Per tunnel, for the end: how far a chunk may be away besides the steps that are left. -1: it does not ask. */
++    private final double[] reach;
++    /** Per tunnel: the inside of a cave. */
++    private final double[] floor;
++    /** Per tunnel: the inside of a canyon, or null. */
++    private final float[] @Nullable [] widths;
++    /** Per tunnel: of which carver it is. */
++    private final CarverConfiguration[] config;
++    private final boolean[] nether;
++    private final double[] at;
++    /** Per ellipsoid: the steps that are left. */
++    private final int[] left;
++
++    private WeftCarverPaths(final long seed, final int chunkX, final int chunkZ, final Object carvers, final CarvingContext context, final @Nullable Recorder way, final boolean direct) {
++        this.seed = seed;
++        this.chunkX = chunkX;
++        this.chunkZ = chunkZ;
++        this.carvers = carvers;
++        this.minGenY = context.getMinGenY();
++        this.genDepth = context.getGenDepth();
++        this.direct = direct;
++        if (way == null || direct) {
++            this.count = 0;
++            this.first = this.parent = this.box = this.left = null;
++            this.reach = this.floor = this.at = null;
++            this.widths = null;
++            this.config = null;
++            this.nether = null;
++            return;
++        }
++        this.count = way.parent.size();
++        way.first.add(way.left.size());
++        this.first = way.first.toIntArray();
++        this.parent = way.parent.toIntArray();
++        this.reach = way.reach.toDoubleArray();
++        this.floor = way.floor.toDoubleArray();
++        this.widths = way.widths.toArray(new float[0][]);
++        this.config = way.configs.toArray(new CarverConfiguration[0]);
++        this.nether = new boolean[this.count];
++        for (int i = 0; i < this.count; ++i) {
++            this.nether[i] = way.nethers.get(i);
++        }
++        this.at = way.at.toDoubleArray();
++        this.left = way.left.toIntArray();
++        this.box = new int[(this.count + 1) * 4];
++        this.boxes();
++    }
++
++    private void boxes() {
++        final int all = this.count * 4;
++        this.box[all] = this.box[all + 2] = Integer.MAX_VALUE;
++        this.box[all + 1] = this.box[all + 3] = Integer.MIN_VALUE;
++        for (int tunnel = 0; tunnel < this.count; ++tunnel) {
++            final boolean none = this.first[tunnel] == this.first[tunnel + 1];
++            for (int axis = 0; axis < 2; ++axis) {
++                double from = Double.POSITIVE_INFINITY;
++                double to = Double.NEGATIVE_INFINITY;
++                for (int i = this.first[tunnel]; i < this.first[tunnel + 1]; ++i) {
++                    final double middle = this.at[i * STRIDE + axis * 2];
++                    final double radius = this.at[i * STRIDE + 3];
++                    if (!(Math.abs(middle) + Math.abs(radius) < 1.0e9)) { // endless or no number: whoever wants to know has to look
++                        from = Double.NEGATIVE_INFINITY;
++                        to = Double.POSITIVE_INFINITY;
++                        break;
++                    }
++                    from = Math.min(from, middle - radius);
++                    to = Math.max(to, middle + radius);
++                }
++                final int place = tunnel * 4 + axis * 2;
++                this.box[place] = none ? Integer.MAX_VALUE : Mth.floor(Math.max(from, -2.0e9)) - 1;
++                this.box[place + 1] = none ? Integer.MIN_VALUE : Mth.floor(Math.min(to, 2.0e9));
++                this.box[all + axis * 2] = Math.min(this.box[all + axis * 2], this.box[place]);
++                this.box[all + axis * 2 + 1] = Math.max(this.box[all + axis * 2 + 1], this.box[place + 1]);
++            }
++        }
++    }
++
++    private boolean touches(final int tunnel, final int minX, final int minZ) {
++        final int place = tunnel * 4;
++        return this.box[place] <= minX + 15 && this.box[place + 1] >= minX && this.box[place + 2] <= minZ + 15 && this.box[place + 3] >= minZ;
++    }
++
++    /** Whether anything here can touch the chunk. */
++    boolean touches(final ChunkPos pos) {
++        return this.count != 0 && this.touches(this.count, pos.getMinBlockX(), pos.getMinBlockZ());
++    }
++
++    /** Gives the ellipsoids that reach into a chunk, and some that do not. */
++    void play(final WeftCarverWay to, final ChunkPos pos) {
++        final int minX = pos.getMinBlockX();
++        final int minZ = pos.getMinBlockZ();
++        final double middleX = pos.getMiddleBlockX();
++        final double middleZ = pos.getMiddleBlockZ();
++        long over = 0L; // tunnels that ended before their branches, and are known to: bits of the last 64
++        long whole = 0L;
++        for (int tunnel = 0; tunnel < this.count; ++tunnel) {
++            over &= ~(1L << tunnel);
++            whole &= ~(1L << tunnel);
++            if (!this.touches(tunnel, minX, minZ)) {
++                continue;
++            }
++            final int parent = this.parent[tunnel];
++            if (parent >= 0) {
++                final long bit = 1L << parent;
++                if ((over & bit) == 0L && (whole & bit) == 0L) {
++                    if (this.tunnel(null, parent, middleX, middleZ)) {
++                        whole |= bit;
++                    } else {
++                        over |= bit;
++                    }
++                }
++                if ((over & bit) != 0L) {
++                    continue;
++                }
++            }
++            to.start(this.config[tunnel], this.nether[tunnel]);
++            if (this.tunnel(to, tunnel, middleX, middleZ)) {
++                whole |= 1L << tunnel;
++            } else {
++                over |= 1L << tunnel;
++            }
++        }
++    }
++
++    /** False if it ended on the way because it was too far from this chunk. @param to null for only this answer */
++    private boolean tunnel(final @Nullable WeftCarverWay to, final int tunnel, final double middleX, final double middleZ) {
++        final double[] at = this.at;
++        final double reach = this.reach[tunnel];
++        for (int i = this.first[tunnel]; i < this.first[tunnel + 1]; ++i) {
++            final double x = at[i * STRIDE];
++            final double z = at[i * STRIDE + 2];
++            if (!(reach < 0.0)) { // WorldCarver.canReach
++                final double dx = x - middleX;
++                final double dz = z - middleZ;
++                final double left = this.left[i];
++                if (!(dx * dx + dz * dz - left * left <= reach * reach)) {
++                    return false;
++                }
++            }
++            if (to != null) {
++                to.ellipsoid(x, at[i * STRIDE + 1], z, at[i * STRIDE + 3], at[i * STRIDE + 4], this.floor[tunnel], this.widths[tunnel]);
++            }
++        }
++        return true;
++    }
++
++    /** The ways of a world. A place holds the last one that was made for it: one that is not there is made again. All of them can be some 15 MB, so they may go when memory is short and nobody makes chunks. */
++    static AtomicReferenceArray<WeftCarverPaths> table(final RandomState random) {
++        AtomicReferenceArray<WeftCarverPaths> table = random.weft$carverPaths.get();
++        if (table == null) { // two threads can both make one, then what is in the other one is lost
++            table = new AtomicReferenceArray<>(SIDE * SIDE);
++            random.weft$carverPaths = new SoftReference<>(table);
++        }
++        return table;
++    }
++
++    /** @param key the carvers are the same if this object is the same */
++    static WeftCarverPaths of(
++        final AtomicReferenceArray<WeftCarverPaths> table, final long seed, final int chunkX, final int chunkZ, final Object key, final Holder<ConfiguredWorldCarver<?>>[] carvers,
++        final CarvingContext context, final WorldgenRandom random
++    ) {
++        final int place = (chunkX & SIDE - 1) * SIDE + (chunkZ & SIDE - 1);
++        WeftCarverPaths paths = table.get(place);
++        if (paths == null || !paths.is(seed, chunkX, chunkZ, key, context)) {
++            paths = make(seed, chunkX, chunkZ, key, carvers, context, random);
++            table.set(place, paths);
++        }
++        return paths;
++    }
++
++    boolean is(final long seed, final int chunkX, final int chunkZ, final Object key, final CarvingContext context) {
++        return this.chunkX == chunkX && this.chunkZ == chunkZ && this.carvers == key && this.seed == seed && this.minGenY == context.getMinGenY() && this.genDepth == context.getGenDepth();
++    }
++
++    static WeftCarverPaths make(
++        final long seed, final int chunkX, final int chunkZ, final Object key, final Holder<ConfiguredWorldCarver<?>>[] carvers, final CarvingContext context, final WorldgenRandom random
++    ) {
++        for (final Holder<ConfiguredWorldCarver<?>> carver : carvers) {
++            if (!WeftCarverWay.known(carver.value())) {
++                return new WeftCarverPaths(seed, chunkX, chunkZ, key, context, null, true);
++            }
++        }
++        Recorder way = null;
++        for (int n = 0; n < carvers.length; ++n) {
++            random.setLargeFeatureSeed(seed + n, chunkX, chunkZ);
++            if (carvers[n].value().isStartChunk(random)) {
++                if (way == null) {
++                    way = new Recorder(context);
++                }
++                try {
++                    way.carve(carvers[n].value(), random, new ChunkPos(chunkX, chunkZ));
++                } catch (final TooMuch e) {
++                    return new WeftCarverPaths(seed, chunkX, chunkZ, key, context, null, true);
++                }
++            }
++        }
++        return new WeftCarverPaths(seed, chunkX, chunkZ, key, context, way, false);
++    }
++
++    private static final class TooMuch extends RuntimeException {
++        TooMuch() {
++            super(null, null, false, false);
++        }
++    }
++
++    /** Keeps the whole way. */
++    private static final class Recorder extends WeftCarverWay {
++        private final IntArrayList first = new IntArrayList();
++        private final IntArrayList parent = new IntArrayList();
++        private final DoubleArrayList reach = new DoubleArrayList();
++        private final DoubleArrayList floor = new DoubleArrayList();
++        private final List<float @Nullable []> widths = new ArrayList<>();
++        private final List<CarverConfiguration> configs = new ArrayList<>();
++        private final List<Boolean> nethers = new ArrayList<>();
++        private final DoubleArrayList at = new DoubleArrayList();
++        private final IntArrayList left = new IntArrayList();
++        private CarverConfiguration config;
++        private boolean nether;
++        private int root = -1;
++        private int stepsLeft;
++
++        Recorder(final CarvingContext context) {
++            super(context);
++        }
++
++        @Override
++        void start(final CarverConfiguration config, final boolean nether) {
++            this.config = config;
++            this.nether = nether;
++        }
++
++        @Override
++        void begin(final boolean branch, final double floorLevel, final float @Nullable [] widths) {
++            // only a tunnel of more than 1 in thickness splits, and its branches are thinner: they have no branches
++            if (!branch) {
++                this.root = this.parent.size();
++            }
++            this.first.add(this.left.size());
++            this.parent.add(branch ? this.root : -1);
++            this.reach.add(-1.0);
++            this.floor.add(floorLevel);
++            this.widths.add(widths);
++            this.configs.add(this.config);
++            this.nethers.add(this.nether);
++            this.stepsLeft = 0;
++        }
++
++        @Override
++        boolean canReach(final double x, final double z, final int step, final int steps, final float width) {
++            this.stepsLeft = steps - step;
++            this.reach.set(this.reach.size() - 1, (double)Math.abs(width + 2.0F + 16.0F)); // the square is what counts
++            return true;
++        }
++
++        @Override
++        void ellipsoid(final double x, final double y, final double z, final double horizontal, final double vertical, final double floorLevel, final float @Nullable [] widths) {
++            if (this.left.size() >= MOST) {
++                throw new TooMuch();
++            }
++            this.at.add(x);
++            this.at.add(y);
++            this.at.add(z);
++            this.at.add(horizontal);
++            this.at.add(vertical);
++            this.left.add(this.stepsLeft);
++        }
++    }
++
++    /** For checks: the ellipsoids that reach into a chunk, as numbers. */
++    static final class Reached extends WeftCarverWay {
++        private final ChunkPos pos;
++        final List<Object> all = new ArrayList<>();
++        private CarverConfiguration config;
++
++        Reached(final CarvingContext context, final ChunkPos pos) {
++            super(context);
++            this.pos = pos;
++        }
++
++        @Override
++        void start(final CarverConfiguration config, final boolean nether) {
++            this.config = config;
++        }
++
++        @Override
++        boolean canReach(final double x, final double z, final int step, final int steps, final float width) {
++            return WorldCarver.canReach(this.pos, x, z, step, steps, width);
++        }
++
++        @Override
++        void ellipsoid(final double x, final double y, final double z, final double horizontal, final double vertical, final double floorLevel, final float @Nullable [] widths) {
++            // WorldCarver.carveEllipsoid
++            final double away = 16.0 + horizontal * 2.0;
++            if (Math.abs(x - this.pos.getMiddleBlockX()) > away || Math.abs(z - this.pos.getMiddleBlockZ()) > away
++                || Math.max(Mth.floor(x - horizontal) - this.pos.getMinBlockX() - 1, 0) > Math.min(Mth.floor(x + horizontal) - this.pos.getMinBlockX(), 15)
++                || Math.max(Mth.floor(z - horizontal) - this.pos.getMinBlockZ() - 1, 0) > Math.min(Mth.floor(z + horizontal) - this.pos.getMinBlockZ(), 15)) {
++                return;
++            }
++            this.all.add(this.config);
++            for (final double number : new double[]{x, y, z, horizontal, vertical, floorLevel}) {
++                this.all.add(number);
++            }
++            this.all.add(widths == null ? List.of() : it.unimi.dsi.fastutil.floats.FloatArrayList.wrap(widths));
++        }
++    }
++
++    /** Whether this gives a chunk the same as the way that is gone for this chunk alone. */
++    boolean same(final ChunkPos pos, final Holder<ConfiguredWorldCarver<?>>[] carvers, final CarvingContext context, final WorldgenRandom random) {
++        final Reached here = new Reached(context, pos);
++        if (this.touches(pos)) {
++            this.play(here, pos);
++        }
++        final Reached alone = new Reached(context, pos);
++        for (int n = 0; n < carvers.length; ++n) {
++            random.setLargeFeatureSeed(this.seed + n, this.chunkX, this.chunkZ);
++            if (carvers[n].value().isStartChunk(random)) {
++                alone.carve(carvers[n].value(), random, new ChunkPos(this.chunkX, this.chunkZ));
++            }
++        }
++        return here.all.equals(alone.all);
++    }
++
++    void check(final ChunkPos pos, final Holder<ConfiguredWorldCarver<?>>[] carvers, final CarvingContext context, final WorldgenRandom random) {
++        weft.Verify.check("gen.carverpaths", this.same(pos, carvers, context, random), () -> "chunk " + pos.x() + " " + pos.z() + " from " + this.chunkX + " " + this.chunkZ);
++    }
++}

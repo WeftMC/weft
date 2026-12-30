@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
++++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
+@@ -128,7 +_,7 @@
+         );
+         if (!event.isCancelled()) {
+             for (org.bukkit.entity.LivingEntity affectedEntity : event.getToDamage()) {
+-                ((org.bukkit.craftbukkit.entity.CraftLivingEntity) affectedEntity).getHandle().hurtServer(level, this.damageSources().indirectMagic(this, this.getOwner()), 1.0F);
++                ((org.bukkit.craftbukkit.entity.CraftLivingEntity) affectedEntity).getHandle().weft$hurt(level, this.damageSources().indirectMagic(this, this.getOwner()), 1.0F);
+             }
+             for (org.bukkit.entity.LivingEntity toExtinguish : event.getToExtinguish()) {
+                 ((org.bukkit.craftbukkit.entity.CraftLivingEntity) toExtinguish).getHandle().extinguishFire();

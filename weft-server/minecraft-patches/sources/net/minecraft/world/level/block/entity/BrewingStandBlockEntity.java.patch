@@ -1,0 +1,41 @@
+--- a/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
+@@ -138,6 +_,22 @@
+         this.items = items;
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        // without an ingredient nothing can brew, which leaves the fuel and the bottles shown by the block
++        if (this.brewTime > 0 || !this.items.get(3).isEmpty() || this.lastPotionCount == null || this.fuel <= 0 && this.items.get(4).is(ItemTags.BREWING_FUEL)) {
++            return false;
++        }
++        for (int i = 0; i < 3; i++) {
++            if (this.lastPotionCount[i] == this.items.get(i).isEmpty()) {
++                return false;
++            }
++        }
++        return true;
++    }
++    // Weft end - skip idle block entities
++
+     public static void serverTick(final Level level, final BlockPos pos, final BlockState selfState, final BrewingStandBlockEntity entity) {
+         ItemStack fuel = entity.items.get(4);
+         if (entity.fuel <= 0 && fuel.is(ItemTags.BREWING_FUEL)) {
+@@ -186,6 +_,7 @@
+             setChanged(level, pos, selfState);
+         }
+ 
++        if (weft.lane.Lane.isCall() && entity.isRemoved()) return; // Weft - lane - somebody has broken it while the area waited for one of the events above
+         boolean[] newCount = entity.getPotionBits();
+         if (!Arrays.equals(newCount, entity.lastPotionCount)) {
+             entity.lastPotionCount = newCount;
+@@ -235,6 +_,7 @@
+     }
+ 
+     private static void doBrew(final Level level, final BlockPos pos, final NonNullList<ItemStack> items, final BrewingStandBlockEntity entity) { // CraftBukkit
++        if (weft.lane.Steps.isBreak(org.bukkit.event.inventory.BrewEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!entity.isRemoved()) doBrew(level, pos, entity.items, entity); }); return; } // Weft - lane
+         ItemStack ingredient = items.get(3);
+         PotionBrewing potionBrewing = level.potionBrewing();
+ 

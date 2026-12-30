@@ -1,0 +1,67 @@
+--- a/net/minecraft/world/level/chunk/ChunkGenerator.java
++++ b/net/minecraft/world/level/chunk/ChunkGenerator.java
+@@ -86,6 +_,7 @@
+     protected final BiomeSource biomeSource;
+     private final Supplier<List<FeatureSorter.StepFeatureData>> featuresPerStep;
+     public final Function<Holder<Biome>, BiomeGenerationSettings> generationSettingsGetter;
++    private final weft.worldgen.Decoration weft$decoration = new weft.worldgen.Decoration(this); // Weft - lists of features kept per set of biomes
+ 
+     public ChunkGenerator(final BiomeSource biomeSource) {
+         this(biomeSource, biome -> biome.value().getGenerationSettings());
+@@ -341,6 +_,12 @@
+     public void addVanillaDecorations(final WorldGenLevel level, final ChunkAccess chunk, final StructureManager structureManager) { // CraftBukkit - rename
+         ChunkPos centerPos = chunk.getPos();
+         if (!SharedConstants.debugVoidTerrain(centerPos)) {
++            // Weft start - lists of features kept per set of biomes
++            if (weft.worldgen.Decoration.SWITCH.on() && !SharedConstants.DEBUG_FEATURE_COUNT) {
++                this.weft$decoration.run(level, chunk, structureManager, this.featuresPerStep.get(), getWritableArea(chunk));
++                return;
++            }
++            // Weft end - lists of features kept per set of biomes
+             SectionPos sectionPos = SectionPos.of(centerPos, level.getMinSectionY());
+             BlockPos origin = sectionPos.origin();
+             Registry<Structure> structuresRegistry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+@@ -465,11 +_,13 @@
+             org.bukkit.craftbukkit.generator.CraftLimitedRegion limitedRegion = new org.bukkit.craftbukkit.generator.CraftLimitedRegion(level, chunk.getPos());
+             int x = chunk.getPos().x();
+             int z = chunk.getPos().z();
++            synchronized (world.getPopulators()) { // Weft - features run on several threads, but plugins know only one per world
+             for (org.bukkit.generator.BlockPopulator populator : world.getPopulators()) {
+                 WorldgenRandom seededrandom = new WorldgenRandom(new net.minecraft.world.level.levelgen.LegacyRandomSource(level.getSeed()));
+                 seededrandom.setDecorationSeed(level.getSeed(), x, z);
+                 populator.populate(world, new org.bukkit.craftbukkit.util.RandomSourceWrapper.RandomWrapper(seededrandom), x, z, limitedRegion);
+             }
++            } // Weft
+             limitedRegion.saveEntities();
+             limitedRegion.breakLink();
+         }
+@@ -511,6 +_,14 @@
+             Structure structure = entry.getKey();
+             StructureSpawnOverride override = structure.spawnOverrides().get(mobCategory);
+             if (override != null) {
++                // Weft start - structure starts
++                if (structureManager.level instanceof final net.minecraft.server.level.ServerLevel server && weft.world.StructureStarts.SWITCH.on()) {
++                    if (server.weft$structureStarts.isInside(structure, entry.getValue(), pos, override.boundingBox() == StructureSpawnOverride.BoundingBoxType.PIECE)) {
++                        return override.spawns();
++                    }
++                    continue;
++                }
++                // Weft end - structure starts
+                 MutableBoolean inOverrideBox = new MutableBoolean(false);
+                 Predicate<StructureStart> check = override.boundingBox() == StructureSpawnOverride.BoundingBoxType.PIECE
+                     ? start -> structureManager.structureHasPieceAt(pos, start)
+@@ -682,9 +_,13 @@
+ 
+         for (int sourceX = targetX - 8; sourceX <= targetX + 8; sourceX++) {
+             for (int sourceZ = targetZ - 8; sourceZ <= targetZ + 8; sourceZ++) {
++                // Weft start - world generation - most chunks have none
++                final Map<Structure, StructureStart> starts = level.getChunk(sourceX, sourceZ).getAllStarts();
++                if (starts.isEmpty()) continue;
++                // Weft end - world generation
+                 long sourceChunkKey = ChunkPos.pack(sourceX, sourceZ);
+ 
+-                for (StructureStart start : level.getChunk(sourceX, sourceZ).getAllStarts().values()) {
++                for (StructureStart start : starts.values()) { // Weft - world generation
+                     try {
+                         if (start.isValid() && start.getBoundingBox().intersects(targetBlockX, targetBlockZ, targetBlockX + 15, targetBlockZ + 15)) {
+                             structureManager.addReferenceForStructure(pos, start.getStructure(), sourceChunkKey, centerChunk);

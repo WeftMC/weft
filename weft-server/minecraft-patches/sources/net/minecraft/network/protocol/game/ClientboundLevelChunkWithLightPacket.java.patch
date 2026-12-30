@@ -1,0 +1,66 @@
+--- a/net/minecraft/network/protocol/game/ClientboundLevelChunkWithLightPacket.java
++++ b/net/minecraft/network/protocol/game/ClientboundLevelChunkWithLightPacket.java
+@@ -51,6 +_,8 @@
+         ChunkPos chunkPos = levelChunk.getPos();
+         this.x = chunkPos.x();
+         this.z = chunkPos.z();
++        weft.entity.Surroundings.chunkChanged(chunkPos.x(), chunkPos.z()); // Weft - surroundings - plugins that replace sections send them this way
++        levelChunk.weft$lookForNewSections(); // Weft - live ticks - the same
+         io.papermc.paper.antixray.ChunkPacketInfo<net.minecraft.world.level.block.state.BlockState> chunkPacketInfo = modifyBlocks ? levelChunk.getLevel().chunkPacketBlockController.getChunkPacketInfo(this, levelChunk) : null; // Paper - Anti-Xray
+         this.chunkData = new ClientboundLevelChunkPacketData(levelChunk, chunkPacketInfo); // Paper - Anti-Xray
+         this.lightData = new ClientboundLightUpdatePacketData(chunkPos, lightEngine, skyChangedLightSectionFilter, blockChangedLightSectionFilter);
+@@ -70,6 +_,54 @@
+         this.chunkData.write(output);
+         this.lightData.write(output);
+     }
++
++    // Weft start - share chunk data between players, see weft.net.ChunkShare
++    private ClientboundLevelChunkWithLightPacket(final int x, final int z, final ClientboundLevelChunkPacketData chunkData, final ClientboundLightUpdatePacketData lightData) {
++        this.x = x;
++        this.z = z;
++        this.chunkData = chunkData;
++        this.lightData = lightData;
++    }
++
++    /** A packet with its own heightmaps and block entities. The arrays of blocks and light also belong to other packets. */
++    public static ClientboundLevelChunkWithLightPacket weft$create(final LevelChunk chunk, final byte[] blocks, final ClientboundLightUpdatePacketData light) {
++        final ClientboundLevelChunkPacketData data = new ClientboundLevelChunkPacketData(chunk, null, blocks);
++        data.weft$shared = true;
++        final ClientboundLevelChunkWithLightPacket packet = new ClientboundLevelChunkWithLightPacket(chunk.locX, chunk.locZ, data, light);
++        chunk.getLevel().chunkPacketBlockController.modifyBlocks(packet, null); // marks it as ready
++        return packet;
++    }
++
++    /** The same packet for a chunk without block entities and with other heightmaps. */
++    public ClientboundLevelChunkWithLightPacket weft$copyWith(final java.util.Map<net.minecraft.world.level.levelgen.Heightmap.Types, long[]> heightmaps) {
++        final ClientboundLevelChunkWithLightPacket copy = new ClientboundLevelChunkWithLightPacket(this.x, this.z, this.chunkData.weft$copyWith(heightmaps), this.lightData);
++        copy.ready = true;
++        return copy;
++    }
++
++    public boolean weft$isShared() {
++        return this.chunkData.weft$shared;
++    }
++
++    /** The packet with arrays of its own, so that a plugin can change them. */
++    public ClientboundLevelChunkWithLightPacket weft$own() {
++        if (!this.weft$isShared()) {
++            return this;
++        }
++        final ClientboundLevelChunkWithLightPacket own = new ClientboundLevelChunkWithLightPacket(this.x, this.z, this.chunkData.weft$own(), this.lightData.weft$copy());
++        own.ready = this.ready;
++        return own;
++    }
++
++    /** The bytes of this packet, if other players get exactly the same ones. */
++    public weft.net.@Nullable SharedFrame weft$frame() {
++        return this.chunkData.weft$frame;
++    }
++
++    public void weft$setFrame(final weft.net.SharedFrame frame) {
++        this.chunkData.weft$frame = frame;
++    }
++    // Weft end - share chunk data between players
+ 
+     @Override
+     public PacketType<ClientboundLevelChunkWithLightPacket> type() {

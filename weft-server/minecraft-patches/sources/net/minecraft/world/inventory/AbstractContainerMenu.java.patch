@@ -1,0 +1,171 @@
+--- a/net/minecraft/world/inventory/AbstractContainerMenu.java
++++ b/net/minecraft/world/inventory/AbstractContainerMenu.java
+@@ -48,11 +_,15 @@
+     public static final int CARRIED_SLOT_SIZE = Integer.MAX_VALUE;
+     public static final int SLOTS_PER_ROW = 9;
+     public static final int SLOT_SIZE = 18;
+-    public NonNullList<ItemStack> lastSlots = NonNullList.create();
+-    public NonNullList<Slot> slots = NonNullList.create();
++    // Weft start - baggage
++    /** Only in the menu that every player has, see weft.player.Baggage. */
++    protected @Nullable Inventory weft$inventory;
++    public NonNullList<ItemStack> lastSlots = weft.player.Baggage.list();
++    public NonNullList<Slot> slots = weft.player.Baggage.list();
++    // Weft end - baggage
+     public List<DataSlot> dataSlots = Lists.newArrayList();
+     private ItemStack carried = ItemStack.EMPTY;
+-    public NonNullList<RemoteSlot> remoteSlots = NonNullList.create();
++    public NonNullList<RemoteSlot> remoteSlots = weft.player.Baggage.list(); // Weft - baggage
+     public IntList remoteDataSlots = new IntArrayList();
+     private RemoteSlot remoteCarried = RemoteSlot.PLACEHOLDER;
+     private int stateId;
+@@ -66,6 +_,8 @@
+     private boolean suppressRemoteUpdates;
+     // CraftBukkit start
+     public boolean checkReachable = true;
++    public net.minecraft.world.Container[] weft$containers; // Weft - lane - see weft.lane.Menus
++    public boolean weft$ofPlugin = weft.lane.PluginTurns.isOfPlugin(this); // Weft - lane - it, or something in it
+     public abstract org.bukkit.inventory.InventoryView getBukkitView();
+ 
+     public void transferTo(AbstractContainerMenu other, org.bukkit.craftbukkit.entity.CraftHumanEntity player) {
+@@ -151,6 +_,7 @@
+     }
+ 
+     protected Slot addSlot(final Slot slot) {
++        if (weft.lane.PluginTurns.isOfPlugin(slot) || weft.lane.PluginTurns.isOfPlugin(slot.container)) this.weft$ofPlugin = true; // Weft - lane
+         slot.index = this.slots.size();
+         this.slots.add(slot);
+         this.lastSlots.add(ItemStack.EMPTY);
+@@ -171,6 +_,7 @@
+     }
+ 
+     public void addSlotListener(final ContainerListener listener) {
++        if (weft.lane.PluginTurns.isOfPlugin(listener)) this.weft$ofPlugin = true; // Weft - lane
+         if (!this.containerListeners.contains(listener)) {
+             this.containerListeners.add(listener);
+             this.broadcastChanges();
+@@ -178,6 +_,7 @@
+     }
+ 
+     public void setSynchronizer(final ContainerSynchronizer synchronizer) {
++        if (weft.lane.PluginTurns.isOfPlugin(synchronizer)) this.weft$ofPlugin = true; // Weft - lane
+         this.synchronizer = synchronizer;
+         this.remoteCarried = synchronizer.createSlot();
+         this.remoteSlots.replaceAll(ignored -> synchronizer.createSlot());
+@@ -185,6 +_,7 @@
+     }
+ 
+     public void sendAllDataToRemote() {
++        if (this.weft$ofPlugin && weft.lane.Lane.isCall()) { weft.lane.Lane.call(this::sendAllDataToRemote); return; } // Weft - lane
+         List<ItemStack> itemsToSend = new ArrayList<>(this.slots.size());
+         int i = 0;
+ 
+@@ -257,13 +_,37 @@
+     }
+ 
+     public void broadcastChanges() {
+-        for (int i = 0; i < this.slots.size(); i++) {
++        if (this.weft$ofPlugin && weft.lane.Lane.isCall()) { weft.lane.Lane.call(this::broadcastChanges); return; } // Weft - lane
++        // Weft start - baggage
++        final weft.player.Baggage baggage = this.weft$inventory != null && weft.player.Baggage.SWITCH.on() ? this.weft$inventory.weft$baggage : null;
++        final boolean bySlot = baggage != null && !this.suppressRemoteUpdates && weft.player.Baggage.SLOTS.on() && baggage.knows((InventoryMenu)this, this.weft$inventory);
++        if (bySlot) this.weft$broadcastTouched((InventoryMenu)this, baggage);
++        final boolean rests = baggage != null && baggage.menuRests();
++        if (rests && weft.Weft.VERIFY) {
++            for (int i = 0; i < this.slots.size(); i++) {
++                final int slot = i;
++                weft.Verify.check("baggage.menu", (baggage.loose() >> i & 1L) != 0L || this.weft$isQuiet(i, this.slots.get(i).getItem()),
++                    () -> this.weft$inventory.player + " " + slot + " " + this.slots.get(slot).getItem());
++            }
++        }
++        final long changes = baggage != null ? baggage.menuStamp() : 0L;
++        final boolean claimed = baggage != null && !rests && !bySlot && baggage.claim((InventoryMenu)this, this.weft$inventory);
++        for (int i = bySlot ? this.slots.size() : rests ? Long.numberOfTrailingZeros(baggage.loose()) : 0; i < this.slots.size(); i = rests && baggage.menuRests() ? weft$next(baggage.loose(), i) : i + 1) { // a listener for one slot can change the next one
++            // Weft end - baggage
+             ItemStack current = this.slots.get(i).getItem();
++            // Weft start - quiet slots
++            final boolean quiet = weft$QUIET_SLOTS.on() && this.weft$isQuiet(i, current);
++            if (quiet && !weft.Weft.VERIFY) continue;
++            final ItemStack last = this.lastSlots.get(i);
++            final Object remote = this.weft$remote(i);
++            // Weft end - quiet slots
+             Supplier<ItemStack> currentCopy = Suppliers.memoize(current::copy);
+             this.triggerSlotListeners(i, current, currentCopy);
+             this.synchronizeSlotToRemote(i, current, currentCopy);
++            if (quiet) weft.Verify.check("quietslots", this.lastSlots.get(i) == last && this.weft$remote(i) == remote, current::toString); // Weft - quiet slots
+         }
+ 
++        if (claimed && !this.suppressRemoteUpdates) baggage.menuCompared((InventoryMenu)this, changes); // Weft - baggage
+         this.synchronizeCarriedToRemote();
+ 
+         for (int i = 0; i < this.dataSlots.size(); i++) {
+@@ -276,6 +_,69 @@
+             this.synchronizeDataSlotToRemote(i, currentValue);
+         }
+     }
++
++    // Weft start - baggage
++    /** Compares only the slots that somebody has touched, in the same order. What is written here into the two lists touches the slot too: then it is compared once more in the next tick. */
++    private void weft$broadcastTouched(final InventoryMenu menu, final weft.player.Baggage baggage) {
++        if (weft.Weft.VERIFY) {
++            for (int i = 0; i < this.slots.size(); i++) {
++                final int slot = i;
++                final ItemStack item = this.slots.get(i).getItem();
++                if (baggage.isTouched(i)) weft.Verify.check("baggage.slots.looked", true, item::toString); // only to count them
++                else weft.Verify.check("baggage.slots", this.weft$isQuiet(i, item) && baggage.hears(item, i), () -> this.weft$inventory.player + " " + slot + " " + item);
++            }
++        }
++        if (baggage.menuRests() && baggage.loose() == 0L) return;
++        final long stamp = baggage.menuStamp();
++        for (int i = baggage.nextTouched(0); i < weft.player.Baggage.IN_MENU; i = baggage.nextTouched(i + 1)) { // a listener for one slot can change the next one
++            this.weft$broadcastTouched(menu, baggage, i);
++        }
++        baggage.menuDone(stamp);
++    }
++
++    private void weft$broadcastTouched(final InventoryMenu menu, final weft.player.Baggage baggage, final int slot) {
++        final ItemStack item = baggage.look(menu, slot);
++        if (this.weft$isQuiet(slot, item)) {
++            baggage.compared(menu, slot, item);
++            return;
++        }
++        final Supplier<ItemStack> supplier = Suppliers.memoize(item::copy);
++        this.triggerSlotListeners(slot, item, supplier);
++        this.synchronizeSlotToRemote(slot, item, supplier);
++    }
++
++    /** One slot of the menu that every player has, while he looks at another one. False if the caller has to compare it. */
++    protected final boolean weft$broadcastSlot(final int slot) {
++        final weft.player.Baggage baggage = this.weft$inventory != null && weft.player.Baggage.SLOTS.on() ? this.weft$inventory.weft$baggage : null;
++        if (baggage == null || this.suppressRemoteUpdates || !baggage.knows((InventoryMenu)this, this.weft$inventory)) return false;
++        if (baggage.isTouched(slot)) {
++            this.weft$broadcastTouched((InventoryMenu)this, baggage, slot);
++        } else if (weft.Weft.VERIFY) {
++            final ItemStack item = this.slots.get(slot).getItem();
++            weft.Verify.check("baggage.others", this.weft$isQuiet(slot, item) && baggage.hears(item, slot), () -> this.weft$inventory.player + " " + slot + " " + item);
++        }
++        return true;
++    }
++
++    /** The next bit after this one, 64 for none. */
++    private static int weft$next(final long bits, final int bit) {
++        return bit >= 63 ? 64 : Long.numberOfTrailingZeros(bits & -2L << bit);
++    }
++    // Weft end - baggage
++
++    // Weft start - quiet slots
++    private static final weft.Switch weft$QUIET_SLOTS = weft.Switch.of("quietslots", true);
++
++    /** Whether triggerSlotListeners and synchronizeSlotToRemote have nothing to do, which needs no supplier for the copy. */
++    private boolean weft$isQuiet(final int slot, final ItemStack stack) {
++        return ItemStack.matches(this.lastSlots.get(slot), stack) && (this.suppressRemoteUpdates || this.remoteSlots.get(slot).matches(stack));
++    }
++
++    /** Verify mode: is another one after the slot has been written. */
++    private @Nullable Object weft$remote(final int slot) {
++        return this.remoteSlots.get(slot) instanceof final RemoteSlot.Synchronized remote ? remote.weft$stack() : null;
++    }
++    // Weft end - quiet slots
+ 
+     public void broadcastFullState() {
+         for (int i = 0; i < this.slots.size(); i++) {

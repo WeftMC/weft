@@ -1,0 +1,113 @@
+--- a/src/main/java/org/bukkit/craftbukkit/boss/CraftDragonBattle.java
++++ b/src/main/java/org/bukkit/craftbukkit/boss/CraftDragonBattle.java
+@@ -32,17 +_,20 @@
+ 
+     @Override
+     public EnderDragon getEnderDragon() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         Entity entity = this.handle.level.getEntity(this.handle.dragonUUID());
+         return (entity != null) ? (EnderDragon) entity.getBukkitEntity() : null;
+     }
+ 
+     @Override
+     public BossBar getBossBar() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         return new CraftBossBar(this.handle.dragonEvent);
+     }
+ 
+     @Override
+     public Location getEndPortalLocation() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         if (this.handle.exitPortalLocation == null) {
+             return null;
+         }
+@@ -52,6 +_,7 @@
+ 
+     @Override
+     public boolean generateEndPortal(boolean withPortals) {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         if (this.handle.exitPortalLocation != null || this.handle.findExitPortal() != null) {
+             return false;
+         }
+@@ -62,21 +_,25 @@
+ 
+     @Override
+     public boolean hasBeenPreviouslyKilled() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         return this.handle.hasPreviouslyKilledDragon();
+     }
+ 
+     @Override
+     public void setPreviouslyKilled(boolean previouslyKilled) {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         this.handle.hasPreviouslyKilledDragon = previouslyKilled;
+     }
+ 
+     @Override
+     public void initiateRespawn() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         this.handle.tryRespawn();
+     }
+ 
+     @Override
+     public boolean initiateRespawn(Collection<EnderCrystal> crystals) { // todo doesn't seems to work without crystals
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         if (this.hasBeenPreviouslyKilled() && this.getRespawnPhase() == RespawnPhase.NONE) {
+             // Copy from EnderDragonFight#tryRespawn for generate exit portal if not exists
+             if (this.handle.exitPortalLocation == null) {
+@@ -103,11 +_,13 @@
+ 
+     @Override
+     public RespawnPhase getRespawnPhase() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         return this.toBukkitRespawnPhase(this.handle.respawnStage);
+     }
+ 
+     @Override
+     public boolean setRespawnPhase(RespawnPhase phase) {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         Preconditions.checkArgument(phase != null && phase != RespawnPhase.NONE, "Invalid respawn phase provided: %s", phase);
+ 
+         if (this.handle.respawnStage == null) {
+@@ -120,6 +_,7 @@
+ 
+     @Override
+     public void resetCrystals() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         this.handle.resetSpikeCrystals();
+     }
+ 
+@@ -143,21 +_,25 @@
+ 
+     @Override
+     public int getGatewayCount() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         return EnderDragonFight.GATEWAY_COUNT - this.handle.gateways.size();
+     }
+ 
+     @Override
+     public boolean spawnNewGateway() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         return this.handle.spawnNewGateway();
+     }
+ 
+     @Override
+     public void spawnNewGateway(final Position position) {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         this.handle.spawnNewGateway(MCUtil.toBlockPos(position));
+     }
+ 
+     @Override
+     public List<EnderCrystal> getRespawnCrystals() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         if (this.handle.respawnCrystals.isEmpty()) {
+             return Collections.emptyList();
+         }
+@@ -174,6 +_,7 @@
+ 
+     @Override
+     public List<EnderCrystal> getHealingCrystals() {
++        weft.lane.Api.level(this.handle.level); // Weft - lane
+         final List<EnderCrystal> enderCrystals = new ArrayList<>();
+         for (final EndCrystal crystal : this.handle.getSpikeCrystals()) {
+             if (!crystal.isRemoved() && crystal.isAlive() && crystal.valid) {

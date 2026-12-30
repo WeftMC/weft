@@ -1,0 +1,178 @@
+--- a/net/minecraft/world/level/levelgen/NoiseChunk.java
++++ b/net/minecraft/world/level/levelgen/NoiseChunk.java
+@@ -31,8 +_,8 @@
+     private final int firstNoiseZ;
+     private final List<NoiseChunk.NoiseInterpolator> interpolators;
+     private final List<NoiseChunk.CacheAllInCell> cellCaches;
+-    private final Map<DensityFunction, DensityFunction> wrapped = new HashMap<>();
+-    private final Long2IntMap preliminarySurfaceLevelCache = new Long2IntOpenHashMap();
++    private final Map<DensityFunction, DensityFunction> wrapped; // Weft - noise step - made in the constructor
++    private final Long2IntMap preliminarySurfaceLevelCache; // Weft - noise step - made in the constructor
+     private final Aquifer aquifer;
+     private final DensityFunction preliminarySurfaceLevel;
+     private final DensityFunction fullNoiseDensity;
+@@ -79,6 +_,42 @@
+         }
+     };
+ 
++    // Weft start - noise step
++    private final weft.worldgen.NoiseStep.@Nullable InChunk weft$step;
++
++    /** Only answers {@link #preliminarySurfaceLevel} and {@link #aquifer}, which is all that surface rules and carvers ask for. Never kept in a chunk. */
++    static NoiseChunk weft$of(final weft.worldgen.NoiseStep.InChunk step) {
++        return new NoiseChunk(step);
++    }
++
++    private NoiseChunk(final weft.worldgen.NoiseStep.InChunk step) {
++        this.weft$step = step;
++        this.cellCountXZ = 0;
++        this.cellCountY = 0;
++        this.cellNoiseMinY = 0;
++        this.firstCellX = 0;
++        this.firstCellZ = 0;
++        this.firstNoiseX = 0;
++        this.firstNoiseZ = 0;
++        this.interpolators = List.of();
++        this.cellCaches = List.of();
++        this.wrapped = null;
++        this.preliminarySurfaceLevelCache = null;
++        this.aquifer = null;
++        this.preliminarySurfaceLevel = null;
++        this.fullNoiseDensity = null;
++        this.blockStateRule = null;
++        this.blender = Blender.empty();
++        this.blendAlpha = null;
++        this.blendOffset = null;
++        this.beardifier = null;
++        this.noiseSizeXZ = 0;
++        this.cellWidth = 0;
++        this.cellHeight = 0;
++        this.weft$density = null;
++    }
++    // Weft end - noise step
++
+     public static NoiseChunk forChunk(
+         final ChunkAccess chunk,
+         final RandomState randomState,
+@@ -104,6 +_,11 @@
+         final Aquifer.FluidPicker globalFluidPicker,
+         final Blender blender
+     ) {
++        // Weft start - noise step
++        this.weft$step = null;
++        this.wrapped = new HashMap<>();
++        this.preliminarySurfaceLevelCache = new Long2IntOpenHashMap();
++        // Weft end - noise step
+         this.cellWidth = noiseSettings.getCellWidth();
+         this.cellHeight = noiseSettings.getCellHeight();
+         this.cellCountXZ = cellCountXZ;
+@@ -157,6 +_,7 @@
+                 DensityFunctions.add(wrappedRouter.finalDensity(), DensityFunctions.BeardifierMarker.INSTANCE)
+             )
+             .mapAll(this::wrap);
++        this.weft$density = WeftOpenCells.SWITCH.on() && WeftOpenCells.usable(randomState, fullNoiseValue) ? fullNoiseValue : null; // Weft - open cells
+         this.fullNoiseDensity = fullNoiseValue;
+         builder.add(context -> this.aquifer.computeSubstance(context, fullNoiseValue.compute(context)));
+         if (settings.oreVeinsEnabled()) {
+@@ -217,6 +_,7 @@
+     }
+ 
+     public int preliminarySurfaceLevel(final int sampleX, final int sampleZ) {
++        if (this.weft$step != null) return this.weft$step.preliminarySurfaceLevel(sampleX, sampleZ); // Weft - noise step
+         int quantizedX = QuartPos.toBlock(QuartPos.fromBlock(sampleX));
+         int quantizedZ = QuartPos.toBlock(QuartPos.fromBlock(sampleZ));
+         return this.preliminarySurfaceLevelCache.computeIfAbsent(ColumnPos.asLong(quantizedX, quantizedZ), this::computePreliminarySurfaceLevel);
+@@ -293,6 +_,23 @@
+         }
+     }
+ 
++    // Weft start - open cells
++    @Nullable
++    private final DensityFunction weft$density;
++
++    /** Whether the cell that {@link #selectCellYZ} would select has nothing but air. */
++    boolean weft$isOpen(final int y, final int z) {
++        if (this.weft$density == null) {
++            return false;
++        }
++        final int minX = this.cellStartBlockX;
++        final int minY = (y + this.cellNoiseMinY) * this.cellHeight;
++        final int minZ = (this.firstCellZ + z) * this.cellWidth;
++        return this.aquifer.weft$open(minX, minY, minY + this.cellHeight - 1, minZ)
++            && WeftOpenCells.highest(this.weft$density, y, z, minX, minY, minZ, this.cellWidth, this.cellHeight) <= 0.0;
++    }
++    // Weft end - open cells
++
+     public void selectCellYZ(final int cellYIndex, final int cellZIndex) {
+         for (NoiseChunk.NoiseInterpolator i : this.interpolators) {
+             i.selectCellYZ(cellYIndex, cellZIndex);
+@@ -349,6 +_,7 @@
+     }
+ 
+     public Aquifer aquifer() {
++        if (this.weft$step != null) return this.weft$step.aquifer(); // Weft - noise step
+         return this.aquifer;
+     }
+ 
+@@ -529,7 +_,7 @@
+         @Nullable BlockState calculate(final DensityFunction.FunctionContext context);
+     }
+ 
+-    private static class Cache2D implements NoiseChunk.NoiseChunkDensityFunction, DensityFunctions.MarkerOrMarked {
++    static class Cache2D implements NoiseChunk.NoiseChunkDensityFunction, DensityFunctions.MarkerOrMarked { // Weft - compiled noise - was private
+         private final DensityFunction function;
+         private long lastPos2D = ChunkPos.INVALID_CHUNK_POS;
+         private double lastValue;
+@@ -569,7 +_,7 @@
+         }
+     }
+ 
+-    private class CacheAllInCell implements NoiseChunk.NoiseChunkDensityFunction, DensityFunctions.MarkerOrMarked {
++    class CacheAllInCell implements NoiseChunk.NoiseChunkDensityFunction, DensityFunctions.MarkerOrMarked { // Weft - compiled noise - was private
+         private final DensityFunction noiseFiller;
+         private final double[] values;
+ 
+@@ -671,7 +_,7 @@
+         }
+     }
+ 
+-    private class FlatCache implements NoiseChunk.NoiseChunkDensityFunction, DensityFunctions.MarkerOrMarked {
++    class FlatCache implements NoiseChunk.NoiseChunkDensityFunction, DensityFunctions.MarkerOrMarked { // Weft - compiled noise - was private
+         private final DensityFunction noiseFiller;
+         private final double[] values;
+         private final int sizeXZ;
+@@ -694,6 +_,14 @@
+             }
+         }
+ 
++        // Weft start - biome columns
++        boolean weft$covers(final int quartX, final int quartZ) {
++            final int x = quartX - NoiseChunk.this.firstNoiseX;
++            final int z = quartZ - NoiseChunk.this.firstNoiseZ;
++            return x >= 0 && z >= 0 && x < this.sizeXZ && z < this.sizeXZ;
++        }
++        // Weft end - biome columns
++
+         @Override
+         public double compute(final DensityFunction.FunctionContext context) {
+             int quartX = QuartPos.fromBlock(context.blockX());
+@@ -771,6 +_,19 @@
+ 
+             return result;
+         }
++
++        // Weft start - open cells
++        double weft$highest(final int y, final int z, final double rounding) {
++            double highest = Double.NEGATIVE_INFINITY;
++            double lowest = Double.POSITIVE_INFINITY;
++            for (int i = 0; i < 8; ++i) {
++                final double corner = ((i & 1) == 0 ? this.slice0 : this.slice1)[z + (i >> 1 & 1)][y + (i >> 2)];
++                highest = Math.max(highest, corner);
++                lowest = Math.min(lowest, corner);
++            }
++            return highest + rounding * Math.max(Math.abs(highest), Math.abs(lowest));
++        }
++        // Weft end - open cells
+ 
+         private void selectCellYZ(final int cellYIndex, final int cellZIndex) {
+             this.noise000 = this.slice0[cellZIndex][cellYIndex];

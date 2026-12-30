@@ -1,0 +1,151 @@
+--- a/net/minecraft/world/level/biome/Climate.java
++++ b/net/minecraft/world/level/biome/Climate.java
+@@ -152,7 +_,7 @@
+ 
+     public static class ParameterList<T> {
+         private final List<Pair<Climate.ParameterPoint, T>> values;
+-        private final Climate.RTree<T> index;
++        final Climate.RTree<T> index; // Weft - biome columns - package-private
+ 
+         public static <T> Codec<Climate.ParameterList<T>> codec(final MapCodec<T> valueCodec) {
+             return ExtraCodecs.nonEmptyList(
+@@ -198,6 +_,14 @@
+         }
+ 
+         public T findValueIndex(final Climate.TargetPoint target) {
++            // Weft start - biome tree
++            if (WeftClimate.TREE.on() && weft.worldgen.climate.BiomeTree.fits(target)) {
++                final weft.worldgen.climate.BiomeTree tree = this.index.weft$tree();
++                if (tree != null) {
++                    return this.index.weft$search(tree, target);
++                }
++            }
++            // Weft end - biome tree
+             return this.findValueIndex(target, Climate.RTree.Node::distance);
+         }
+ 
+@@ -253,8 +_,77 @@
+ 
+     protected static final class RTree<T> {
+         private static final int CHILDREN_PER_NODE = 6;
+-        private final Climate.RTree.Node<T> root;
+-        private final ThreadLocal<Climate.RTree.@Nullable Leaf<T>> lastResult = new ThreadLocal<>();
++        final Climate.RTree.Node<T> root; // Weft - biome columns - package-private
++        final ThreadLocal<Climate.RTree.@Nullable Leaf<T>> lastResult = new ThreadLocal<>(); // Weft - biome columns - package-private
++        // Weft start - biome columns
++        @Nullable
++        private volatile WeftClimate<T> weft$columns;
++
++        WeftClimate<T> weft$columns() {
++            WeftClimate<T> columns = this.weft$columns;
++            if (columns == null) {
++                this.weft$columns = columns = new WeftClimate<>(this);
++            }
++            return columns;
++        }
++        // Weft end - biome columns
++        // Weft start - biome tree - searches in another tree with the same answers
++        private Climate.RTree.@Nullable Leaf<T>[] weft$leaves; // in the order of the search
++        private weft.worldgen.climate.@Nullable BiomeTree weft$tree;
++        private volatile boolean weft$known;
++
++        /** Null: search as usual. */
++        weft.worldgen.climate.@Nullable BiomeTree weft$tree() {
++            if (!this.weft$known) {
++                synchronized (this) {
++                    if (!this.weft$known) {
++                        final List<Climate.RTree.Leaf<T>> leaves = new ArrayList<>();
++                        final List<Climate.Parameter[]> spaces = new ArrayList<>();
++                        if (this.root instanceof Climate.RTree.SubTree<T>) {
++                            weft$collect(this.root, leaves);
++                            leaves.forEach(leaf -> spaces.add(leaf.parameterSpace));
++                            this.weft$tree = weft.worldgen.climate.BiomeTree.of(spaces);
++                            this.weft$leaves = leaves.toArray(new Climate.RTree.Leaf[0]);
++                        }
++                        this.weft$known = true;
++                    }
++                }
++            }
++            return this.weft$tree;
++        }
++
++        private static <T> void weft$collect(final Climate.RTree.Node<T> node, final List<Climate.RTree.Leaf<T>> leaves) {
++            if (node instanceof final Climate.RTree.Leaf<T> leaf) {
++                leaf.weft$place = leaves.size();
++                leaves.add(leaf);
++            } else {
++                for (final Climate.RTree.Node<T> child : ((Climate.RTree.SubTree<T>)node).children) {
++                    weft$collect(child, leaves);
++                }
++            }
++        }
++
++        /** The entry at a place of the tree. */
++        Climate.RTree.Leaf<T> weft$leaf(final int place) {
++            return this.weft$leaves[place];
++        }
++
++        Climate.RTree.Leaf<T> weft$paper(final Climate.TargetPoint target, final Climate.RTree.@Nullable Leaf<T> last) {
++            return this.root.search(target.toParameterArray(), last, Climate.RTree.Node::distance);
++        }
++
++        T weft$search(final weft.worldgen.climate.BiomeTree tree, final Climate.TargetPoint target) {
++            final Climate.RTree.Leaf<T> last = this.lastResult.get();
++            final Climate.RTree.Leaf<T> found = this.weft$leaves[tree.nearest(last == null ? -1 : last.weft$place, target)];
++            if (weft.Weft.VERIFY) {
++                weft.Verify.check("gen.biometree", found == this.weft$paper(target, last), () -> "at " + target);
++            }
++            if (found != last) {
++                this.lastResult.set(found);
++            }
++            return found.value;
++        }
++        // Weft end - biome tree
+ 
+         private RTree(final Climate.RTree.Node<T> root) {
+             this.root = root;
+@@ -399,8 +_,9 @@
+             return leaf.value;
+         }
+ 
+-        private static final class Leaf<T> extends Climate.RTree.Node<T> {
+-            private final T value;
++        static final class Leaf<T> extends Climate.RTree.Node<T> { // Weft - biome columns - package-private
++            final T value; // Weft - biome tree - was private
++            int weft$place; // Weft - biome tree - in the order of the search
+ 
+             private Leaf(final Climate.ParameterPoint parameterPoint, final T value) {
+                 super(parameterPoint.parameterSpace());
+@@ -443,8 +_,8 @@
+             }
+         }
+ 
+-        private static final class SubTree<T> extends Climate.RTree.Node<T> {
+-            private final Climate.RTree.Node<T>[] children;
++        static final class SubTree<T> extends Climate.RTree.Node<T> { // Weft - biome tree - was private
++            final Climate.RTree.Node<T>[] children; // Weft - biome tree - was private
+ 
+             public SubTree(final List<? extends Climate.RTree.Node<T>> children) {
+                 this(Climate.RTree.buildParameterSpace(children), children);
+@@ -489,6 +_,21 @@
+         List<Climate.ParameterPoint> spawnTarget
+     ) {
+         public Climate.TargetPoint sample(final int quartX, final int quartY, final int quartZ) {
++            // Weft start - single biomes
++            final net.minecraft.world.level.levelgen.WeftPoint point = net.minecraft.world.level.levelgen.WeftPoint.of(this);
++            if (point != null) {
++                final Climate.TargetPoint target = point.sample(quartX, quartY, quartZ);
++                if (weft.Weft.VERIFY) {
++                    final Climate.TargetPoint paper = this.weft$paper(quartX, quartY, quartZ);
++                    weft.Verify.check("gen.singlebiome", paper.equals(target), () -> "at cell " + quartX + " " + quartY + " " + quartZ + ": " + target + ", Paper " + paper);
++                }
++                return target;
++            }
++            return this.weft$paper(quartX, quartY, quartZ);
++        }
++
++        private Climate.TargetPoint weft$paper(final int quartX, final int quartY, final int quartZ) {
++            // Weft end - single biomes
+             int blockX = QuartPos.toBlock(quartX);
+             int blockY = QuartPos.toBlock(quartY);
+             int blockZ = QuartPos.toBlock(quartZ);

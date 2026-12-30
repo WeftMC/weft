@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/levelgen/carver/CarvingContext.java
++++ b/net/minecraft/world/level/levelgen/carver/CarvingContext.java
+@@ -43,6 +_,12 @@
+         return this.randomState.surfaceSystem().topMaterial(this.surfaceRule, this, biomeGetter, chunk, this.noiseChunk, pos, underFluid);
+     }
+ 
++    // Weft start - top material
++    public net.minecraft.world.level.levelgen.WeftTop weft$top(final Function<BlockPos, Holder<Biome>> biomeGetter, final ChunkAccess chunk) {
++        return new net.minecraft.world.level.levelgen.WeftTop(this.surfaceRule, this, biomeGetter, chunk, this.noiseChunk);
++    }
++    // Weft end - top material
++
+     @Deprecated
+     public RegistryAccess registryAccess() {
+         return this.registryAccess;

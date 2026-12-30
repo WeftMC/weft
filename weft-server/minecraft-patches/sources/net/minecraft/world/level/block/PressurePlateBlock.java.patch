@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/PressurePlateBlock.java
++++ b/net/minecraft/world/level/block/PressurePlateBlock.java
+@@ -47,6 +_,7 @@
+         };
+         // CraftBukkit start - Call interact event when turning on a pressure plate
+         for (Entity entity : getEntities(level, PressurePlateBlock.TOUCH_AABB.move(pos), entityClass)) {
++            if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return 0; // Weft - lane - somebody else has taken it while the area waited for the one before: another block has no such property, and that would end the areas
+             if (this.getSignalForState(level.getBlockState(pos)) == 0) {
+                 org.bukkit.event.Cancellable cancellable;
+ 

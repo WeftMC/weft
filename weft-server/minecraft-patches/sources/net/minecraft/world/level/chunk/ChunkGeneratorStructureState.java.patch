@@ -1,0 +1,49 @@
+--- a/net/minecraft/world/level/chunk/ChunkGeneratorStructureState.java
++++ b/net/minecraft/world/level/chunk/ChunkGeneratorStructureState.java
+@@ -273,6 +_,22 @@
+         return result != null ? result.join() : null;
+     }
+ 
++    // Weft start - world generation
++    private final Map<ConcentricRingsStructurePlacement, it.unimi.dsi.fastutil.longs.LongSet> weft$rings = new java.util.concurrent.ConcurrentHashMap<>(); // never changed once they are in here
++
++    public boolean weft$isRingPosition(final ConcentricRingsStructurePlacement placement, final int chunkX, final int chunkZ) {
++        it.unimi.dsi.fastutil.longs.LongSet rings = this.weft$rings.get(placement);
++        if (rings == null) {
++            final List<ChunkPos> positions = this.getRingPositionsFor(placement);
++            if (positions == null) {
++                return false;
++            }
++            this.weft$rings.put(placement, rings = weft.worldgen.climate.Structures.packed(positions));
++        }
++        return rings.contains(ChunkPos.pack(chunkX, chunkZ));
++    }
++    // Weft end - world generation
++
+     public List<StructurePlacement> getPlacementsForStructure(final Holder<Structure> structure) {
+         this.ensureStructuresGenerated();
+         return this.placementsForStructure.getOrDefault(structure.value(), List.of());
+@@ -284,15 +_,23 @@
+ 
+     public boolean hasStructureChunkInRange(final Holder<StructureSet> structureSet, final int sourceX, final int sourceZ, final int range) {
+         StructurePlacement placement = structureSet.value().placement();
++        // Weft start - world generation - one question per square of the grid
++        final int known = weft.worldgen.climate.Structures.inRange(this, structureSet, sourceX, sourceZ, range);
++        if (known >= 0 && !weft.Weft.VERIFY) {
++            return known == 1;
++        }
++        // Weft end - world generation
+ 
+         for (int testX = sourceX - range; testX <= sourceX + range; testX++) {
+             for (int testZ = sourceZ - range; testZ <= sourceZ + range; testZ++) {
+                 if (placement.isStructureChunk(this, testX, testZ, placement instanceof KeyedRandomSpreadStructurePlacement keyed ? keyed.key : null)) { // Paper - Add missing structure set seed configs
++                    if (known >= 0) weft.Verify.check("gen.structures.range", known == 1, () -> "at " + sourceX + " " + sourceZ); // Weft - world generation
+                     return true;
+                 }
+             }
+         }
+ 
++        if (known >= 0) weft.Verify.check("gen.structures.range", known == 0, () -> "at " + sourceX + " " + sourceZ); // Weft - world generation
+         return false;
+     }
+ 

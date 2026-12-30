@@ -1,0 +1,66 @@
+--- a/net/minecraft/world/level/levelgen/blending/BlendingData.java
++++ b/net/minecraft/world/level/levelgen/blending/BlendingData.java
+@@ -61,7 +_,7 @@
+         Blocks.DIRT
+     );
+     protected static final double NO_VALUE = Double.MAX_VALUE;
+-    private boolean hasCalculatedData;
++    private volatile boolean hasCalculatedData; // Weft - world generation - volatile: chunks beside an old one are built on several threads
+     private final double[] heights;
+     private final List<@Nullable List<@Nullable Holder<Biome>>> biomes;
+     private final transient double[][] densities;
+@@ -124,7 +_,7 @@
+     }
+ 
+     private void calculateData(final ChunkAccess chunk, final Set<Direction8> newSides) {
+-        if (!this.hasCalculatedData) {
++        if (!this.hasCalculatedData) synchronized (this) { if (!this.hasCalculatedData) { // Weft - world generation - once, others wait for it
+             if (newSides.contains(Direction8.NORTH) || newSides.contains(Direction8.WEST) || newSides.contains(Direction8.NORTH_WEST)) {
+                 this.addValuesForColumn(getInsideIndex(0, 0), chunk, 0, 0);
+             }
+@@ -162,7 +_,7 @@
+             }
+ 
+             this.hasCalculatedData = true;
+-        }
++        } } // Weft - world generation
+     }
+ 
+     private void addValuesForColumn(final int index, final ChunkAccess chunk, final int blockX, final int blockZ) {
+@@ -378,6 +_,36 @@
+     private static int zeroIfNegative(final int value) {
+         return value & ~(value >> 31);
+     }
++
++    // Weft start - world generation - for weft.worldgen.climate.Blending, which only reads
++    public double[] weft$heights() {
++        return this.heights;
++    }
++
++    public double[][] weft$densities() {
++        return this.densities;
++    }
++
++    public List<@Nullable List<@Nullable Holder<Biome>>> weft$biomes() {
++        return this.biomes;
++    }
++
++    public double weft$density(final int cellX, final int cellY, final int cellZ) {
++        return this.getDensity(cellX, cellY, cellZ);
++    }
++
++    public int weft$minCellY() {
++        return this.getColumnMinY();
++    }
++
++    public static int weft$cellX(final int index) {
++        return getX(index);
++    }
++
++    public static int weft$cellZ(final int index) {
++        return getZ(index);
++    }
++    // Weft end - world generation
+ 
+     public LevelHeightAccessor getAreaWithOldGeneration() {
+         return this.areaWithOldGeneration;

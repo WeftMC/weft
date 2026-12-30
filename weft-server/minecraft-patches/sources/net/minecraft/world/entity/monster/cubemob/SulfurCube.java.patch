@@ -1,0 +1,45 @@
+--- a/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
++++ b/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
+@@ -158,6 +_,7 @@
+     @Override
+     public void setFromBucket(final boolean fromBucket) {
+         this.entityData.set(FROM_BUCKET, fromBucket);
++        weft.spawn.MobLedger.changed(this); // Weft - mob ledger
+     }
+ 
+     @Override
+@@ -241,6 +_,7 @@
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        weft.area.Gate.writes(this, weft.area.Cause.DAMAGE); // Weft - areas - the fuse below, before LivingEntity asks
+         if (this.hasBodyItem()) {
+             if (this.canExplode() && !this.isPrimed()) {
+                 Entity sourceEntity = source.getDirectEntity();
+@@ -323,6 +_,7 @@
+                             return;
+                         }
+                         afterEvent.run();
++                        if (weft.lane.Lane.isCall() && this.isRemoved()) return; // Weft - lane - somebody else has removed it while the area waited for the event of its lead
+                         // Paper end - Fire events for SulfurCube explosions
+                         level.explode(
+                             this,
+@@ -406,6 +_,7 @@
+         ItemStack previous = lastEquipmentItems.get(EquipmentSlot.BODY);
+         ItemStack current = this.getItemBySlot(EquipmentSlot.BODY);
+         if (this.equipmentHasChanged(previous, current)) {
++            weft.area.Gate.changes(this, weft.area.Cause.EQUIPMENT); // Weft - areas - before the goals and attributes are changed
+             if (!current.isEmpty()) {
+                 this.removeAllGoals(g -> true);
+                 this.setSpeed(0.0F);
+@@ -584,8 +_,8 @@
+     private void applyContactDamage(final Entity entity) {
+         if (this.level() instanceof ServerLevel serverLevel) {
+             for (SulfurCubeArchetype.ContactDamage damage : this.contactDamages) {
+-                entity.hurtServer(
+-                    serverLevel, new DamageSource(damage.damageType(), damage.attributeToSource() ? this : null).eventEntityDamager(this).knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.CONTACT), damage.amount().sample(this.getRandom()) // Paper - add damager for EntityDamageEvent
++                entity.weft$hurt(
++                    serverLevel, new DamageSource(damage.damageType(), damage.attributeToSource() ? this : null).eventEntityDamager(this).knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.CONTACT), damage.amount().sample(this.getRandom()) // Paper - add damager for EntityDamageEvent // Weft - lane
+                 );
+             }
+         }

@@ -1,0 +1,137 @@
+--- a/net/minecraft/world/level/levelgen/SurfaceRules.java
++++ b/net/minecraft/world/level/levelgen/SurfaceRules.java
+@@ -141,7 +_,7 @@
+         return Registry.register(registry, name, codec);
+     }
+ 
+-    private enum AbovePreliminarySurface implements SurfaceRules.ConditionSource {
++    enum AbovePreliminarySurface implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         INSTANCE;
+ 
+         private static final MapCodec<SurfaceRules.AbovePreliminarySurface> CODEC = MapCodec.unit(INSTANCE);
+@@ -157,7 +_,7 @@
+         }
+     }
+ 
+-    private enum Bandlands implements SurfaceRules.RuleSource {
++    enum Bandlands implements SurfaceRules.RuleSource { // Weft - compiled surface - was private
+         INSTANCE;
+ 
+         private static final MapCodec<SurfaceRules.Bandlands> CODEC = MapCodec.unit(INSTANCE);
+@@ -173,7 +_,7 @@
+         }
+     }
+ 
+-    private record BiomeConditionSource(HolderSet<Biome> biomes) implements SurfaceRules.ConditionSource {
++    record BiomeConditionSource(HolderSet<Biome> biomes) implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         private static final MapCodec<SurfaceRules.BiomeConditionSource> CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(RegistryCodecs.homogeneousList(Registries.BIOME).fieldOf("biome_is").forGetter(SurfaceRules.BiomeConditionSource::biomes))
+                 .apply(i, SurfaceRules.BiomeConditionSource::new)
+@@ -236,7 +_,7 @@
+         }
+     }
+ 
+-    private record BlockRuleSource(BlockState resultState, SurfaceRules.StateRule rule) implements SurfaceRules.RuleSource {
++    record BlockRuleSource(BlockState resultState, SurfaceRules.StateRule rule) implements SurfaceRules.RuleSource { // Weft - compiled surface - was private
+         private static final MapCodec<SurfaceRules.BlockRuleSource> CODEC = BlockState.CODEC
+             .xmap(SurfaceRules.BlockRuleSource::new, SurfaceRules.BlockRuleSource::resultState)
+             .fieldOf("result_state");
+@@ -525,7 +_,7 @@
+         }
+     }
+ 
+-    private enum Hole implements SurfaceRules.ConditionSource {
++    enum Hole implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         INSTANCE;
+ 
+         private static final MapCodec<SurfaceRules.Hole> CODEC = MapCodec.unit(INSTANCE);
+@@ -594,7 +_,7 @@
+         }
+     }
+ 
+-    private record NoiseThresholdConditionSource(ResourceKey<NormalNoise.NoiseParameters> noise, double minThreshold, double maxThreshold, boolean is3d)
++    record NoiseThresholdConditionSource(ResourceKey<NormalNoise.NoiseParameters> noise, double minThreshold, double maxThreshold, boolean is3d) // Weft - compiled surface - was private
+         implements SurfaceRules.ConditionSource {
+         private static final MapCodec<SurfaceRules.NoiseThresholdConditionSource> CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+@@ -634,7 +_,7 @@
+         }
+     }
+ 
+-    private record NotConditionSource(SurfaceRules.ConditionSource target) implements SurfaceRules.ConditionSource {
++    record NotConditionSource(SurfaceRules.ConditionSource target) implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         private static final MapCodec<SurfaceRules.NotConditionSource> CODEC = SurfaceRules.ConditionSource.CODEC
+             .xmap(SurfaceRules.NotConditionSource::new, SurfaceRules.NotConditionSource::target)
+             .fieldOf("invert");
+@@ -677,7 +_,7 @@
+         }
+     }
+ 
+-    private record SequenceRuleSource(List<SurfaceRules.RuleSource> sequence) implements SurfaceRules.RuleSource {
++    record SequenceRuleSource(List<SurfaceRules.RuleSource> sequence) implements SurfaceRules.RuleSource { // Weft - compiled surface - was private
+         private static final MapCodec<SurfaceRules.SequenceRuleSource> CODEC = SurfaceRules.RuleSource.CODEC
+             .listOf()
+             .xmap(SurfaceRules.SequenceRuleSource::new, SurfaceRules.SequenceRuleSource::sequence)
+@@ -711,7 +_,7 @@
+         }
+     }
+ 
+-    private enum Steep implements SurfaceRules.ConditionSource {
++    enum Steep implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         INSTANCE;
+ 
+         private static final MapCodec<SurfaceRules.Steep> CODEC = MapCodec.unit(INSTANCE);
+@@ -727,7 +_,7 @@
+         }
+     }
+ 
+-    private record StoneDepthCheck(int offset, boolean addSurfaceDepth, int secondaryDepthRange, CaveSurface surfaceType)
++    record StoneDepthCheck(int offset, boolean addSurfaceDepth, int secondaryDepthRange, CaveSurface surfaceType) // Weft - compiled surface - was private
+         implements SurfaceRules.ConditionSource {
+         private static final MapCodec<SurfaceRules.StoneDepthCheck> CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+@@ -772,7 +_,7 @@
+         @Nullable BlockState tryApply(final int blockX, final int blockY, final int blockZ);
+     }
+ 
+-    private enum Temperature implements SurfaceRules.ConditionSource {
++    enum Temperature implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         INSTANCE;
+ 
+         private static final MapCodec<SurfaceRules.Temperature> CODEC = MapCodec.unit(INSTANCE);
+@@ -795,7 +_,7 @@
+         }
+     }
+ 
+-    private record TestRuleSource(SurfaceRules.ConditionSource ifTrue, SurfaceRules.RuleSource thenRun) implements SurfaceRules.RuleSource {
++    record TestRuleSource(SurfaceRules.ConditionSource ifTrue, SurfaceRules.RuleSource thenRun) implements SurfaceRules.RuleSource { // Weft - compiled surface - was private
+         private static final MapCodec<SurfaceRules.TestRuleSource> CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+                     SurfaceRules.ConditionSource.CODEC.fieldOf("if_true").forGetter(SurfaceRules.TestRuleSource::ifTrue),
+@@ -815,7 +_,7 @@
+         }
+     }
+ 
+-    private record VerticalGradientConditionSource(Identifier randomName, VerticalAnchor trueAtAndBelow, VerticalAnchor falseAtAndAbove)
++    record VerticalGradientConditionSource(Identifier randomName, VerticalAnchor trueAtAndBelow, VerticalAnchor falseAtAndAbove) // Weft - compiled surface - was private
+         implements SurfaceRules.ConditionSource {
+         private static final MapCodec<SurfaceRules.VerticalGradientConditionSource> CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+@@ -863,7 +_,7 @@
+         }
+     }
+ 
+-    private record WaterConditionSource(int offset, int surfaceDepthMultiplier, boolean addStoneDepth) implements SurfaceRules.ConditionSource {
++    record WaterConditionSource(int offset, int surfaceDepthMultiplier, boolean addStoneDepth) implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         private static final MapCodec<SurfaceRules.WaterConditionSource> CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+                     Codec.INT.fieldOf("offset").forGetter(SurfaceRules.WaterConditionSource::offset),
+@@ -899,7 +_,7 @@
+         }
+     }
+ 
+-    private record YConditionSource(VerticalAnchor anchor, int surfaceDepthMultiplier, boolean addStoneDepth) implements SurfaceRules.ConditionSource {
++    record YConditionSource(VerticalAnchor anchor, int surfaceDepthMultiplier, boolean addStoneDepth) implements SurfaceRules.ConditionSource { // Weft - compiled surface - was private
+         private static final MapCodec<SurfaceRules.YConditionSource> CODEC = RecordCodecBuilder.mapCodec(
+             i -> i.group(
+                     VerticalAnchor.CODEC.fieldOf("anchor").forGetter(SurfaceRules.YConditionSource::anchor),

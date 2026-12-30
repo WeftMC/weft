@@ -1,0 +1,69 @@
+--- a/src/main/java/org/bukkit/craftbukkit/scoreboard/CraftScoreboardManager.java
++++ b/src/main/java/org/bukkit/craftbukkit/scoreboard/CraftScoreboardManager.java
+@@ -29,6 +_,7 @@
+         this.mainScoreboard.registeredGlobally = true;
+         this.server = server;
+         this.scoreboards.add(this.mainScoreboard);
++        weft.player.BoardIndex.register(this.mainScoreboard, scoreboard); // Weft - boards by criterion
+     }
+ 
+     @Override
+@@ -42,14 +_,16 @@
+         CraftScoreboard scoreboard = new CraftScoreboard(new ServerScoreboard(this.server));
+         if (io.papermc.paper.configuration.GlobalConfiguration.get().scoreboards.trackPluginScoreboards) {
+             scoreboard.registeredGlobally = true;
+-            this.scoreboards.add(scoreboard);
++            synchronized (this.scoreboards) { this.scoreboards.add(scoreboard); } // Weft - several threads look through them
++            weft.player.BoardIndex.register(scoreboard, scoreboard.getHandle()); // Weft - boards by criterion
+         }
+         return scoreboard;
+     }
+ 
+     public void registerScoreboardForVanilla(CraftScoreboard scoreboard) {
+         org.spigotmc.AsyncCatcher.catchOp("scoreboard registration");
+-        this.scoreboards.add(scoreboard);
++        synchronized (this.scoreboards) { this.scoreboards.add(scoreboard); } // Weft - several threads look through them
++        weft.player.BoardIndex.register(scoreboard, scoreboard.getHandle()); // Weft - boards by criterion
+     }
+ 
+     public CraftScoreboard getPlayerBoard(CraftPlayer player) {
+@@ -69,6 +_,12 @@
+         } else {
+             player.setScoreboardOverride(scoreboard);
+         }
++        // Weft start - only ask those who see the board
++        ((ServerScoreboard) oldBoard).weft$choose(player, false);
++        if (scoreboard != this.mainScoreboard) {
++            ((ServerScoreboard) newBoard).weft$choose(player, true);
++        }
++        // Weft end - only ask those who see the board
+ 
+         ServerPlayer serverPlayer = player.getHandle();
+ 
+@@ -93,12 +_,25 @@
+ 
+     // CraftBukkit method
+     public void removePlayer(CraftPlayer player) {
++        // Weft start - only ask those who see the board
++        final CraftScoreboard board = player.getScoreboardOverride();
+         player.setScoreboardOverride(null);
++        if (board != null) {
++            ((ServerScoreboard) board.getHandle()).weft$choose(player, false);
++        }
++        // Weft end - only ask those who see the board
+     }
+ 
+     // CraftBukkit method
+     public void forAllObjectives(ObjectiveCriteria criteria, ScoreHolder holder, Consumer<ScoreAccess> consumer) {
+-        for (CraftScoreboard scoreboard : this.scoreboards) {
++        // Weft start - boards by criterion
++        if (weft.player.BoardIndex.SWITCH.on()) {
++            if (weft.Weft.VERIFY) weft.player.BoardIndex.verify(criteria, this.scoreboards);
++            weft.player.BoardIndex.forAllObjectives(criteria, holder, consumer);
++            return;
++        }
++        // Weft end - boards by criterion
++        for (CraftScoreboard scoreboard : weft.player.BoardIndex.living(this.scoreboards)) { // Weft - several threads
+             scoreboard.getHandle().forAllObjectives(criteria, holder, consumer);
+         }
+     }

@@ -1,0 +1,32 @@
+--- a/net/minecraft/world/level/block/TntBlock.java
++++ b/net/minecraft/world/level/block/TntBlock.java
+@@ -47,6 +_,7 @@
+     @Override
+     protected void onPlace(final BlockState state, final Level level, final BlockPos pos, final BlockState oldState, final boolean movedByPiston) {
+         if (!oldState.is(state.getBlock())) {
++            if (weft.lane.Steps.isPrime() && level.hasNeighborSignal(pos)) { weft.lane.Steps.atBlock(level, pos, this, () -> { this.onPlace(state, level, pos, oldState, movedByPiston); return true; }); return; } // Weft - lane - nobody else may take it between the event and its end
+             if (level.hasNeighborSignal(pos) && prime(level, pos, () -> org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(level, pos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.REDSTONE, null, null))) { // CraftBukkit - TNTPrimeEvent
+                 level.removeBlock(pos, false);
+             }
+@@ -57,6 +_,7 @@
+     protected void neighborChanged(
+         final BlockState state, final Level level, final BlockPos pos, final Block block, final @Nullable Orientation orientation, final boolean movedByPiston
+     ) {
++        if (weft.lane.Steps.isPrime() && level.hasNeighborSignal(pos)) { weft.lane.Steps.atBlock(level, pos, this, () -> { this.neighborChanged(state, level, pos, block, orientation, movedByPiston); return true; }); return; } // Weft - lane
+         if (level.hasNeighborSignal(pos) && prime(level, pos, () -> org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(level, pos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.REDSTONE, null, null))) { // CraftBukkit - TNTPrimeEvent
+             level.removeBlock(pos, false);
+         }
+@@ -137,6 +_,13 @@
+         if (level instanceof ServerLevel serverLevel) {
+             BlockPos pos = blockHit.getBlockPos();
+             Entity owner = projectile.getOwner();
++            // Weft start - lane
++            if (projectile.isOnFire() && (weft.lane.Steps.isPrime() || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList()))) {
++                final boolean gone = projectile.isRemoved(); // its own listener has done that, as on Paper it does not matter
++                weft.lane.Steps.atBlock(level, pos, this, () -> { if (gone || !projectile.isRemoved()) this.onProjectileHit(level, state, blockHit, projectile); return true; });
++                return;
++            }
++            // Weft end - lane
+             if (projectile.isOnFire()
+                 && projectile.mayInteract(serverLevel, pos)
+                 && prime(level, pos, owner instanceof LivingEntity livingEntity ? livingEntity : null, () -> org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(projectile, pos, state.getFluidState().createLegacyBlock()) && org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(level, pos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.PROJECTILE, projectile, null))) { // Paper

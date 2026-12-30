@@ -1,0 +1,43 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
+@@ -115,6 +_,7 @@
+ 
+     @Override
+     public net.minecraft.world.entity.LivingEntity getHandle() {
++        weft.lane.Api.entity(this.entity); // Weft - lane
+         return (net.minecraft.world.entity.LivingEntity) this.entity;
+     }
+ 
+@@ -433,6 +_,7 @@
+     }
+ 
+     private void damage(double amount, DamageSource damageSource) {
++        weft.lane.Api.entity(this.entity); // Weft - lane
+         Preconditions.checkState(!this.getHandle().generation, "Cannot damage entity during world generation");
+ 
+         this.entity.hurtServer((ServerLevel) this.getHandle().level(), damageSource, (float) amount);
+@@ -472,6 +_,7 @@
+ 
+     @Override
+     public void setNoDamageTicks(int ticks) {
++        weft.area.Gate.writes(this.getHandle(), weft.area.Cause.OTHER_ENTITY); // Weft - areas - what a team knows of it
+         this.getHandle().invulnerableTime = ticks;
+     }
+ 
+@@ -698,6 +_,7 @@
+     public void setRemoveWhenFarAway(boolean remove) {
+         if (this.getHandle() instanceof Mob mob) {
+             mob.persistenceRequired = !remove;
++            weft.spawn.MobLedger.changed(mob); // Weft - mob ledger
+         }
+     }
+ 
+@@ -1066,7 +_,7 @@
+     public ItemStack damageItemStack(ItemStack stack, final int amount) {
+         final net.minecraft.world.item.ItemStack nmsStack;
+         if (stack instanceof final CraftItemStack craftItemStack) {
+-            if (craftItemStack.handle == null || craftItemStack.handle.isEmpty()) {
++            if (craftItemStack.isEmpty()) { // Weft - lane - asks to whom it belongs
+                 return stack;
+             }
+             nmsStack = craftItemStack.handle;

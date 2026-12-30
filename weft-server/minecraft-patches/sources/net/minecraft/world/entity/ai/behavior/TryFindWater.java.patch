@@ -1,0 +1,14 @@
+--- a/net/minecraft/world/entity/ai/behavior/TryFindWater.java
++++ b/net/minecraft/world/entity/ai/behavior/TryFindWater.java
+@@ -29,7 +_,10 @@
+                     BlockPos bestAlternatePos = null;
+                     BlockPos bodyBlockPos = body.blockPosition();
+ 
+-                    for (BlockPos pos : BlockPos.withinManhattan(bodyBlockPos, range, range, range)) {
++                    // Weft start - block scans
++                    final boolean dry = weft.ai.AiSwitches.BLOCK_SCAN.on() && weft.ai.BlockScans.none(level, bodyBlockPos, range, range, weft.ai.SectionInterest.WATER_BLOCK);
++                    for (BlockPos pos : dry ? java.util.List.<BlockPos>of() : BlockPos.withinManhattan(bodyBlockPos, range, range, range)) {
++                    // Weft end - block scans
+                         if (pos.getX() != bodyBlockPos.getX() || pos.getZ() != bodyBlockPos.getZ()) {
+                             BlockState aboveState = body.level().getBlockState(pos.above());
+                             BlockState state = body.level().getBlockState(pos);

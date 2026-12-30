@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/block/PointedDripstoneBlock.java
++++ b/net/minecraft/world/level/block/PointedDripstoneBlock.java
+@@ -87,6 +_,16 @@
+         super.randomTick(state, level, pos, random);
+     }
+ 
++    // Weft start - chunk preview
++    /** True proves that randomTick with this random source would do nothing. Only reads the world. */
++    public static boolean weft$doesNothing(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
++        final boolean mayDrip = random.nextFloat() <= 0.17578125F;
++        final boolean mayGrow = random.nextFloat() < 0.011377778F;
++        return !mayDrip && !mayGrow || !isStalactiteStartPos(state, level, pos)
++            || !mayGrow && getFluidAboveStalactite(level, pos, state).filter(fluidInfo -> canFillCauldron(fluidInfo.fluid)).isEmpty();
++    }
++    // Weft end - chunk preview
++
+     @VisibleForTesting
+     public static void maybeTransferFluid(final BlockState state, final ServerLevel level, final BlockPos pos, final float randomValue) {
+         if (!(randomValue > 0.17578125F) || !(randomValue > 0.05859375F)) {

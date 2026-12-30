@@ -1,0 +1,155 @@
+--- a/net/minecraft/world/item/ItemStack.java
++++ b/net/minecraft/world/item/ItemStack.java
+@@ -156,6 +_,34 @@
+     @Deprecated
+     private @Nullable Holder<Item> item;
+     private PatchedDataComponentMap components;
++    // Weft start - baggage
++    /** Whom to tell when the count, the item or a component changes. */
++    private weft.player.Baggage.@Nullable Place weft$claimedBy;
++
++    public boolean weft$isClaimedBy(weft.player.Baggage.Place place) {
++        return this.weft$claimedBy == place && this.components.weft$claimedBy == place;
++    }
++
++    public void weft$claim(weft.player.Baggage.Place place) {
++        if (this.weft$claimedBy != null && this.weft$claimedBy != place) {
++            this.weft$claimedBy.changed();
++        }
++        this.weft$claimedBy = place;
++        this.components.weft$claimedBy = place;
++    }
++
++    /** The stack is not there any more. */
++    public void weft$release(weft.player.Baggage.Place place) {
++        if (this.weft$claimedBy == place) {
++            this.weft$claimedBy = null;
++            this.components.weft$claimedBy = null;
++        }
++    }
++
++    public it.unimi.dsi.fastutil.objects.Reference2ObjectMap<DataComponentType<?>, java.util.Optional<?>> weft$patch() {
++        return this.components.weft$patch();
++    }
++    // Weft end - baggage
+ 
+     public static DataResult<ItemStack> validateStrict(final ItemStack itemStack) {
+         DataResult<?> result = validateComponents(itemStack.getComponents());
+@@ -383,8 +_,8 @@
+         boolean isBonemeal = usedItem == Items.BONE_MEAL;
+ 
+         if (!(usedItem instanceof BucketItem)) {
+-            level.captureBlockStates = true;
+-            level.captureTreeGeneration = isBonemeal;
++            level.weft$captureBlocks(true); // Weft - state
++            level.weft$captureTree(isBonemeal); // Weft - state
+         }
+ 
+         List<org.bukkit.craftbukkit.block.CraftBlockState> capturedBlockStates;
+@@ -394,17 +_,17 @@
+         try {
+             result = usedItem.useOn(context);
+         } finally {
+-            level.captureBlockStates = false;
+-            level.captureTreeGeneration = false;
+-
+-            capturedBlockStates = new java.util.ArrayList<>(level.capturedBlockStates.values());
+-            level.capturedBlockStates.clear();
+-
+-            capturedBlockEntities = new java.util.ArrayList<>(level.capturedBlockEntities.values());
+-            level.capturedBlockEntities.clear();
+-
+-            treeType = net.minecraft.world.level.block.SaplingBlock.treeType;
+-            net.minecraft.world.level.block.SaplingBlock.treeType = null;
++            level.weft$captureBlocks(false); // Weft - state
++            level.weft$captureTree(false); // Weft - state
++
++            capturedBlockStates = new java.util.ArrayList<>(level.weft$capturedStates().values()); // Weft - state
++            level.weft$capturedStates().clear(); // Weft - state
++
++            capturedBlockEntities = new java.util.ArrayList<>(level.weft$capturedBlockEntities().values()); // Weft - state
++            level.weft$capturedBlockEntities().clear(); // Weft - state
++
++            treeType = weft.state.TurnState.now().treeType; // Weft - state
++            weft.state.TurnState.now().treeType = null; // Weft - state
+         }
+ 
+         DataComponentPatch newPatch = this.components.asPatch();
+@@ -530,6 +_,7 @@
+     }
+ 
+     public ItemStack finishUsingItem(final Level level, final LivingEntity livingEntity) {
++        if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getItem())) return weft.lane.Lane.ask(() -> this.finishUsingItem(level, livingEntity)); // Weft - lane
+         ItemStack stackBeforeUse = this.copy();
+         ItemStack result = this.getItem().finishUsingItem(this, level, livingEntity);
+         return result.applyAfterUseComponentSideEffects(livingEntity, stackBeforeUse);
+@@ -912,9 +_,11 @@
+     public void inventoryTick(final Level level, final Entity owner, final @Nullable EquipmentSlot slot) {
+         if (this.popTime > 0) {
+             this.popTime--;
++            if (this.popTime == 0 && this.weft$claimedBy != null) this.weft$claimedBy.changed(); // Weft - baggage
+         }
+ 
+         if (level instanceof ServerLevel serverLevel) {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getItem())) { weft.lane.Lane.call(() -> this.getItem().inventoryTick(this, serverLevel, owner, slot)); return; } // Weft - lane
+             this.getItem().inventoryTick(this, serverLevel, owner, slot);
+         }
+     }
+@@ -964,6 +_,7 @@
+     // CraftBukkit end
+ 
+     public <T> @Nullable T set(final DataComponentType<T> type, final @Nullable T value) {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         return this.components.set(type, value);
+     }
+ 
+@@ -985,6 +_,7 @@
+     }
+ 
+     public <T> @Nullable T remove(final DataComponentType<? extends T> type) {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         return this.components.remove(type);
+     }
+ 
+@@ -999,6 +_,7 @@
+     }
+ 
+     public void applyComponents(final DataComponentPatch patch) {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.components.applyPatch(patch);
+     }
+ 
+@@ -1248,6 +_,7 @@
+     @Deprecated
+     public void setItem(Item item) {
+         this.bukkitStack = null;
++        if (this.weft$claimedBy != null) this.weft$claimedBy.changed(); // Weft - baggage
+         this.item = item.builtInRegistryHolder();
+         // Paper start - change base component prototype
+         final DataComponentPatch patch = this.getComponentsPatch();
+@@ -1291,6 +_,7 @@
+ 
+     public void setPopTime(final int popTime) {
+         this.popTime = popTime;
++        if (this.weft$claimedBy != null) this.weft$claimedBy.changed(); // Weft - baggage
+     }
+ 
+     public int getCount() {
+@@ -1303,7 +_,9 @@
+     }
+ 
+     public void setCount(final int count) {
++        weft.area.Gate.outside(weft.area.Cause.ITEM); // Weft - areas
+         this.count = count;
++        if (this.weft$claimedBy != null) this.weft$claimedBy.changed(); // Weft - baggage
+     }
+ 
+     public void limitSize(final int maxStackSize) {
+@@ -1342,6 +_,7 @@
+         if (kineticWeapon != null && !level.isClientSide()) {
+             kineticWeapon.damageEntities(this, ticksRemaining, livingEntity, livingEntity.getUsedItemHand().asEquipmentSlot());
+         } else {
++            if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getItem())) { weft.lane.Lane.call(() -> this.getItem().onUseTick(level, livingEntity, this, ticksRemaining)); return; } // Weft - lane
+             this.getItem().onUseTick(level, livingEntity, this, ticksRemaining);
+         }
+     }

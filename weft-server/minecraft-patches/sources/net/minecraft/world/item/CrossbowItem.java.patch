@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/item/CrossbowItem.java
++++ b/net/minecraft/world/item/CrossbowItem.java
+@@ -219,6 +_,7 @@
+     @Override
+     public void onUseTick(final Level level, final LivingEntity entity, final ItemStack itemStack, final int ticksRemaining) {
+         if (!level.isClientSide()) {
++            weft.area.Gate.outside(weft.area.Cause.OTHER); // Weft - areas - all crossbows share the two flags
+             CrossbowItem.ChargingSounds sounds = getChargingSounds(itemStack);
+             float tickPercent = (float)(itemStack.getUseDuration(entity) - ticksRemaining) / getChargeDuration(itemStack, entity);
+             if (tickPercent < 0.2F) {

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/BellBlock.java
++++ b/net/minecraft/world/level/block/BellBlock.java
+@@ -81,6 +_,7 @@
+             // Paper end - Call BlockRedstoneEvent
+             if (signal) {
+                 this.attemptToRing(level, pos, null);
++                if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane
+             }
+ 
+             level.setBlock(pos, state.setValue(POWERED, signal), Block.UPDATE_ALL);

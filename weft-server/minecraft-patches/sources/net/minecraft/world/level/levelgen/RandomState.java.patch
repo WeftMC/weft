@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/level/levelgen/RandomState.java
++++ b/net/minecraft/world/level/levelgen/RandomState.java
+@@ -19,6 +_,9 @@
+     private final NoiseRouter router;
+     private final Climate.Sampler sampler;
+     private final SurfaceSystem surfaceSystem;
++    public volatile weft.worldgen.NoiseSteps.@org.jspecify.annotations.Nullable Choice weft$noiseStep; // Weft - noise step
++    @org.jspecify.annotations.Nullable public volatile Boolean weft$plainCorners; // Weft - open cells
++    public volatile java.lang.ref.SoftReference<java.util.concurrent.atomic.AtomicReferenceArray<net.minecraft.world.level.levelgen.carver.WeftCarverPaths>> weft$carverPaths = new java.lang.ref.SoftReference<>(null); // Weft - carver paths
+     private final PositionalRandomFactory aquiferRandom;
+     private final PositionalRandomFactory oreRandom;
+     private final Map<ResourceKey<NormalNoise.NoiseParameters>, NormalNoise> noiseIntances;
+@@ -107,6 +_,7 @@
+             this.router.ridges().mapAll(noiseFlattener),
+             settings.spawnTarget()
+         );
++        WeftPoint.register(this.sampler); // Weft - single biomes
+     }
+ 
+     public NormalNoise getOrCreateNoise(final ResourceKey<NormalNoise.NoiseParameters> noise) {

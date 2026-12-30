@@ -1,0 +1,111 @@
+--- a/net/minecraft/advancements/triggers/InventoryChangeTrigger.java
++++ b/net/minecraft/advancements/triggers/InventoryChangeTrigger.java
+@@ -24,10 +_,27 @@
+     }
+ 
+     public void trigger(final ServerPlayer player, final Inventory inventory, final ItemStack changedItem) {
++        // Weft start - ask only criteria for this item
++        final weft.entity.ItemCriteria.Listeners weftAll = weft.entity.ItemCriteria.SWITCH.on()
++            && (Object) player.getAdvancements().getTriggerMapForType(this) instanceof weft.entity.ItemCriteria.Listeners listeners ? listeners : null;
++        final List<InventoryChangeTrigger.TriggerInstance> weftCandidates = weftAll == null ? null : weftAll.candidates(changedItem);
++        if (!weft.Weft.VERIFY && weftCandidates != null && weftCandidates.isEmpty() && inventory.getClass() == Inventory.class) {
++            return;
++        }
++        // Weft end - ask only criteria for this item
+         int slotsFull = 0;
+         int slotsEmpty = 0;
+         int slotsOccupied = 0;
+ 
++        // Weft start - baggage
++        final weft.player.Baggage weftBaggage = weft.player.Baggage.SLOTS.on() ? inventory.weft$baggage : null;
++        if (weftBaggage != null) {
++            slotsFull = weftBaggage.count(inventory, weft.player.Baggage.FULL);
++            slotsOccupied = weftBaggage.count(inventory, weft.player.Baggage.OCCUPIED);
++            slotsEmpty = inventory.getContainerSize() - slotsOccupied;
++            if (weft.Weft.VERIFY) weft$verify(inventory, slotsFull, slotsOccupied);
++        } else
++        // Weft end - baggage
+         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+             ItemStack itemStack = inventory.getItem(slot);
+             if (itemStack.isEmpty()) {
+@@ -40,9 +_,34 @@
+             }
+         }
+ 
++        // Weft start - ask only criteria for this item
++        if (weftCandidates != null) {
++            final int full = slotsFull, empty = slotsEmpty, occupied = slotsOccupied;
++            final java.util.function.Predicate<InventoryChangeTrigger.TriggerInstance> test = instance -> instance.matches(inventory, changedItem, full, empty, occupied);
++            final List<java.util.Map.Entry<net.minecraft.server.PlayerAdvancements.TriggerInstanceKey, InventoryChangeTrigger.TriggerInstance>> weftMatching = weftAll.matching(weftCandidates, test);
++            if (weft.Weft.VERIFY) weftAll.verify(weftMatching, test);
++            this.weft$trigger(player, test, weftMatching);
++            return;
++        }
++        // Weft end - ask only criteria for this item
+         this.trigger(player, inventory, changedItem, slotsFull, slotsEmpty, slotsOccupied);
+     }
+ 
++    // Weft start - baggage
++    private static void weft$verify(Inventory inventory, int full, int occupied) {
++        int i = 0;
++        int i1 = 0;
++        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
++            final ItemStack item = inventory.getItem(slot);
++            if (!item.isEmpty()) {
++                i1++;
++                if (item.getCount() >= item.getMaxStackSize()) i++;
++            }
++        }
++        weft.Verify.check("baggage.count", i == full && i1 == occupied, inventory.player::toString);
++    }
++    // Weft end - baggage
++
+     private void trigger(
+         final ServerPlayer player, final Inventory inventory, final ItemStack changedItem, final int slotsFull, final int slotsEmpty, final int slotsOccupied
+     ) {
+@@ -94,11 +_,16 @@
+             }
+ 
+             if (this.items.size() != 1) {
++                // Weft start - ask only criteria for this item
++                final boolean weftMisses = weft.entity.ItemCriteria.SEVERAL.on() && this.weft$misses(inventory);
++                if (weftMisses && !weft.Weft.VERIFY) return false;
++                // Weft end - ask only criteria for this item
+                 List<ItemPredicate> predicates = new ObjectArrayList<>(this.items);
+                 int count = inventory.getContainerSize();
+ 
+                 for (int slot = 0; slot < count; slot++) {
+                     if (predicates.isEmpty()) {
++                        if (weftMisses) weft.Verify.check("itemcriteria.several", false, this::toString); // Weft - ask only criteria for this item
+                         return true;
+                     }
+ 
+@@ -108,11 +_,28 @@
+                     }
+                 }
+ 
++                if (weftMisses) weft.Verify.check("itemcriteria.several", !predicates.isEmpty(), this::toString); // Weft - ask only criteria for this item
+                 return predicates.isEmpty();
+             } else {
+                 return !changedItem.isEmpty() && this.items.get(0).test(changedItem);
+             }
+         }
++
++        // Weft start - ask only criteria for this item
++        /** Whether there is nothing for one of the items. Mostly that is the first one already, and nobody has to look for the others. */
++        private boolean weft$misses(Inventory inventory) {
++            final int containerSize = inventory.getContainerSize();
++            for (final ItemPredicate predicate : this.items) {
++                boolean found = false;
++                for (int i = 0; i < containerSize && !found; i++) {
++                    final ItemStack item = inventory.getItem(i);
++                    found = !item.isEmpty() && predicate.test(item);
++                }
++                if (!found) return true;
++            }
++            return false;
++        }
++        // Weft end - ask only criteria for this item
+ 
+         public record Slots(MinMaxBounds.Ints occupied, MinMaxBounds.Ints full, MinMaxBounds.Ints empty) {
+             public static final Codec<InventoryChangeTrigger.TriggerInstance.Slots> CODEC = RecordCodecBuilder.create(

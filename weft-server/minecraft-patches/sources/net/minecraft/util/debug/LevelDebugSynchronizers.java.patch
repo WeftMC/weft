@@ -1,0 +1,140 @@
+--- a/net/minecraft/util/debug/LevelDebugSynchronizers.java
++++ b/net/minecraft/util/debug/LevelDebugSynchronizers.java
+@@ -44,6 +_,13 @@
+         this.allSynchronizers.add(this.villageSectionSynchronizer);
+     }
+ 
++    // Weft start - areas
++    /** Whether some client is told anything for debugging. All of it belongs to the server thread, so an area asks that one. */
++    public boolean weft$isAwake() {
++        return !this.sleeping;
++    }
++    // Weft end - areas
++
+     public void tick(final ServerDebugSubscribers serverSubscribers) {
+         this.enabledSubscriptions = serverSubscribers.enabledSubscriptions();
+         boolean shouldSleep = this.enabledSubscriptions.isEmpty();
+@@ -82,6 +_,7 @@
+ 
+     public void registerChunk(final LevelChunk chunk) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.registerChunk(chunk)); return; } // Weft - areas
+             chunk.registerDebugValues(this.level, new DebugValueSource.Registration() {
+                 @Override
+                 public <T> void register(final DebugSubscription<T> subscription, final DebugValueSource.ValueGetter<T> getter) {
+@@ -94,6 +_,7 @@
+ 
+     public void dropChunk(final ChunkPos chunkPos) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.dropChunk(chunkPos)); return; } // Weft - areas
+             for (TrackingDebugSynchronizer.SourceSynchronizer<?> synchronizer : this.sourceSynchronizers.values()) {
+                 synchronizer.dropChunk(chunkPos);
+             }
+@@ -102,6 +_,7 @@
+ 
+     public void registerBlockEntity(final BlockEntity blockEntity) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.registerBlockEntity(blockEntity)); return; } // Weft - areas
+             blockEntity.registerDebugValues(this.level, new DebugValueSource.Registration() {
+                 @Override
+                 public <T> void register(final DebugSubscription<T> subscription, final DebugValueSource.ValueGetter<T> getter) {
+@@ -113,6 +_,7 @@
+ 
+     public void dropBlockEntity(final BlockPos blockPos) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.dropBlockEntity(blockPos)); return; } // Weft - areas
+             for (TrackingDebugSynchronizer.SourceSynchronizer<?> synchronizer : this.sourceSynchronizers.values()) {
+                 synchronizer.dropBlockEntity(this.level, blockPos);
+             }
+@@ -121,6 +_,7 @@
+ 
+     public void registerEntity(final Entity entity) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.registerEntity(entity)); return; } // Weft - areas
+             entity.registerDebugValues(this.level, new DebugValueSource.Registration() {
+                 @Override
+                 public <T> void register(final DebugSubscription<T> subscription, final DebugValueSource.ValueGetter<T> getter) {
+@@ -132,6 +_,7 @@
+ 
+     public void dropEntity(final Entity entity) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.dropEntity(entity)); return; } // Weft - areas
+             for (TrackingDebugSynchronizer.SourceSynchronizer<?> synchronizer : this.sourceSynchronizers.values()) {
+                 synchronizer.dropEntity(entity);
+             }
+@@ -140,6 +_,7 @@
+ 
+     public void startTrackingChunk(final ServerPlayer player, final ChunkPos chunkPos) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.startTrackingChunk(player, chunkPos)); return; } // Weft - areas
+             for (TrackingDebugSynchronizer<?> synchronizer : this.allSynchronizers) {
+                 synchronizer.startTrackingChunk(player, chunkPos);
+             }
+@@ -148,6 +_,7 @@
+ 
+     public void startTrackingEntity(final ServerPlayer player, final Entity entity) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.startTrackingEntity(player, entity)); return; } // Weft - areas
+             for (TrackingDebugSynchronizer<?> synchronizer : this.allSynchronizers) {
+                 synchronizer.startTrackingEntity(player, entity);
+             }
+@@ -156,6 +_,7 @@
+ 
+     public void registerPoi(final PoiRecord poi) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.registerPoi(poi)); return; } // Weft - areas
+             this.poiSynchronizer.onPoiAdded(this.level, poi);
+             this.villageSectionSynchronizer.onPoiAdded(this.level, poi);
+         }
+@@ -163,12 +_,14 @@
+ 
+     public void updatePoi(final BlockPos pos) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.updatePoi(pos)); return; } // Weft - areas
+             this.poiSynchronizer.onPoiTicketCountChanged(this.level, pos);
+         }
+     }
+ 
+     public void dropPoi(final BlockPos pos) {
+         if (!this.sleeping) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.dropPoi(pos)); return; } // Weft - areas
+             this.poiSynchronizer.onPoiRemoved(this.level, pos);
+             this.villageSectionSynchronizer.onPoiRemoved(this.level, pos);
+         }
+@@ -180,6 +_,7 @@
+ 
+     public <T> void sendBlockValue(final BlockPos blockPos, final DebugSubscription<T> subscription, final T value) {
+         if (this.hasAnySubscriberFor(subscription)) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.sendBlockValue(blockPos, subscription, value)); return; } // Weft - areas
+             this.broadcastToTracking(
+                 ChunkPos.containing(blockPos), subscription, new ClientboundDebugBlockValuePacket(blockPos, subscription.packUpdate(value))
+             );
+@@ -188,24 +_,28 @@
+ 
+     public <T> void clearBlockValue(final BlockPos blockPos, final DebugSubscription<T> subscription) {
+         if (this.hasAnySubscriberFor(subscription)) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.clearBlockValue(blockPos, subscription)); return; } // Weft - areas
+             this.broadcastToTracking(ChunkPos.containing(blockPos), subscription, new ClientboundDebugBlockValuePacket(blockPos, subscription.emptyUpdate()));
+         }
+     }
+ 
+     public <T> void sendEntityValue(final Entity entity, final DebugSubscription<T> subscription, final T value) {
+         if (this.hasAnySubscriberFor(subscription)) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.sendEntityValue(entity, subscription, value)); return; } // Weft - areas
+             this.broadcastToTracking(entity, subscription, new ClientboundDebugEntityValuePacket(entity.getId(), subscription.packUpdate(value)));
+         }
+     }
+ 
+     public <T> void clearEntityValue(final Entity entity, final DebugSubscription<T> subscription) {
+         if (this.hasAnySubscriberFor(subscription)) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.clearEntityValue(entity, subscription)); return; } // Weft - areas
+             this.broadcastToTracking(entity, subscription, new ClientboundDebugEntityValuePacket(entity.getId(), subscription.emptyUpdate()));
+         }
+     }
+ 
+     public <T> void broadcastEventToTracking(final BlockPos blockPos, final DebugSubscription<T> subscription, final T value) {
+         if (this.hasAnySubscriberFor(subscription)) {
++            if (weft.lane.Lane.isCall()) { weft.lane.Lane.call(() -> this.broadcastEventToTracking(blockPos, subscription, value)); return; } // Weft - areas
+             this.broadcastToTracking(ChunkPos.containing(blockPos), subscription, new ClientboundDebugEventPacket(subscription.packEvent(value)));
+         }
+     }

@@ -1,0 +1,158 @@
+--- a/net/minecraft/world/entity/ai/behavior/declarative/BehaviorBuilder.java
++++ b/net/minecraft/world/entity/ai/behavior/declarative/BehaviorBuilder.java
+@@ -39,9 +_,22 @@
+         final Function<BehaviorBuilder.Instance<E>, ? extends App<BehaviorBuilder.Mu<E>, Trigger<E>>> builder
+     ) {
+         final BehaviorBuilder.TriggerWithResult<E, Trigger<E>> resolvedBuilder = get((App<BehaviorBuilder.Mu<E>, Trigger<E>>)builder.apply(instance()));
++        // Weft start - memory masks
++        final weft.ai.MemoryMask.Builder conditions = new weft.ai.MemoryMask.Builder();
++        resolvedBuilder.weft$conditions(conditions);
++        final weft.ai.MemoryMask mask = conditions.build();
++        // Weft end - memory masks
+         return new OneShot<E>() {
++            // Weft start - brain plan
++            @Override
++            public weft.ai.MemoryMask weft$mask() {
++                return mask;
++            }
++            // Weft end - brain plan
++
+             @Override
+             public boolean trigger(final ServerLevel level, final E body, final long timestamp) {
++                if (mask != null && weft.ai.AiSwitches.BRAIN_MASKS.on() && body.getBrain().weft$bits != null && !mask.test(body.getBrain())) return false; // Weft - memory masks - one of the conditions would end it
+                 Trigger<E> trigger = resolvedBuilder.tryTrigger(level, body, timestamp);
+                 return trigger != null && trigger.trigger(level, body, timestamp);
+             }
+@@ -107,6 +_,15 @@
+         return unbox(box).trigger;
+     }
+ 
++    // Weft start - memory masks
++    private static boolean weft$conditions(weft.ai.MemoryMask.Builder conditions, BehaviorBuilder.TriggerWithResult<?, ?>... inOrder) {
++        for (BehaviorBuilder.TriggerWithResult<?, ?> trigger : inOrder) {
++            if (!trigger.weft$conditions(conditions)) break;
++        }
++        return false; // after them a function of the behaviour runs
++    }
++    // Weft end - memory masks
++
+     private BehaviorBuilder(final BehaviorBuilder.TriggerWithResult<E, M> trigger) {
+         this.trigger = trigger;
+     }
+@@ -122,6 +_,13 @@
+ 
+         private Constant(final A a, final Supplier<String> debugString) {
+             super(new BehaviorBuilder.TriggerWithResult<E, A>() {
++                // Weft start - memory masks
++                @Override
++                public boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++                    return true;
++                }
++                // Weft end - memory masks
++
+                 @Override
+                 public A tryTrigger(final ServerLevel level, final E body, final long timestamp) {
+                     return a;
+@@ -185,6 +_,13 @@
+                 final BehaviorBuilder.TriggerWithResult<E, A> aTrigger = BehaviorBuilder.get(a);
+                 final BehaviorBuilder.TriggerWithResult<E, Function<A, R>> fTrigger = BehaviorBuilder.get(function);
+                 return BehaviorBuilder.create(new BehaviorBuilder.TriggerWithResult<E, R>() {
++                    // Weft start - memory masks
++                    @Override
++                    public boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++                        return BehaviorBuilder.weft$conditions(conditions, aTrigger, fTrigger);
++                    }
++                    // Weft end - memory masks
++
+                     @Override
+                     public R tryTrigger(final ServerLevel level, final E body, final long timestamp) {
+                         A ra = (A)aTrigger.tryTrigger(level, body, timestamp);
+@@ -221,6 +_,13 @@
+         public <T, R> BehaviorBuilder<E, R> map(final Function<? super T, ? extends R> func, final App<BehaviorBuilder.Mu<E>, T> ts) {
+             final BehaviorBuilder.TriggerWithResult<E, T> tTrigger = BehaviorBuilder.get(ts);
+             return BehaviorBuilder.create(new BehaviorBuilder.TriggerWithResult<E, R>() {
++                // Weft start - memory masks
++                @Override
++                public boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++                    return BehaviorBuilder.weft$conditions(conditions, tTrigger);
++                }
++                // Weft end - memory masks
++
+                 @Override
+                 public R tryTrigger(final ServerLevel level, final E body, final long timestamp) {
+                     T t = tTrigger.tryTrigger(level, body, timestamp);
+@@ -252,6 +_,13 @@
+             final BehaviorBuilder.TriggerWithResult<E, B> bTrigger = BehaviorBuilder.get(b);
+             final BehaviorBuilder.TriggerWithResult<E, BiFunction<A, B, R>> fTrigger = BehaviorBuilder.get(func);
+             return BehaviorBuilder.create(new BehaviorBuilder.TriggerWithResult<E, R>() {
++                // Weft start - memory masks
++                @Override
++                public boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++                    return BehaviorBuilder.weft$conditions(conditions, aTrigger, bTrigger, fTrigger);
++                }
++                // Weft end - memory masks
++
+                 @Override
+                 public R tryTrigger(final ServerLevel level, final E body, final long timestamp) {
+                     A ra = aTrigger.tryTrigger(level, body, timestamp);
+@@ -301,6 +_,13 @@
+             final BehaviorBuilder.TriggerWithResult<E, T3> t3Trigger = BehaviorBuilder.get(t3);
+             final BehaviorBuilder.TriggerWithResult<E, Function3<T1, T2, T3, R>> fTrigger = BehaviorBuilder.get(func);
+             return BehaviorBuilder.create(new BehaviorBuilder.TriggerWithResult<E, R>() {
++                // Weft start - memory masks
++                @Override
++                public boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++                    return BehaviorBuilder.weft$conditions(conditions, t1Trigger, t2Trigger, t3Trigger, fTrigger);
++                }
++                // Weft end - memory masks
++
+                 @Override
+                 public R tryTrigger(final ServerLevel level, final E body, final long timestamp) {
+                     T1 r1 = t1Trigger.tryTrigger(level, body, timestamp);
+@@ -359,6 +_,13 @@
+             final BehaviorBuilder.TriggerWithResult<E, Function4<T1, T2, T3, T4, R>> fTrigger = BehaviorBuilder.get(func);
+             return BehaviorBuilder.create(
+                 new BehaviorBuilder.TriggerWithResult<E, R>() {
++                    // Weft start - memory masks
++                    @Override
++                    public boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++                        return BehaviorBuilder.weft$conditions(conditions, t1Trigger, t2Trigger, t3Trigger, t4Trigger, fTrigger);
++                    }
++                    // Weft end - memory masks
++
+                     @Override
+                     public R tryTrigger(final ServerLevel level, final E body, final long timestamp) {
+                         T1 r1 = t1Trigger.tryTrigger(level, body, timestamp);
+@@ -427,6 +_,14 @@
+     private static final class PureMemory<E extends LivingEntity, F extends K1, Value> extends BehaviorBuilder<E, MemoryAccessor<F, Value>> {
+         private PureMemory(final MemoryCondition<F, Value> condition) {
+             super(new BehaviorBuilder.TriggerWithResult<E, MemoryAccessor<F, Value>>() {
++                // Weft start - memory masks
++                @Override
++                public boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++                    conditions.add(condition.memory(), condition.condition());
++                    return true;
++                }
++                // Weft end - memory masks
++
+                 @Override
+                 public @Nullable MemoryAccessor<F, Value> tryTrigger(final ServerLevel level, final E body, final long timestamp) {
+                     Brain<?> brain = body.getBrain();
+@@ -458,6 +_,17 @@
+         Set<MemoryModuleType<?>> memories();
+ 
+         String debugString();
++
++        // Weft start - memory masks
++        /**
++         * Adds the memory conditions this trigger tests before it runs anything that could have a side effect, in order.
++         *
++         * @return whether that is all it does, so that the conditions of the next trigger can follow
++         */
++        default boolean weft$conditions(weft.ai.MemoryMask.Builder conditions) {
++            return false;
++        }
++        // Weft end - memory masks
+     }
+ 
+     private static final class TriggerWrapper<E extends LivingEntity> extends BehaviorBuilder<E, Unit> {

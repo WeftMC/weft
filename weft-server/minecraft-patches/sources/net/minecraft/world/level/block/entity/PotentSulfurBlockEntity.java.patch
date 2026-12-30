@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/entity/PotentSulfurBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/PotentSulfurBlockEntity.java
+@@ -101,6 +_,7 @@
+                 }
+ 
+                 if (entity.waitingCountdown == 0) {
++                    if (weft.lane.Lane.isCall() && entity.isRemoved()) return; // Weft - lane - somebody else has taken it while the area waited for the events of whom it throws up: it would be written back
+                     PotentSulfurState stateToSet = state.getValue(PotentSulfurBlock.STATE) == PotentSulfurState.DORMANT
+                         ? PotentSulfurState.ERUPTING
+                         : PotentSulfurState.DORMANT;

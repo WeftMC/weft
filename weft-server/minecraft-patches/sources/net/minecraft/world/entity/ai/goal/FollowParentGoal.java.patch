@@ -1,0 +1,58 @@
+--- a/net/minecraft/world/entity/ai/goal/FollowParentGoal.java
++++ b/net/minecraft/world/entity/ai/goal/FollowParentGoal.java
+@@ -23,10 +_,16 @@
+         if (this.animal.getAge() >= 0) {
+             return false;
+         }
+-
++        // Weft start - goal searches
++        final net.minecraft.world.phys.AABB weftArea = this.animal.getBoundingBox().inflate(8.0, 4.0, 8.0);
++        final boolean weftNear = this.weft$isAdultNear(weftArea);
++        if (weftNear && !weft.Weft.VERIFY) {
++            return false;
++        }
++        // Weft end - goal searches
+         List<? extends Animal> parents = this.animal
+             .level()
+-            .getEntitiesOfClass((Class<? extends Animal>)this.animal.getClass(), this.animal.getBoundingBox().inflate(8.0, 4.0, 8.0));
++            .getEntitiesOfClass((Class<? extends Animal>)this.animal.getClass(), weftArea); // Weft - goal searches
+         Animal closest = null;
+         double closestDistSqr = Double.MAX_VALUE;
+ 
+@@ -40,6 +_,10 @@
+             }
+         }
+ 
++        // Weft start - goal searches
++        this.weft$nearAdult = closest != null && closestDistSqr < 9.0 ? closest.getId() : 0;
++        if (weftNear) weft.Verify.check("goalsearch.parent", this.weft$nearAdult != 0, () -> this.animal + " has no adult near by");
++        // Weft end - goal searches
+         if (closest == null) {
+             return false;
+         }
+@@ -52,13 +_,24 @@
+         return true;
+     }
+ 
++    // Weft start - goal searches
++    /** The id of the adult that was so near in the last search that there was nothing to follow, 0 if none. */
++    private int weft$nearAdult;
++
++    /** Whether he still is. Then the search ends without a parent, whoever else is there. */
++    private boolean weft$isAdultNear(final net.minecraft.world.phys.AABB area) {
++        return this.weft$nearAdult != 0 && weft.entity.Absence.SWITCH.on() && this.animal.level().getEntity(this.weft$nearAdult) instanceof final Animal adult
++            && this.animal.getClass().isInstance(adult) && adult.getAge() >= 0 && this.animal.distanceToSqr(adult) < 9.0 && area.intersects(adult.getBoundingBox());
++    }
++    // Weft end - goal searches
++
+     @Override
+     public boolean canContinueToUse() {
+         if (this.animal.getAge() >= 0) {
+             return false;
+         }
+ 
+-        if (!this.parent.isAlive()) {
++        if (weft.area.Gate.looksAt(this.parent) && !this.parent.isAlive()) { // Weft - areas - found in an earlier turn, and what the mob is up to can have changed since
+             return false;
+         }
+ 

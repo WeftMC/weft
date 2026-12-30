@@ -1,0 +1,25 @@
+--- a/net/minecraft/world/entity/monster/Vex.java
++++ b/net/minecraft/world/entity/monster/Vex.java
+@@ -266,7 +_,7 @@
+             LivingEntity attackTarget = Vex.this.getTarget();
+             if (attackTarget != null) {
+                 if (Vex.this.getBoundingBox().intersects(attackTarget.getBoundingBox())) {
+-                    Vex.this.doHurtTarget(getServerLevel(Vex.this.level()), attackTarget);
++                    Vex.this.weft$attack(getServerLevel(Vex.this.level()), attackTarget);
+                     Vex.this.setIsCharging(false);
+                 } else {
+                     double distance = Vex.this.distanceToSqr(attackTarget);
+@@ -332,6 +_,13 @@
+         public VexRandomMoveGoal() {
+             this.setFlags(EnumSet.of(Goal.Flag.MOVE));
+         }
++
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return !Vex.this.getMoveControl().hasWanted() && Vex.this.random.nextInt(reducedTickDelay(7)) == 0 ? weft.ai.GoalDraws.ACCEPTED : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
+ 
+         @Override
+         public boolean canUse() {

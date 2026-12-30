@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/animal/golem/CopperGolem.java
++++ b/net/minecraft/world/entity/animal/golem/CopperGolem.java
+@@ -292,6 +_,7 @@
+     }
+ 
+     private void turnToStatue(final ServerLevel level) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved() && level.getBlockState(this.blockPosition()).isAir()) this.turnToStatue(level); }); return; } // Weft - lane - the statue is there before the golem has gone: somebody else could have both
+         BlockPos pos = this.blockPosition();
+         // Paper start - call EntityChangeBlockEvent
+         // level.setBlock(

@@ -1,0 +1,43 @@
+--- a/net/minecraft/world/entity/ai/behavior/AcquirePoi.java
++++ b/net/minecraft/world/entity/ai/behavior/AcquirePoi.java
+@@ -77,6 +_,8 @@
+                             return false;
+                         }
+ 
++                        final int weftAnswer = weft.ai.PoiAbsence.ask(level.getPoiManager(), poiType, PoiManager.Occupancy.HAS_SPACE, body.blockPosition(), timestamp); // Weft - free points of interest
++                        if (weftAnswer == weft.ai.PoiAbsence.LATER) return false; // Weft - free points of interest - he looks again in the next tick
+                         nextScheduledStart.setValue(timestamp + 20L + random.nextInt(20));
+                         if (level.paperConfig().entities.behavior.stuckEntityPoiRetryDelay.enabled() && body.getNavigation().isStuck()) nextScheduledStart.add(level.paperConfig().entities.behavior.stuckEntityPoiRetryDelay.intValue()); // Paper - Next stuck check delay config
+                         PoiManager poiManager = level.getPoiManager();
+@@ -96,6 +_,7 @@
+                         };
+                         // Paper start - optimise POI searches
+                         java.util.List<Pair<Holder<PoiType>, BlockPos>> poiPositionsRaw = new java.util.ArrayList<>();
++                        if (weftAnswer == weft.ai.PoiAbsence.LOOK) // Weft - free points of interest
+                         ca.spottedleaf.moonrise.patches.poi_lookup.PoiAccess.findNearestPoiPositions(poiManager, poiType, cacheTest, body.blockPosition(), SCAN_RANGE, Double.MAX_VALUE, PoiManager.Occupancy.HAS_SPACE, ca.spottedleaf.moonrise.patches.poi_lookup.PoiAccess.LOAD_FOR_SEARCHING, 5, poiPositionsRaw);
+                         Set<Pair<Holder<PoiType>, BlockPos>> poiPositions = new java.util.HashSet<>(poiPositionsRaw.size());
+                         for (Pair<Holder<PoiType>, BlockPos> pair : poiPositionsRaw) {
+@@ -108,7 +_,7 @@
+                         if (path != null && path.canReach()) {
+                             BlockPos targetPos = path.getTarget();
+                             poiManager.getType(targetPos).ifPresent(type -> {
+-                                poiManager.take(poiType, (t, poiPos) -> poiPos.equals(targetPos), targetPos, 1);
++                                if (poiManager.take(poiType, (t, poiPos) -> poiPos.equals(targetPos), targetPos, 1).isEmpty() && weft.area.Areas.isAsking()) return; // Weft - areas - another one has taken the last place while this one searched for a way: it looks again later
+                                 toAcquire.set(GlobalPos.of(level.dimension(), targetPos));
+                                 onPoiAcquisitionEvent.ifPresent(event -> level.broadcastEntityEvent(body, event));
+                                 batchCache.clear();
+@@ -124,9 +_,13 @@
+                     }
+                 )
+         );
+-        return memoryToAcquire == memoryToValidate
++        // Weft start - brain plan
++        final OneShot<PathfinderMob> all = memoryToAcquire == memoryToValidate
+             ? acquirePoi
+             : BehaviorBuilder.create(i -> i.group(i.absent(memoryToValidate)).apply(i, toValidate -> acquirePoi));
++        all.weft$pause = nextScheduledStart;
++        return all;
++        // Weft end - brain plan
+     }
+ 
+     public static @Nullable Path findPathToPois(final Mob body, final Set<Pair<Holder<PoiType>, BlockPos>> pois) {

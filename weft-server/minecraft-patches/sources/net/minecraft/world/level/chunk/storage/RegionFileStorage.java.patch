@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
++++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+@@ -230,7 +_,7 @@
+     ) throws IOException {
+         try {
+             // Paper start - Attempt to recalculate regionfile header if it is corrupt
+-            final CompoundTag ret = NbtIo.read(readData.input());
++            final CompoundTag ret = weft.save.NbtInput.SWITCH.on() ? weft.save.NbtInput.read(readData.input()) : NbtIo.read(readData.input()); // Weft - names of tags read once
+             if (!this.isChunkData) {
+                 return ret;
+             }

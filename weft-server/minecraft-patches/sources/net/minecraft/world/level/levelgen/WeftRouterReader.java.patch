@@ -1,0 +1,382 @@
+--- /dev/null
++++ b/net/minecraft/world/level/levelgen/WeftRouterReader.java
+@@ -1,0 +_,379 @@
++package net.minecraft.world.level.levelgen;
++
++import it.unimi.dsi.fastutil.doubles.DoubleList;
++import java.lang.reflect.Field;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.IdentityHashMap;
++import java.util.List;
++import java.util.Map;
++import org.jspecify.annotations.Nullable;
++import net.minecraft.core.Holder;
++import net.minecraft.util.CubicSpline;
++import net.minecraft.world.level.levelgen.synth.BlendedNoise;
++import net.minecraft.world.level.levelgen.synth.ImprovedNoise;
++import net.minecraft.world.level.levelgen.synth.NormalNoise;
++import net.minecraft.world.level.levelgen.synth.PerlinNoise;
++import net.minecraft.world.level.levelgen.synth.SimplexNoise;
++import weft.worldgen.compile.BlendedData;
++import weft.worldgen.compile.Intervals;
++import weft.worldgen.compile.IslandData;
++import weft.worldgen.compile.Node;
++import weft.worldgen.compile.NoiseData;
++import weft.worldgen.compile.Octave;
++import weft.worldgen.compile.Program;
++import weft.worldgen.compile.Shared;
++import weft.worldgen.compile.SplineData;
++import weft.worldgen.compile.Unsupported;
++
++/** Reads the noise router of a world for the compiler ({@link weft.worldgen.compile}): density functions become its nodes. */
++public final class WeftRouterReader {
++    private final Node.Pool pool = new Node.Pool();
++    private Map<DensityFunction, Node> read = new IdentityHashMap<>();
++    private final Map<Object, Object> data = new IdentityHashMap<>();
++    private final Node x = this.pool.x(0);
++    private Node y = this.pool.y(0);
++    private final Node z = this.pool.z(0);
++
++    private final boolean blended;
++
++    private WeftRouterReader(final boolean blended) {
++        this.blended = blended;
++    }
++
++    /**
++     * @param blended for chunks with old ones around them that change the height of the ground, but not the density
++     * @throws Unsupported if the router has something whose result depends on more than the position
++     */
++    public static Program read(final NoiseRouter raw, final NoiseGeneratorSettings settings, final boolean blended) {
++        // the holders go the same way as in NoiseChunk: functions behind them can become simpler ones; and so does the blending, there is none without old chunks around
++        final Map<DensityFunction, DensityFunction> opened = new HashMap<>();
++        final NoiseRouter router = raw.mapAll(function -> opened.computeIfAbsent(
++            function, key -> key instanceof DensityFunctions.HolderHolder holder ? holder.function().value()
++                : !blended && key instanceof DensityFunctions.Marker marker && marker.type() == DensityFunctions.Marker.Type.BlendDensity ? marker.wrapped() : key
++        ));
++        final WeftRouterReader reader = new WeftRouterReader(blended);
++        return new Program(
++            reader.pool, blended, settings.isAquifersEnabled(), settings.oreVeinsEnabled(), reader.node(router.finalDensity()), reader.node(router.barrierNoise()),
++            reader.node(router.fluidLevelFloodednessNoise()), reader.node(router.fluidLevelSpreadNoise()), reader.node(router.lavaNoise()),
++            reader.node(router.erosion()), reader.node(router.depth()), reader.node(router.preliminarySurfaceLevel()),
++            reader.node(router.veinToggle()), reader.node(router.veinRidged()), reader.node(router.veinGap()),
++            blended ? null : reader.climate(router) // the biomes do not ask here
++        );
++    }
++
++    /** Null if there is a function in it that cannot be read. */
++    @Nullable
++    private Node[] climate(final NoiseRouter router) {
++        try {
++            return new Node[]{
++                this.node(router.temperature()), this.node(router.vegetation()), this.node(router.continents()), this.node(router.erosion()),
++                this.node(router.ridges()), this.node(router.depth())
++            };
++        } catch (final Unsupported ignored) {
++            return null;
++        }
++    }
++
++    /** The two functions of a sum, or null. */
++    public static DensityFunction @Nullable [] halves(final DensityFunction function) {
++        return function instanceof final DensityFunctions.Ap2 two && two.type() == DensityFunctions.TwoArgumentSimpleFunction.Type.ADD
++            ? new DensityFunction[]{two.argument1(), two.argument2()} : null;
++    }
++
++    /** The random numbers of aquifers and ore veins. */
++    public static Shared.Random random(final PositionalRandomFactory factory) {
++        return factory.getClass() == XoroshiroRandomSource.XoroshiroPositionalRandomFactory.class
++            ? new Shared.Random((long) get(factory, "seedLo"), (long) get(factory, "seedHi"), null)
++            : new Shared.Random(0L, 0L, factory);
++    }
++
++    private Node node(final DensityFunction function) {
++        Node node = this.read.get(function);
++        if (node == null) {
++            node = this.make(function);
++            this.read.put(function, node);
++        }
++        return node;
++    }
++
++    private Node make(final DensityFunction function) {
++        final Node.Pool pool = this.pool;
++        return switch (function) {
++            case DensityFunctions.Constant constant -> pool.constant(constant.value());
++            case DensityFunctions.HolderHolder holder -> this.node(holder.function().value());
++            case DensityFunctions.Marker marker -> {
++                final Node of = this.node(marker.wrapped());
++                yield switch (marker.type()) {
++                    case Interpolated -> pool.marker(Node.Op.CORNERS, of);
++                    case FlatCache -> pool.marker(Node.Op.FLAT, of);
++                    case CacheOnce -> pool.marker(Node.Op.ONCE, of);
++                    case CacheAllInCell -> pool.marker(Node.Op.CELL, of);
++                    case Cache2D -> {
++                        if (of.usesY || !of.onlyOnce()) { // that passes every question on, or not at all: a cache for one value has the same answer as without
++                            throw new Unsupported("cache_2d around a function of the height"); // answers with the height asked for first
++                        }
++                        yield of;
++                    }
++                    case BlendDensity -> of; // only used without old chunks beside this one
++                };
++            }
++            case DensityFunctions.Ap2 two -> {
++                final Node a = this.node(two.argument1());
++                final Node b = this.node(two.argument2());
++                yield switch (two.type()) {
++                    case ADD -> pool.add(a, b);
++                    case MUL -> pool.mul(a, pool.single(b));
++                    case MIN -> pool.min(a, pool.single(b), two.argument2().minValue());
++                    case MAX -> pool.max(a, pool.single(b), two.argument2().maxValue());
++                };
++            }
++            case DensityFunctions.MulOrAdd one -> one.specificType() == DensityFunctions.MulOrAdd.Type.MUL
++                ? pool.times(this.node(one.input()), one.argument())
++                : pool.plus(this.node(one.input()), one.argument());
++            case DensityFunctions.Mapped mapped -> pool.map(switch (mapped.type()) {
++                case ABS -> Node.Op.ABS;
++                case SQUARE -> Node.Op.SQUARE;
++                case CUBE -> Node.Op.CUBE;
++                case HALF_NEGATIVE -> Node.Op.HALF;
++                case QUARTER_NEGATIVE -> Node.Op.QUARTER;
++                case INVERT -> Node.Op.INVERT;
++                case SQUEEZE -> Node.Op.SQUEEZE;
++            }, this.node(mapped.input()));
++            case DensityFunctions.Clamp clamp -> pool.clamp(this.node(clamp.input()), clamp.minValue(), clamp.maxValue());
++            case DensityFunctions.RangeChoice choice -> pool.range(
++                this.node(choice.input()), choice.minInclusive(), choice.maxExclusive(),
++                pool.single(this.node(choice.whenInRange())), pool.single(this.node(choice.whenOutOfRange()))
++            );
++            case DensityFunctions.YClampedGradient gradient -> pool.gradient(this.y, gradient.fromY(), gradient.toY(), gradient.fromValue(), gradient.toValue());
++            case DensityFunctions.Noise noise -> this.noise(
++                noise.noise(), pool.times(this.x, noise.xzScale()), pool.times(this.y, noise.yScale()), pool.times(this.z, noise.xzScale())
++            );
++            case DensityFunctions.ShiftedNoise noise -> this.noise(
++                noise.noise(),
++                pool.add(pool.times(this.x, noise.xzScale()), pool.single(this.node(noise.shiftX()))),
++                pool.add(pool.times(this.y, noise.yScale()), pool.single(this.node(noise.shiftY()))),
++                pool.add(pool.times(this.z, noise.xzScale()), pool.single(this.node(noise.shiftZ())))
++            );
++            case DensityFunctions.ShiftA shift -> this.shift(shift.offsetNoise(), this.x, pool.constant(0.0), this.z);
++            case DensityFunctions.ShiftB shift -> this.shift(shift.offsetNoise(), this.z, this.x, pool.constant(0.0));
++            case DensityFunctions.Shift shift -> this.shift(shift.offsetNoise(), this.x, this.y, this.z);
++            case DensityFunctions.IntervalSelect select -> this.select(select);
++            case DensityFunctions.Spline spline -> this.spline(spline.spline());
++            case BlendedNoise noise -> pool.blended(this.blended(noise), this.x, this.y, this.z);
++            case DensityFunctions.EndIslandDensityFunction islands -> pool.islands(
++                this.data.computeIfAbsent(islands, key -> new IslandData((SimplexNoise) get(islands, "islandNoise"), IslandData.fixed())), this.x, this.z
++            );
++            case DensityFunctions.FindTopSurface top -> this.top(top);
++            case DensityFunctions.BlendAlpha ignored -> this.blended ? pool.old(Node.Op.OLD_ALPHA, this.x, this.z) : pool.constant(1.0);
++            case DensityFunctions.BlendOffset ignored -> this.blended ? pool.old(Node.Op.OLD_OFFSET, this.x, this.z) : pool.constant(0.0);
++            case DensityFunctions.BeardifierOrMarker ignored -> throw new Unsupported("a beardifier inside of the router");
++            default -> this.unknown(function);
++        };
++    }
++
++    private Node select(final DensityFunctions.IntervalSelect select) {
++        final Node value = this.node(select.input());
++        final int count = select.functions().size();
++        if (select.thresholds().size() != count - 1) {
++            throw new Unsupported("an interval_select with " + select.thresholds().size() + " limits for " + count + " functions");
++        }
++        final Node[] functions = new Node[count];
++        for (int i = 0; i < count; ++i) {
++            functions[i] = this.pool.single(this.node(select.functions().get(i)));
++        }
++        final Intervals same = this.intervals(select.thresholds().toDoubleArray(), functions);
++        if (same != null) {
++            return this.pool.weird(same, value, this.x, this.y, this.z);
++        }
++        // no number: not below any limit, and not in any range
++        Node node = functions[count - 1];
++        for (int i = count - 2; i >= 0; --i) {
++            node = this.pool.range(value, Double.NEGATIVE_INFINITY, select.thresholds().getDouble(i), functions[i], node);
++        }
++        return node;
++    }
++
++    /** What the caves of the game have: every function is the same noise, scaled and at scaled positions. Null if it is something else. */
++    private @Nullable Intervals intervals(final double[] limits, final Node[] functions) {
++        final double[] factor = new double[functions.length];
++        final double[] scaleXz = new double[functions.length];
++        final double[] scaleY = new double[functions.length];
++        NoiseData noise = null;
++        for (int i = 0; i < functions.length; ++i) {
++            final Node.Scaled scaled = functions[i].scaledNoise(this.x, this.y, this.z);
++            if (scaled == null || noise != null && noise != scaled.noise()) {
++                return null;
++            }
++            noise = scaled.noise();
++            factor[i] = scaled.factor();
++            scaleXz[i] = scaled.scaleXz();
++            scaleY[i] = scaled.scaleY();
++        }
++        return new Intervals(noise, limits, factor, scaleXz, scaleY);
++    }
++
++    /** The density inside is asked at heights of its own. */
++    private Node top(final DensityFunctions.FindTopSurface top) {
++        final Node outside = this.y;
++        if (outside != this.pool.y(0)) {
++            throw new Unsupported("find_top_surface inside of another one");
++        }
++        final Node from = this.node(top.upperBound());
++        final Map<DensityFunction, Node> read = this.read;
++        final Node density;
++        this.y = this.pool.y(2);
++        this.read = new IdentityHashMap<>();
++        try {
++            density = this.node(top.density());
++        } finally {
++            this.y = outside;
++            this.read = read;
++        }
++        return this.pool.top(from, density, top.lowerBound(), top.cellHeight(), top);
++    }
++
++    /** A function that is not from the game is called as it is, if it has no functions of the game inside. */
++    private Node unknown(final DensityFunction function) {
++        final boolean[] inner = {false};
++        function.mapAll(new DensityFunction.Visitor() {
++            @Override
++            public DensityFunction apply(final DensityFunction visited) {
++                inner[0] |= visited != function && visited.getClass() != function.getClass();
++                return visited;
++            }
++        });
++        if (inner[0]) {
++            throw new Unsupported("unknown function with others inside: " + function.getClass().getName());
++        }
++        return this.pool.opaque(function, this.x, this.y, this.z);
++    }
++
++    private Node noise(final DensityFunction.NoiseHolder holder, final Node x, final Node y, final Node z) {
++        return holder.noise() == null ? this.pool.constant(0.0) : this.pool.noise(this.noise(holder.noise()), x, y, z);
++    }
++
++    private Node shift(final DensityFunction.NoiseHolder holder, final Node x, final Node y, final Node z) {
++        return this.pool.times(this.noise(holder, this.pool.times(x, 0.25), this.pool.times(y, 0.25), this.pool.times(z, 0.25)), 4.0);
++    }
++
++    private NoiseData noise(final NormalNoise noise) {
++        final Object known = this.data.get(noise);
++        if (known != null) {
++            return (NoiseData) known;
++        }
++        final Octaves octaves = new Octaves();
++        this.octaves((PerlinNoise) get(noise, "first"), 1.0, octaves);
++        final int mid = octaves.octave.size();
++        this.octaves((PerlinNoise) get(noise, "second"), 1.0181268882175227, octaves);
++        final NoiseData data = new NoiseData(
++            mid, octaves.octave.toArray(new Octave[0]), doubles(octaves.input), doubles(octaves.amplitude), doubles(octaves.value), (double) get(noise, "valueFactor")
++        );
++        this.data.put(noise, data);
++        return data;
++    }
++
++    private static final class Octaves {
++        private final List<Octave> octave = new ArrayList<>();
++        private final List<Double> input = new ArrayList<>();
++        private final List<Double> amplitude = new ArrayList<>();
++        private final List<Double> value = new ArrayList<>();
++    }
++
++    private void octaves(final PerlinNoise noise, final double scale, final Octaves to) {
++        final ImprovedNoise[] levels = (ImprovedNoise[]) get(noise, "noiseLevels");
++        final DoubleList amplitudes = (DoubleList) get(noise, "amplitudes");
++        double input = (double) get(noise, "lowestFreqInputFactor");
++        double value = (double) get(noise, "lowestFreqValueFactor");
++        for (int i = 0; i < levels.length; ++i) {
++            if (levels[i] != null) {
++                to.octave.add(this.octave(levels[i]));
++                to.input.add(scale * input);
++                to.amplitude.add(amplitudes.getDouble(i));
++                to.value.add(value);
++            }
++            input *= 2.0;
++            value /= 2.0;
++        }
++    }
++
++    private Octave octave(final ImprovedNoise noise) {
++        return (Octave) this.data.computeIfAbsent(noise, key -> new Octave((byte[]) get(noise, "p"), noise.xo, noise.yo, noise.zo));
++    }
++
++    private BlendedData blended(final BlendedNoise noise) {
++        final Object known = this.data.get(noise);
++        if (known != null) {
++            return (BlendedData) known;
++        }
++        final BlendedData data = new BlendedData(
++            this.blendedOctaves((PerlinNoise) get(noise, "mainNoise"), 8), this.blendedOctaves((PerlinNoise) get(noise, "minLimitNoise"), 16),
++            this.blendedOctaves((PerlinNoise) get(noise, "maxLimitNoise"), 16), (double) get(noise, "xzMultiplier"), (double) get(noise, "yMultiplier"),
++            (double) get(noise, "xzFactor"), (double) get(noise, "yFactor"), (double) get(noise, "smearScaleMultiplier")
++        );
++        this.data.put(noise, data);
++        return data;
++    }
++
++    private Octave[] blendedOctaves(final PerlinNoise noise, final int count) {
++        final Octave[] octaves = new Octave[count];
++        for (int i = 0; i < count; ++i) {
++            final ImprovedNoise octave = noise.getOctaveNoise(i);
++            octaves[i] = octave == null ? null : this.octave(octave);
++        }
++        return octaves;
++    }
++
++    private Node spline(final CubicSpline<DensityFunctions.Spline.Coordinate> spline) {
++        if (spline instanceof CubicSpline.Constant<DensityFunctions.Spline.Coordinate> constant) {
++            return this.pool.constant(constant.value());
++        }
++        final List<Node> coordinates = new ArrayList<>();
++        final SplineData data = this.splineData(spline, coordinates);
++        return this.pool.spline(data, coordinates.toArray(new Node[0]));
++    }
++
++    private SplineData splineData(final CubicSpline<DensityFunctions.Spline.Coordinate> spline, final List<Node> coordinates) {
++        if (!(spline instanceof CubicSpline.Multipoint<DensityFunctions.Spline.Coordinate> points)) {
++            throw new Unsupported("unknown spline " + spline.getClass().getName());
++        }
++        final DensityFunction function = points.coordinate().function();
++        final Node coordinate = this.pool.single(this.node(function));
++        int input = coordinates.indexOf(coordinate);
++        if (input < 0) {
++            input = coordinates.size();
++            coordinates.add(coordinate);
++        }
++        final int count = points.locations().length;
++        final float[] constants = new float[count];
++        final SplineData[] children = new SplineData[count];
++        for (int i = 0; i < count; ++i) {
++            final CubicSpline<DensityFunctions.Spline.Coordinate> value = points.values().get(i);
++            if (value instanceof CubicSpline.Constant<DensityFunctions.Spline.Coordinate> constant) {
++                constants[i] = constant.value();
++            } else {
++                children[i] = this.splineData(value, coordinates);
++            }
++        }
++        return new SplineData(input, points.locations().clone(), points.derivatives().clone(), constants, children);
++    }
++
++    private static double[] doubles(final List<Double> list) {
++        return list.stream().mapToDouble(Double::doubleValue).toArray();
++    }
++
++    static Object get(final Object owner, final String name) {
++        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
++            try {
++                final Field field = type.getDeclaredField(name);
++                field.setAccessible(true);
++                return field.get(owner);
++            } catch (final NoSuchFieldException ignored) {
++                // one class up
++            } catch (final ReflectiveOperationException exception) {
++                throw new IllegalStateException(exception);
++            }
++        }
++        throw new Unsupported("no field " + name + " in " + owner.getClass().getName());
++    }
++}

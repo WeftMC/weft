@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/level/block/SnowLayerBlock.java
++++ b/net/minecraft/world/level/block/SnowLayerBlock.java
+@@ -108,8 +_,10 @@
+                 return;
+             }
+             // CraftBukkit end
++            if (weft.lane.Steps.isBreak()) { if (!weft.lane.Steps.atBlock(level, pos, this, () -> { dropResources(state, level, pos); return level.removeBlock(pos, false); })) return; } else { // Weft - lane - nobody else may break it once more between its item and its end
+             dropResources(state, level, pos);
+             level.removeBlock(pos, false);
++            } // Weft - lane
+         }
+     }
+ 

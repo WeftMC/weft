@@ -1,0 +1,130 @@
+--- a/net/minecraft/world/entity/monster/EnderMan.java
++++ b/net/minecraft/world/entity/monster/EnderMan.java
+@@ -221,6 +_,7 @@
+     private boolean isBeingStaredBy(final Player player) {
+         // Paper start - EndermanAttackPlayerEvent
+         final boolean shouldAttack = this.isBeingStaredBy0(player);
++        if (com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent.getHandlerList().getRegisteredListeners().length == 0) return shouldAttack; // Weft - lane - nobody listens
+         final com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent event = new com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent((org.bukkit.entity.Enderman) getBukkitEntity(), (org.bukkit.entity.Player) player.getBukkitEntity());
+         event.setCancelled(!shouldAttack);
+         return event.callEvent();
+@@ -363,6 +_,7 @@
+ 
+     public void setCarriedBlock(final @Nullable BlockState carryingBlock) {
+         this.entityData.set(DATA_CARRY_STATE, Optional.ofNullable(carryingBlock));
++        weft.spawn.MobLedger.changed(this); // Weft - mob ledger
+     }
+ 
+     public @Nullable BlockState getCarriedBlock() {
+@@ -442,6 +_,17 @@
+             this.setFlags(EnumSet.of(Goal.Flag.JUMP, Goal.Flag.MOVE));
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            if (this.enderman.getTarget() instanceof Player) {
++                return weft.ai.GoalDraws.ASK;
++            }
++            this.target = this.enderman.getTarget();
++            return weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             this.target = this.enderman.getTarget();
+@@ -471,6 +_,14 @@
+             this.enderman = enderman;
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return this.enderman.getCarriedBlock() != null && getServerLevel(this.enderman).getGameRules().get(GameRules.MOB_GRIEFING)
++                && this.enderman.getRandom().nextInt(reducedTickDelay(2000)) == 0 ? weft.ai.GoalDraws.ACCEPTED : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             return this.enderman.getCarriedBlock() != null
+@@ -480,6 +_,11 @@
+ 
+         @Override
+         public void tick() {
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.enderman.isAlive()) this.weft$tick(); }); return; } // Weft - lane - nobody else may kill it between the block and its hands
++            this.weft$tick(); // Weft - lane
++        }
++
++        private void weft$tick() { // Weft - lane
+             RandomSource random = this.enderman.getRandom();
+             Level level = this.enderman.level();
+             int xt = Mth.floor(this.enderman.getX() - 1.0 + random.nextDouble() * 2.0);
+@@ -495,6 +_,14 @@
+                 carried = Block.updateFromNeighbourShapes(carried, this.enderman.level(), pos);
+                 if (this.canPlaceBlock(level, pos, carried, targetState, belowState, below)) {
+                     if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(this.enderman, pos, carried)) { // CraftBukkit - Place event
++                    // Weft start - areas - another one of the crowd may have put its block there since this one has looked: that would be gone
++                    if (weft.area.Areas.isAsking()) {
++                        weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                        if (level.getBlockState(pos) != targetState) {
++                            return;
++                        }
++                    }
++                    // Weft end - areas
+                     level.setBlock(pos, carried, Block.UPDATE_ALL);
+                     level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(this.enderman, carried));
+                     this.enderman.setCarriedBlock(null);
+@@ -529,7 +_,8 @@
+             this.enderman = enderman;
+             this.isAngerInducing = (target, level) -> (enderman.isBeingStaredBy((Player)target) || enderman.isAngryAt(target, level))
+                 && !enderman.hasIndirectPassenger(target);
+-            this.startAggroTargetConditions = TargetingConditions.forCombat().range(this.getFollowDistance()).selector(this.isAngerInducing);
++            this.startAggroTargetConditions = TargetingConditions.forCombat().range(this.getFollowDistance()).selector(this.isAngerInducing)
++                .weft$pureUnless(com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent.getHandlerList()); // Weft - target range first
+         }
+ 
+         @Override
+@@ -614,6 +_,14 @@
+             this.enderman = enderman;
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return this.enderman.getCarriedBlock() == null && getServerLevel(this.enderman).getGameRules().get(GameRules.MOB_GRIEFING)
++                && this.enderman.getRandom().nextInt(reducedTickDelay(20)) == 0 ? weft.ai.GoalDraws.ACCEPTED : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             return this.enderman.getCarriedBlock() == null
+@@ -623,6 +_,11 @@
+ 
+         @Override
+         public void tick() {
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.enderman.isAlive()) this.weft$tick(); }); return; } // Weft - lane - nobody else may kill it between the block and its hands
++            this.weft$tick(); // Weft - lane
++        }
++
++        private void weft$tick() { // Weft - lane
+             RandomSource random = this.enderman.getRandom();
+             Level level = this.enderman.level();
+             int xt = Mth.floor(this.enderman.getX() - 2.0 + random.nextDouble() * 4.0);
+@@ -637,6 +_,14 @@
+             boolean reachable = result.getBlockPos().equals(pos);
+             if (blockState.is(BlockTags.ENDERMAN_HOLDABLE) && reachable) {
+                 if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(this.enderman, pos, blockState.getFluidState().createLegacyBlock())) { // Paper - Place event
++                // Weft start - areas - another one of the crowd may have taken it since this one has looked: the block would be there twice
++                if (weft.area.Areas.isAsking()) {
++                    weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                    if (level.getBlockState(pos) != blockState) {
++                        return;
++                    }
++                }
++                // Weft end - areas
+                 level.removeBlock(pos, false);
+                 level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(this.enderman, blockState));
+                 this.enderman.setCarriedBlock(blockState.getBlock().defaultBlockState());

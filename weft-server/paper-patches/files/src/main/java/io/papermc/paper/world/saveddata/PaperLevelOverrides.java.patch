@@ -1,0 +1,10 @@
+--- a/src/main/java/io/papermc/paper/world/saveddata/PaperLevelOverrides.java
++++ b/src/main/java/io/papermc/paper/world/saveddata/PaperLevelOverrides.java
+@@ -214,6 +_,7 @@
+     private void setDifficultySettings(final LevelSettings.DifficultySettings difficultySettings) {
+         if (!this.difficultySettings.equals(difficultySettings)) {
+             this.difficultySettings = difficultySettings;
++            weft.entity.WorldGate.changed(); // Weft - world gate
+             this.syncRootData(rootData -> rootData.settings = rootData.settings
+                 .withDifficulty(difficultySettings.difficulty())
+                 .withHardcore(difficultySettings.hardcore())

@@ -1,0 +1,77 @@
+--- a/net/minecraft/world/entity/EntityFluidInteraction.java
++++ b/net/minecraft/world/entity/EntityFluidInteraction.java
+@@ -29,6 +_,55 @@
+         }
+     }
+ 
++    // Weft start - surroundings
++    /** Whether everything here is what a search without a result leaves. */
++    public final boolean weft$isEmpty() {
++        for (final EntityFluidInteraction.Tracker tracker : this.trackerByFluid.values()) {
++            if (tracker.height != 0.0 || tracker.eyesInside || tracker.weft$touched) return false;
++        }
++        return true;
++    }
++
++    /** What update() leaves if it finds nothing. */
++    public final void weft$clear() {
++        for (final EntityFluidInteraction.Tracker tracker : this.trackerByFluid.values()) tracker.reset();
++    }
++
++    /**
++     * What update() leaves if it finds nothing but water sources, which do not flow. Only their count is not kept, it matters to nobody: applyCurrentTo is
++     * called for a search that has just been made, and does nothing without a flow.
++     */
++    public final void weft$setStill(final double height, final boolean eyesInside) {
++        this.weft$clear();
++        final EntityFluidInteraction.Tracker tracker = this.trackerByFluid.get(net.minecraft.tags.FluidTags.WATER);
++        tracker.height = height;
++        tracker.eyesInside = eyesInside;
++        tracker.weft$touched = true;
++    }
++
++    /** Whether a fluid with the tag has been touched, maybe one that is no higher than the feet. */
++    public final boolean weft$touches(final TagKey<Fluid> fluid) {
++        final EntityFluidInteraction.Tracker tracker = this.trackerByFluid.get(fluid);
++        return tracker != null && tracker.weft$touched;
++    }
++
++    /** All that can be asked here, for {@link weft.Verify}. */
++    public final String weft$state() {
++        final StringBuilder state = new StringBuilder();
++        for (final Entry<TagKey<Fluid>, EntityFluidInteraction.Tracker> entry : this.trackerByFluid.entrySet()) {
++            final EntityFluidInteraction.Tracker tracker = entry.getValue();
++            state.append(entry.getKey().location()).append(' ').append(tracker.height).append(tracker.eyesInside ? " eyes" : "").append(tracker.weft$touched ? " touched, " : ", ");
++        }
++        return state.toString();
++    }
++
++    /** Reads what every turn needs, see {@link weft.entity.EntityAhead}. */
++    public final int weft$read() {
++        final EntityFluidInteraction.Tracker tracker = this.trackerByFluid.get(net.minecraft.tags.FluidTags.WATER);
++        return tracker != null ? (int) tracker.height : 0;
++    }
++    // Weft end - surroundings
++
+     public void update(final Entity entity, final boolean ignoreCurrent) {
+         this.trackerByFluid.values().forEach(EntityFluidInteraction.Tracker::reset);
+         AABB box = entity.getFluidInteractionBox();
+@@ -65,6 +_,7 @@
+                                     }
+ 
+                                     if (tracker != null) {
++                                        tracker.weft$touched = true; // Weft - surroundings
+                                         if (x == eyeBlockX && z == eyeBlockZ && eyeY >= fluidBottom && eyeY <= fluidTop) {
+                                             tracker.eyesInside = true;
+                                         }
+@@ -160,8 +_,10 @@
+         private boolean eyesInside;
+         private Vec3 accumulatedCurrent = Vec3.ZERO;
+         private int currentCount;
++        private boolean weft$touched; // Weft - surroundings - update() has found the fluid, maybe one that is no higher than the feet
+ 
+         public void reset() {
++            this.weft$touched = false; // Weft - surroundings
+             this.height = 0.0;
+             this.eyesInside = false;
+             this.accumulatedCurrent = Vec3.ZERO;

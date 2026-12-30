@@ -1,0 +1,40 @@
+--- /dev/null
++++ b/net/minecraft/world/level/levelgen/WeftTop.java
+@@ -1,0 +_,37 @@
++package net.minecraft.world.level.levelgen;
++
++import java.util.function.Function;
++import org.jspecify.annotations.Nullable;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Holder;
++import net.minecraft.world.level.biome.Biome;
++import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.chunk.ChunkAccess;
++import net.minecraft.world.level.levelgen.carver.CarvingContext;
++import weft.Switch;
++
++/**
++ * {@code SurfaceSystem.topMaterial} for the blocks that the carvers of one chunk lay bare: the rules of the surface are set up once per chunk, as for the surface step, instead of once per
++ * block. What they remember of a block or a column they forget with the next one.
++ */
++public final class WeftTop {
++    public static final Switch SWITCH = Switch.of("gen.topmaterial", true);
++
++    private final SurfaceRules.Context context;
++    private final SurfaceRules.SurfaceRule rule;
++
++    public WeftTop(final SurfaceRules.RuleSource rules, final CarvingContext carving, final Function<BlockPos, Holder<Biome>> biomes, final ChunkAccess chunk, final NoiseChunk noise) {
++        this.context = new SurfaceRules.Context(carving.randomState().surfaceSystem(), carving.randomState(), chunk, noise, biomes, carving, null);
++        this.rule = rules.apply(this.context);
++    }
++
++    /** Null: it stays as it is. */
++    public @Nullable BlockState at(final BlockPos pos, final boolean underFluid) {
++        final int x = pos.getX();
++        final int y = pos.getY();
++        final int z = pos.getZ();
++        this.context.updateXZ(x, z);
++        this.context.updateY(1, 1, underFluid ? y + 1 : Integer.MIN_VALUE, y);
++        return this.rule.tryApply(x, y, z);
++    }
++}

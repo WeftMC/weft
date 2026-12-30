@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.java
++++ b/net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.java
+@@ -456,7 +_,8 @@
+     ) {
+         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+         BlockPos.MutableBlockPos neighborPos = new BlockPos.MutableBlockPos();
+-        shape.forAllFaces((direction, x, y, z) -> {
++        weft.worldgen.ShapeEdge.forAllFaces(shape, // Weft - faces of trees and buildings
++            (direction, x, y, z) -> {
+             pos.set(startX + x, startY + y, startZ + z);
+             neighborPos.setWithOffset(pos, direction);
+             BlockState state = level.getBlockState(pos);
+@@ -492,8 +_,10 @@
+         }
+ 
+         BoundingBox chunkBb = settings.getBoundingBox();
++        final weft.worldgen.Templates weft$chunk = processOnlyInCurrentChunk && chunkBb != null ? weft.worldgen.Templates.of(settings, position, chunkBb) : null; // Weft - only the blocks in the chunk
+ 
+         for (StructureTemplate.StructureBlockInfo blockInfo : blockInfoList) {
++            if (weft$chunk != null && !weft$chunk.has(blockInfo.pos)) continue; // Weft - only the blocks in the chunk
+             BlockPos blockPos = calculateRelativePosition(settings, blockInfo.pos).offset(position);
+             if (!processOnlyInCurrentChunk || chunkBb == null || chunkBb.isInside(blockPos)) {
+                 StructureTemplate.StructureBlockInfo processedBlockInfo = new StructureTemplate.StructureBlockInfo(

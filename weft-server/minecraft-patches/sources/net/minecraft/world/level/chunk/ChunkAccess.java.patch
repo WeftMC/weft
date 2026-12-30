@@ -1,0 +1,162 @@
+--- a/net/minecraft/world/level/chunk/ChunkAccess.java
++++ b/net/minecraft/world/level/chunk/ChunkAccess.java
+@@ -69,6 +_,7 @@
+     @Deprecated
+     private @Nullable BiomeGenerationSettings carverBiomeSettings;
+     protected @Nullable NoiseChunk noiseChunk;
++    public weft.worldgen.NoiseStep.@Nullable InChunk weft$noise; // Weft - noise step - instead of a NoiseChunk
+     protected final UpgradeData upgradeData;
+     protected final @Nullable BlendingData blendingData;
+     public final Map<Heightmap.Types, Heightmap> heightmaps = Maps.newEnumMap(Heightmap.Types.class);
+@@ -98,6 +_,7 @@
+     @Override
+     public void starlight$setBlockNibbles(final ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray[] nibbles) {
+         this.blockNibbles = nibbles;
++        weft.entity.Surroundings.chunkChanged(this.chunkPos.x(), this.chunkPos.z()); // Weft - entity light
+     }
+ 
+     @Override
+@@ -108,6 +_,7 @@
+     @Override
+     public void starlight$setSkyNibbles(final ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray[] nibbles) {
+         this.skyNibbles = nibbles;
++        weft.entity.Surroundings.chunkChanged(this.chunkPos.x(), this.chunkPos.z()); // Weft - entity light
+     }
+ 
+     @Override
+@@ -148,12 +_,15 @@
+         this.chunkPos = chunkPos; this.coordinateKey = ChunkPos.pack(this.locX, this.locZ); // Paper - cache long key
+         this.upgradeData = upgradeData;
+         this.levelHeightAccessor = levelHeightAccessor;
+-        this.sections = new LevelChunkSection[levelHeightAccessor.getSectionsCount()];
++        // Weft start - sections of the imposter - it answers from the full chunk, 24 empty sections of its own were never read
++        final boolean imposter = (Object)this instanceof ImposterProtoChunk;
++        this.sections = imposter ? sections : new LevelChunkSection[levelHeightAccessor.getSectionsCount()];
++        // Weft end - sections of the imposter
+         this.inhabitedTime = inhabitedTime;
+         this.postProcessing = new ShortList[levelHeightAccessor.getSectionsCount()];
+         this.blendingData = blendingData;
+         // Paper - rewrite chunk system
+-        if (sections != null) {
++        if (sections != null && !imposter) { // Weft - sections of the imposter
+             if (this.sections.length == sections.length) {
+                 System.arraycopy(sections, 0, this.sections, 0, this.sections.length);
+             } else {
+@@ -161,7 +_,7 @@
+             }
+         }
+ 
+-        this.replaceMissingSections(containerFactory, this.sections); // Paper - Anti-Xray - make it a non-static method
++        if (!imposter) this.replaceMissingSections(containerFactory, this.sections); // Weft - sections of the imposter // Paper - Anti-Xray - make it a non-static method
+         // Paper start - rewrite chunk system
+         if (!((Object)this instanceof ImposterProtoChunk)) {
+             this.starlight$setBlockNibbles(ca.spottedleaf.moonrise.patches.starlight.light.StarLightEngine.getFilledEmptyLight(levelHeightAccessor));
+@@ -294,6 +_,7 @@
+     @Override
+     public void addReferenceForStructure(final Structure structure, final long reference) {
+         this.structuresRefences.computeIfAbsent(structure, k -> new LongOpenHashSet()).add(reference);
++        this.weft$spawnsMayChange(); // Weft - spawn reach
+         this.markUnsaved();
+     }
+ 
+@@ -306,6 +_,7 @@
+     public void setAllReferences(final Map<Structure, LongSet> data) {
+         this.structuresRefences.clear();
+         this.structuresRefences.putAll(data);
++        this.weft$spawnsMayChange(); // Weft - spawn reach
+         this.markUnsaved();
+     }
+ 
+@@ -341,6 +_,13 @@
+         }
+     }
+ 
++    // Weft start - save flow
++    /** Its data could not be made: it is due at the next save again. In Paper it would count as saved until somebody changes it. Any thread, so nobody is told. */
++    public final void weft$notWritten() {
++        this.unsaved = true;
++    }
++    // Weft end - save flow
++
+     public boolean isUnsaved() {
+         return this.unsaved || this.persistentDataContainer.dirty(); // CraftBukkit - SPIGOT-6814: chunk is unsaved if pdc was mutated
+     }
+@@ -469,6 +_,7 @@
+     public void setLightCorrect(final boolean isLightCorrect) {
+         this.isLightCorrect = isLightCorrect;
+         this.markUnsaved();
++        weft.entity.Surroundings.chunkChanged(this.chunkPos.x(), this.chunkPos.z()); // Weft - surroundings - plugins that replace sections call this
+     }
+ 
+     @Override
+@@ -481,6 +_,12 @@
+         return this.levelHeightAccessor.getHeight();
+     }
+ 
++    // Weft start - drop the working memory of the noise when nothing needs it any more
++    public final void weft$dropNoiseChunk() {
++        this.noiseChunk = null;
++    }
++    // Weft end
++
+     public NoiseChunk getOrCreateNoiseChunk(final Function<ChunkAccess, NoiseChunk> factory) {
+         if (this.noiseChunk == null) {
+             this.noiseChunk = factory.apply(this);
+@@ -489,6 +_,16 @@
+         return this.noiseChunk;
+     }
+ 
++    // Weft start - noise step
++    public final LevelHeightAccessor weft$level() {
++        return this.levelHeightAccessor; // the world, for a chunk that is being generated
++    }
++
++    public final boolean weft$hasNoiseChunk() {
++        return this.noiseChunk != null;
++    }
++    // Weft end - noise step
++
+     @Deprecated
+     public BiomeGenerationSettings carverBiome(final Supplier<BiomeGenerationSettings> source) {
+         if (this.carverBiomeSettings == null) {
+@@ -519,6 +_,12 @@
+     }
+ 
+     // CraftBukkit start
++    // Weft start - spawn reach
++    /** After every change of the biomes or the structure references. */
++    protected void weft$spawnsMayChange() {
++    }
++    // Weft end - spawn reach
++
+     public void setNoiseBiome(int quartX, int quartY, int quartZ, Holder<Biome> biome) {
+         try {
+             int quartMinY = QuartPos.fromBlock(this.getMinY());
+@@ -526,6 +_,7 @@
+             int clampedQuartY = Mth.clamp(quartY, quartMinY, quartMaxY);
+             int sectionIndex = this.getSectionIndex(QuartPos.toBlock(clampedQuartY));
+             this.sections[sectionIndex].setNoiseBiome(quartX & 3, clampedQuartY & 3, quartZ & 3, biome);
++            this.weft$spawnsMayChange(); // Weft - spawn reach
+         } catch (Throwable throwable) {
+             CrashReport report = CrashReport.forThrowable(throwable, "Setting biome");
+             CrashReportCategory category = report.addCategory("Biome being set");
+@@ -540,12 +_,18 @@
+         int quartMinX = QuartPos.fromBlock(pos.getMinBlockX());
+         int quartMinZ = QuartPos.fromBlock(pos.getMinBlockZ());
+         LevelHeightAccessor heightAccessor = this.getHeightAccessorForGeneration();
+-
++        // Weft start - biome columns
++        if (net.minecraft.world.level.biome.WeftClimate.fill(this, biomeResolver, sampler, quartMinX, quartMinZ, heightAccessor.getMinSectionY(), heightAccessor.getMaxSectionY())) {
++            this.weft$spawnsMayChange(); // Weft - spawn reach
++            return;
++        }
++        // Weft end - biome columns
+         for (int sectionY = heightAccessor.getMinSectionY(); sectionY <= heightAccessor.getMaxSectionY(); sectionY++) {
+             LevelChunkSection section = this.getSection(this.getSectionIndexFromSectionY(sectionY));
+             int quartMinY = QuartPos.fromSection(sectionY);
+             section.fillBiomesFromNoise(biomeResolver, sampler, quartMinX, quartMinY, quartMinZ);
+         }
++        this.weft$spawnsMayChange(); // Weft - spawn reach
+     }
+ 
+     public boolean hasAnyStructureReferences() {

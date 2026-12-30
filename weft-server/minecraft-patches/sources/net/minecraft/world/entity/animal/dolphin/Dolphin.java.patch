@@ -1,0 +1,69 @@
+--- a/net/minecraft/world/entity/animal/dolphin/Dolphin.java
++++ b/net/minecraft/world/entity/animal/dolphin/Dolphin.java
+@@ -487,6 +_,22 @@
+             this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public double weft$playerRange() {
++            return this.player != null ? Double.POSITIVE_INFINITY : Math.sqrt(Dolphin.SWIM_WITH_PLAYER_TARGETING.weft$maxRangeSqr());
++        }
++
++        @Override
++        public int weft$ask() {
++            if (getServerLevel(this.dolphin).getNearestPlayer(Dolphin.SWIM_WITH_PLAYER_TARGETING, this.dolphin) != null) {
++                return weft.ai.GoalDraws.ASK;
++            }
++            this.player = null;
++            return weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             this.player = getServerLevel(this.dolphin).getNearestPlayer(Dolphin.SWIM_WITH_PLAYER_TARGETING, this.dolphin);
+@@ -500,7 +_,7 @@
+ 
+         @Override
+         public void start() {
+-            this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN); // CraftBukkit
++            weft.lane.PluginTurns.on(this.player, () -> this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN)); // CraftBukkit // Weft - lane
+         }
+ 
+         @Override
+@@ -519,7 +_,7 @@
+             }
+ 
+             if (this.player.isSwimming() && this.player.level().getRandom().nextInt(6) == 0) {
+-                this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN); // CraftBukkit
++                weft.lane.PluginTurns.on(this.player, () -> this.player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 100), this.dolphin, org.bukkit.event.entity.EntityPotionEffectEvent.Cause.DOLPHIN)); // CraftBukkit // Weft - lane
+             }
+         }
+     }
+@@ -558,8 +_,12 @@
+         public void stop() {
+             ItemStack itemStack = Dolphin.this.getItemBySlot(EquipmentSlot.MAINHAND);
+             if (!itemStack.isEmpty()) {
++                // Weft start - lane - it is in the world before it has left its mouth: nobody else may kill the dolphin in between
++                weft.lane.Steps.drop(Dolphin.this, EquipmentSlot.MAINHAND, itemStack, () -> {
+                 this.drop(itemStack);
+                 Dolphin.this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
++                });
++                // Weft end - lane
+                 this.cooldown = Dolphin.this.tickCount + Dolphin.this.random.nextInt(100);
+             }
+         }
+@@ -570,8 +_,12 @@
+                 .getEntitiesOfClass(ItemEntity.class, Dolphin.this.getBoundingBox().inflate(8.0, 8.0, 8.0), Dolphin.ALLOWED_ITEMS);
+             ItemStack itemStack = Dolphin.this.getItemBySlot(EquipmentSlot.MAINHAND);
+             if (!itemStack.isEmpty()) {
++                // Weft start - lane - it is in the world before it has left its mouth: nobody else may kill the dolphin in between
++                weft.lane.Steps.drop(Dolphin.this, EquipmentSlot.MAINHAND, itemStack, () -> {
+                 this.drop(itemStack);
+                 Dolphin.this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
++                });
++                // Weft end - lane
+             } else if (!items.isEmpty()) {
+                 Dolphin.this.getNavigation().moveTo(items.get(0), 1.2F);
+             }

@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/block/SugarCaneBlock.java
++++ b/net/minecraft/world/level/block/SugarCaneBlock.java
+@@ -59,6 +_,16 @@
+                 int age = state.getValue(AGE);
+                 int modifier = level.spigotConfig.caneModifier; // Spigot - SPIGOT-7159: Better modifier resolution
+                 if (age >= 15 || (modifier != 100 && random.nextFloat() < (modifier / (100.0F * 16)))) { // Spigot - SPIGOT-7159: Better modifier resolution
++                    // Weft start - lane - nobody else may take it between the event of the place above it and its own end
++                    if (weft.lane.Steps.isStep(org.bukkit.event.block.BlockGrowEvent.getHandlerList())) {
++                        weft.lane.Steps.atBlock(level, pos, this, () -> {
++                            if (!level.isEmptyBlock(pos.above())) return false;
++                            org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(level, pos.above(), this.defaultBlockState(), Block.UPDATE_ALL);
++                            return level.setBlock(pos, state.setValue(AGE, 0), Block.UPDATE_NONE);
++                        });
++                        return;
++                    }
++                    // Weft end - lane
+                     org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockGrowEvent(level, pos.above(), this.defaultBlockState(), Block.UPDATE_ALL); // CraftBukkit
+                     level.setBlock(pos, state.setValue(AGE, 0), Block.UPDATE_NONE);
+                 } else if (modifier == 100 || random.nextFloat() < (modifier / (100.0F * 16))) { // Spigot - SPIGOT-7159: Better modifier resolution

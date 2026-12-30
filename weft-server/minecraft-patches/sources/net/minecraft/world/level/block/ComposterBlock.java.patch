@@ -1,0 +1,26 @@
+--- a/net/minecraft/world/level/block/ComposterBlock.java
++++ b/net/minecraft/world/level/block/ComposterBlock.java
+@@ -313,6 +_,7 @@
+     }
+ 
+     public static BlockState extractProduce(final Entity sourceEntity, final BlockState state, final Level level, final BlockPos pos) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) return weft.lane.Lane.ask(() -> level.getBlockState(pos) == state ? extractProduce(sourceEntity, state, level, pos) : state); // Weft - lane - the bone meal and the empty composter are one step: a composter that somebody else takes in between would come back
+         // CraftBukkit start
+         if (!(sourceEntity instanceof Player)) {
+             BlockState emptyState = ComposterBlock.empty(sourceEntity, state, org.bukkit.craftbukkit.util.DummyLevelAccessor.INSTANCE, pos);
+@@ -365,6 +_,7 @@
+         if (!event.callEvent()) { // check for cancellation of entity event (non entity event can't be cancelled cause of hoppers)
+             return null;
+         }
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return null; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         willRaiseLevel = event.willRaiseLevel();
+ 
+         if (!willRaiseLevel) {
+@@ -490,6 +_,7 @@
+                 BlockState newState = ComposterBlock.addItem(null, this.state, this.level, this.pos, contents);
+                 // Paper start - Add CompostItemEvent and EntityCompostItemEvent
+                 if (newState == null) {
++                    if (weft.lane.Lane.isCall() && this.level instanceof final net.minecraft.server.level.ServerLevel world && !world.getBlockState(this.pos).is(this.state.getBlock())) Block.popResource(world, this.pos, this.removeItemNoUpdate(0)); // Weft - lane - somebody else has taken the composter while the area waited: what a hopper has put in is not lost with it
+                     return;
+                 }
+                 // Paper end - Add CompostItemEvent and EntityCompostItemEvent

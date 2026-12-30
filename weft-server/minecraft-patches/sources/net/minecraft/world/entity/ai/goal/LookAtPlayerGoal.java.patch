@@ -1,0 +1,87 @@
+--- a/net/minecraft/world/entity/ai/goal/LookAtPlayerGoal.java
++++ b/net/minecraft/world/entity/ai/goal/LookAtPlayerGoal.java
+@@ -41,7 +_,7 @@
+         this.setFlags(EnumSet.of(Goal.Flag.LOOK));
+         if (lookAtType == Player.class) {
+             Predicate<Entity> selector = EntitySelector.notRiding(mob);
+-            this.lookAtContext = TargetingConditions.forNonCombat().range(lookDistance).selector((target, level) -> selector.test(target));
++            this.lookAtContext = TargetingConditions.forNonCombat().range(lookDistance).selector((target, level) -> selector.test(target)).weft$pure(); // Weft - target range first
+         } else {
+             this.lookAtContext = TargetingConditions.forNonCombat().range(lookDistance);
+         }
+@@ -52,33 +_,52 @@
+         if (this.mob.getRandom().nextFloat() >= this.probability) {
+             return false;
+         }
+-
+-        if (this.mob.getTarget() != null) {
+-            this.lookAt = this.mob.getTarget();
+-        }
+-
+-        ServerLevel level = getServerLevel(this.mob);
+-        if (this.lookAtType == Player.class) {
+-            this.lookAt = level.getNearestPlayer(this.lookAtContext, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
+-        } else {
+-            this.lookAt = level.getNearestEntity(
+-                this.mob
+-                    .level()
+-                    .getEntitiesOfClass(this.lookAtType, this.mob.getBoundingBox().inflate(this.lookDistance, 3.0, this.lookDistance), entity -> true),
+-                this.lookAtContext,
+-                this.mob,
+-                this.mob.getX(),
+-                this.mob.getEyeY(),
+-                this.mob.getZ()
+-            );
+-        }
+-
+-        return this.lookAt != null;
++        return this.weft$findSomebody(); // Weft - goal draws
++
++    }
++
++    // Weft start - goal draws
++    @Override
++    public boolean weft$canUseAfterDraw() {
++        return this.weft$findSomebody();
++    }
++
++    public final float weft$probability() {
++        return this.probability;
++    }
++
++    private boolean weft$findSomebody() {
++        if (weft.Weft.VERIFY) weft.ai.GoalCheck.reached(this);
++        {
++            // Weft end - goal draws
++            if (this.mob.getTarget() != null) {
++                this.lookAt = this.mob.getTarget();
++            }
++
++            ServerLevel serverLevel = getServerLevel(this.mob);
++            if (this.lookAtType == Player.class) {
++                this.lookAt = serverLevel.getNearestPlayer(this.lookAtContext, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
++            } else {
++                this.lookAt = serverLevel.getNearestEntity(
++                    this.mob
++                        .level()
++                        .getEntitiesOfClass(this.lookAtType, this.mob.getBoundingBox().inflate(this.lookDistance, 3.0, this.lookDistance), livingEntity -> true),
++                    this.lookAtContext,
++                    this.mob,
++                    this.mob.getX(),
++                    this.mob.getEyeY(),
++                    this.mob.getZ()
++                );
++            }
++
++            return this.lookAt != null;
++        }
+     }
+ 
+     @Override
+     public boolean canContinueToUse() {
+-        return this.lookAt.isAlive() && !(this.mob.distanceToSqr(this.lookAt) > this.lookDistance * this.lookDistance) && this.lookTime > 0;
++        return weft.area.Gate.looksAt(this.lookAt) // Weft - areas - found in an earlier turn, and what the mob is up to can have changed since
++            && this.lookAt.isAlive() && !(this.mob.distanceToSqr(this.lookAt) > this.lookDistance * this.lookDistance) && this.lookTime > 0;
+     }
+ 
+     @Override
