@@ -24,6 +24,17 @@ The optimizations of Weft for 1.21.4, as far as 1.21.11 does not do the same by 
 
 What is still open is in [Compatibility](compatibility.md#known-and-open).
 
+## Repaired since build 1
+
+When a plugin breaks, empties or kills something in the middle of an event about something else, far away, several threads could write back what they had read before the event. This was rare with normal plugins, but it could double items. Repaired:
+
+- **Blocks that came back:** doors, trap doors, bells, furnaces, brewing stands, composters, sculk sensors, sculk catalysts and vaults. Trees that grow by bone meal, nether portals that are being lit and turtles that lay eggs were written over what had just been put there. Pistons that go back look again as well.
+- **Items that were there twice, or lost:** in hoppers, droppers, dispensers, crafters, composters, bookshelves, campfires and brewing stands, and with pandas, piglins, dolphins, foxes, copper golems, endermen and armor stands that are killed or broken in that moment. A player who dies lets go of his things in one step.
+- **Mobs:** one that is killed while it turns into another one no longer drops its loot and turns all the same, a bee that is killed on its way into the hive is not in the hive too, and a player who dies while he is healed stays dead.
+- **Villagers and sculk:** a plugin that gives a villager other trades while he restocks, or kills something beside a sculk catalyst that spreads, no longer causes an exception.
+
+[What was tested](compatibility.md#what-was-checked-with-12111)
+
 ## What is not there yet
 
 - **Measurements.** Nobody knows how much faster than Paper 1.21.11 it is.
@@ -39,4 +50,4 @@ What is still open is in [Compatibility](compatibility.md#known-and-open).
 
 ## Other branches
 
-`ver/1.21.4`, `ver/1.20.1` and `ver/26.3` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
+`ver/1.21.4`, `ver/1.20.1`, `ver/26.2` and `ver/26.3` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
