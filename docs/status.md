@@ -50,4 +50,4 @@ When a plugin breaks, empties or kills something in the middle of an event about
 
 ## Other branches
 
-`ver/1.21.4`, `ver/1.20.1`, `ver/26.2` and `ver/26.3` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
+`ver/1.21.4`, `ver/1.20.1`, `ver/26.2`, `ver/26.3` and `ver/26.4.1` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.

@@ -88,7 +88,7 @@ Dispensers, ore, brewing stands, composters, pandas, piglins, villagers and scul
 
 In a wider test a plugin hears almost every event, and in the middle of it takes blocks and items away or puts others there, somewhere else, with nearly every kind of block and thing that does something by itself:
 
-- Blocks of pistons and sensors: in build 1, 1,081 blocks that had been taken away came back, of 103,557 changes. Now none of 103,266, on Paper 1 of 89,138. A sticky piston still pulls away what a plugin has just put in front of it: 252 times here, 205 times on Paper.
+- Blocks of pistons and sensors: in build 1, 1,081 blocks that had been taken away came back, of 103,557 changes. Now none of 103,266, on Paper 1 of 89,138. In five more runs with other random numbers, four of them with a plugin that cancels a quarter of all events, it was 3 of 462,180, all of them pistons, and on Paper 1 of 157,460. A sticky piston still pulls away what a plugin has just put in front of it: 252 times here, 205 times on Paper.
 - Items, things and mobs: in build 1, 103 were there twice, or there again after they had been taken, of 51,747. Now none of 51,200, and on Paper none of 39,368.
 
 **A plugin that forbids or changes the trades of villagers** (`VillagerAcquireTradeEvent`) is asked about each trade, as on Paper. 120 villagers and 48 wandering traders, whom nobody had asked for their trades, were saved, unloaded and loaded with their land. Once each chunk was saved every 5 seconds, once every 5 minutes. A plugin that changes all trades, one that forbids them and one that reads blocks meanwhile were asked about all 168 each time, and no other trade was in the files after the stop. With 40 bots in a village, villagers without a job found one: at the stop 98 of them had trades, all from the plugin. The same with 40 bots who each sat in a boat with a farmer, who is saved with the player.
@@ -119,9 +119,9 @@ In a wider test a plugin hears almost every event, and in the middle of it takes
 
 ### Which build
 
-With the code of this release: a plugin that takes something away in the middle of an event, 40 bots in a town, far apart, in the Nether and the End, who die, and in a fight with 21 plugins and 169 scripts, land that is saved while it is unloaded, moving things while land is unloaded, the chunk borders, the starts, the world of build 1, and Weft's own tests.
+With the code of this release: a plugin that takes something away in the middle of an event, 40 bots in a town, far apart, in the Nether and the End, who die, and in a fight with 21 plugins and 169 scripts, land that is saved while it is unloaded, moving things while land is unloaded, the chunk borders, the starts, the world of build 1, villagers and their trades, and Weft's own tests.
 
-With build 1: villagers and their trades, and 40 bots in a village and in boats.
+With build 1: 40 bots in a village and in boats, and other runs with villagers and their trades.
 
 With an earlier one: the plugin that loads very many chunks. After that only the saving of a chunk and of a player was changed, and what this build repairs.
 
@@ -163,7 +163,7 @@ Other files, also newer ones of the same plugins, get no shortcuts and are left 
 - **Linux, and runs longer than a few minutes, with the code of this release.** The hours on Linux were with earlier builds.
 - **Windows,** and Linux with more than 8 processors.
 - **Plugins** that are not in the list above. Citizens had no release for 1.21.11 at hand.
-- **Repairs found by reading the code only.** No test has shown these faults, before or after: End crystals and minecarts with TNT that are hit twice, falling blocks that land where a block has just been placed, two farmers at one plant, and two children from one pair. New in this build: the trades of a villager who rises a level, a brewing stand that is broken at the start of the brewing, turtle eggs that are laid where something has just been put, foxes at glow berries, blocks with silverfish near a mob that calls them, a copper golem that becomes a statue, blocks that an ender dragon breaks, and the things of a player who dies.
+- **Repairs found by reading the code only.** No test has shown these faults, before or after: End crystals and minecarts with TNT that are hit twice, falling blocks that land where a block has just been placed, two farmers at one plant, and two children from one pair. New in this build: the trades of a villager who rises a level, a brewing stand that is broken at the start of the brewing, turtle eggs that are laid where something has just been put, foxes at glow berries, blocks with silverfish near a mob that calls them, a copper golem that becomes a statue, blocks that an ender dragon breaks, the things of a player who dies, a player who is healed in the moment of his death, bone meal that a hopper takes out of a composter, and sculk catalysts and vaults that are taken away.
 - **Phantoms, patrols, raids and wandering traders** were not counted against Paper.
 
 ## Known and open
@@ -173,6 +173,7 @@ Other files, also newer ones of the same plugins, get no shortcuts and are left 
 - **Repaired in build 1:** a plugin that loads very many chunks without a break, for example to draw a map of a whole world, could fill the server's memory until the server was very slow, because land that nobody needed any more was unloaded too slowly.
 - **Very big fights with many items on the ground:** then the network threads can be full. What counts is players times items, not the number of players alone, because the server sends every item to everybody near it. It was seen with 130 to 160 players in one fight on 8 processors. The ticks go on, but packets wait, up to 25 seconds in a test, players who have died can respawn late, and some lose the connection. With Weft for 1.21.4, which sends items in the same way, it was over within half a minute when the items were cleared. More network threads (`netty-threads` in `spigot.yml`) only help if the machine has processors to spare. In the same test some were also kicked for flying, because their landing waited too. That is repaired, but the repair was tried on a server only with Weft for 1.21.4 and a network thread that was held up on purpose, not in such a fight. `/weft net` shows how long packets wait. More about it in [Options](options.md#network-threads).
 - **A plugin that replaces a block in the event about that same block,** for example farmland that a mob tramples: the block of the plugin stays. Paper writes its own over it. Only with several tick threads.
+- **A plugin that turns a door, a trap door, a bell or a furnace,** without taking it away, in the middle of an event about another one: the block can be turned back. In a test that does this without a break it happened 151 of 23,368 times, in build 1 184 of 23,356 times, on Paper never. No items are lost or doubled. Only with several tick threads.
 - **Mobs far from all players** wake up for a moment now and then. If a world is split into many areas, they may do that a little less often than on Paper. With Weft for 1.21.4 it was up to 17 % less for mobs that move, and up to a third less for mobs that stand still. It was not counted with 1.21.11.
 - **Somebody who really flies** and also fills his network thread is thrown out up to 30 seconds later than on Paper.
 - **Stopping while new land is being made:** the line "Accessing poi chunk off-main" can be in the log. Seen once. The code is Paper's, but it was not seen on Paper.
