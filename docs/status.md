@@ -70,4 +70,4 @@ New since then: the faster ways for Skript 2.17.1 and 2.17.2.
 
 ## Other branches
 
-`ver/1.21.4`, `ver/1.21.11`, `ver/26.2` and `ver/1.20.1` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
+`ver/1.21.4`, `ver/1.21.11`, `ver/26.2`, `ver/26.4.1` and `ver/1.20.1` are Weft for these versions of Minecraft. `next`, `areas`, `team` and `saves` are earlier states of 1.21.4.
