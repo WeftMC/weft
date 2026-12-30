@@ -1,0 +1,66 @@
+--- a/net/minecraft/world/level/levelgen/blending/BlendingData.java
++++ b/net/minecraft/world/level/levelgen/blending/BlendingData.java
+@@ -63,7 +_,7 @@
+         Blocks.DIRT
+     );
+     protected static final float NO_VALUE = Float.MAX_VALUE;
+-    private boolean hasCalculatedData;
++    private volatile boolean hasCalculatedData; // Weft - world generation - volatile: chunks beside an old one are built on several threads
+     private final float[] heights;
+     private final List<@Nullable List<@Nullable Holder<Biome>>> biomes;
+     private final transient float[][] densities;
+@@ -128,7 +_,7 @@
+     }
+ 
+     private void calculateData(final ChunkAccess chunk, final Set<CompositeDirection.Direction8> newSides) {
+-        if (!this.hasCalculatedData) {
++        if (!this.hasCalculatedData) synchronized (this) { if (!this.hasCalculatedData) { // Weft - world generation - once, others wait for it
+             if (newSides.contains(CompositeDirection.Direction8.NORTH)
+                 || newSides.contains(CompositeDirection.Direction8.WEST)
+                 || newSides.contains(CompositeDirection.Direction8.NORTH_WEST)) {
+@@ -170,7 +_,7 @@
+             }
+ 
+             this.hasCalculatedData = true;
+-        }
++        } } // Weft - world generation
+     }
+ 
+     private void addValuesForColumn(final int index, final ChunkAccess chunk, final int blockX, final int blockZ) {
+@@ -399,6 +_,36 @@
+     private static int zeroIfNegative(final int value) {
+         return value & ~(value >> 31);
+     }
++
++    // Weft start - world generation - for weft.worldgen.climate.Blending, which only reads
++    public float[] weft$heights() {
++        return this.heights;
++    }
++
++    public float[][] weft$densities() {
++        return this.densities;
++    }
++
++    public List<@Nullable List<@Nullable Holder<Biome>>> weft$biomes() {
++        return this.biomes;
++    }
++
++    public float weft$density(final int cellX, final int cellY, final int cellZ) {
++        return this.getDensity(cellX, cellY, cellZ);
++    }
++
++    public int weft$minCellY() {
++        return this.getColumnMinY();
++    }
++
++    public static int weft$cellX(final int index) {
++        return getX(index);
++    }
++
++    public static int weft$cellZ(final int index) {
++        return getZ(index);
++    }
++    // Weft end - world generation
+ 
+     public LevelHeightAccessor getAreaWithOldGeneration() {
+         return this.areaWithOldGeneration;

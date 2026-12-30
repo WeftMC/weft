@@ -1,0 +1,14 @@
+--- a/net/minecraft/world/level/chunk/status/ChunkStatusTasks.java
++++ b/net/minecraft/world/level/chunk/status/ChunkStatusTasks.java
+@@ -116,10 +_,7 @@
+ 
+             return (quartX, quartY, quartZ) -> latestChunk.getBiome(QuartPos.toBlock(quartX), QuartPos.toBlock(quartY), QuartPos.toBlock(quartZ));
+         });
+-        return (quartX, quartY, quartZ) -> {
+-            NoiseBiomeResolver chunkNoiseBiomeResolver = unpackedChunkNoiseBiomeResolvers.get(QuartPos.toSection(quartX), QuartPos.toSection(quartZ));
+-            return chunkNoiseBiomeResolver.getNoiseBiome(quartX, quartY, quartZ);
+-        };
++        return new weft.worldgen.BlockBiomes.Around(unpackedChunkNoiseBiomeResolvers); // Weft - world generation - the same, but it can be looked into
+     }
+ 
+     public static CompletableFuture<ChunkAccess> buildTerrain(

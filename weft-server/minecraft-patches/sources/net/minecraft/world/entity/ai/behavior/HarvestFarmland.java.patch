@@ -1,0 +1,37 @@
+--- a/net/minecraft/world/entity/ai/behavior/HarvestFarmland.java
++++ b/net/minecraft/world/entity/ai/behavior/HarvestFarmland.java
+@@ -111,6 +_,7 @@
+                 Block blockBelow = level.getBlockState(this.aboveFarmlandPos.below()).getBlock();
+                 if (block instanceof CropBlock cropBlock && cropBlock.isMaxAge(blockState)) {
+                     if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(body, this.aboveFarmlandPos, blockState.getFluidState().createLegacyBlock())) { // CraftBukkit // Paper - fix wrong block state
++                    if (this.weft$isStill(level, blockState)) // Weft - areas - another one of the crowd may have harvested it, and planted there, since this one has looked
+                     level.destroyBlock(this.aboveFarmlandPos, true, body);
+                     } // CraftBukkit
+                 }
+@@ -124,6 +_,11 @@
+                         if (!itemStack.isEmpty() && itemStack.is(ItemTags.VILLAGER_PLANTABLE_SEEDS) && itemStack.getItem() instanceof BlockItem blockItem) {
+                             BlockState place = blockItem.getBlock().defaultBlockState();
+                             if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(body, this.aboveFarmlandPos, place)) { // CraftBukkit
++                            // Weft start - areas - another one of the crowd may have planted there since this one has looked
++                            if (!this.weft$isStill(level, blockState)) {
++                                break;
++                            }
++                            // Weft end - areas
+                             level.setBlockAndUpdate(this.aboveFarmlandPos, place);
+                             level.gameEvent(GameEvent.BLOCK_PLACE, this.aboveFarmlandPos, GameEvent.Context.of(body, place));
+                             ok = true;
+@@ -169,4 +_,14 @@
+     protected boolean canStillUse(final ServerLevel level, final Villager body, final long timestamp) {
+         return this.timeWorkedSoFar < HARVEST_DURATION;
+     }
++
++    // Weft start - areas
++    private boolean weft$isStill(final ServerLevel level, final BlockState seen) {
++        if (weft.area.Areas.isAsking()) {
++            weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++            return level.getBlockState(this.aboveFarmlandPos) == seen;
++        }
++        return true;
++    }
++    // Weft end - areas
+ }

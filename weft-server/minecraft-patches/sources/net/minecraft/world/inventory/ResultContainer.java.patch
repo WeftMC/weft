@@ -1,0 +1,17 @@
+--- a/net/minecraft/world/inventory/ResultContainer.java
++++ b/net/minecraft/world/inventory/ResultContainer.java
+@@ -9,7 +_,13 @@
+ import org.jspecify.annotations.Nullable;
+ 
+ public class ResultContainer implements Container, RecipeCraftingHolder {
+-    private final NonNullList<ItemStack> itemStacks = NonNullList.withSize(1, ItemStack.EMPTY);
++    // Weft start - baggage
++    private NonNullList<ItemStack> itemStacks = NonNullList.withSize(1, ItemStack.EMPTY); // only replaced while the menu is made
++
++    void weft$belongTo(weft.player.Baggage baggage) {
++        this.itemStacks = weft.player.Baggage.items(baggage, weft.player.Baggage.RESULT);
++    }
++    // Weft end - baggage
+     private @Nullable RecipeHolder<?> recipeUsed;
+     // CraftBukkit start
+     private int maxStack = MAX_STACK;

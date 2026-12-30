@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement.java
++++ b/net/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement.java
+@@ -65,6 +_,12 @@
+     }
+ 
+     public ChunkPos getPotentialStructureChunk(final long seed, final int sourceX, final int sourceZ) {
++        // Weft start - world generation - the same numbers without a generator
++        final ChunkPos own = weft.worldgen.climate.Spread.SWITCH.on() ? weft.worldgen.climate.Spread.place(seed, sourceX, sourceZ, this.salt(), this.spacing, this.separation, this.spreadType) : null;
++        if (own != null && !weft.Weft.VERIFY) {
++            return own;
++        }
++        // Weft end - world generation
+         int spacedGridX = Math.floorDiv(sourceX, this.spacing);
+         int spacedGridZ = Math.floorDiv(sourceZ, this.spacing);
+         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
+@@ -72,6 +_,7 @@
+         int limit = this.spacing - this.separation;
+         int spreadX = this.spreadType.evaluate(random, limit);
+         int spreadZ = this.spreadType.evaluate(random, limit);
++        if (own != null) weft.Verify.check("gen.random", own.x() == spacedGridX * this.spacing + spreadX && own.z() == spacedGridZ * this.spacing + spreadZ, () -> "place near " + sourceX + " " + sourceZ + ", salt " + this.salt()); // Weft - world generation
+         return new ChunkPos(spacedGridX * this.spacing + spreadX, spacedGridZ * this.spacing + spreadZ);
+     }
+ 

@@ -1,0 +1,49 @@
+--- a/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
++++ b/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
+@@ -34,6 +_,9 @@
+ 
+     // SimplePluginManager
+     public void callEvent(@NotNull Event event) {
++        if (Thread.currentThread() instanceof weft.area.AreaThread weftThread) { weft.lane.Lane.call(weftThread.weft$here, event); return; } // Weft - lane - by thread, never by the event's async flag
++        if (weft.engine.WeftEngine.inLoop()) throw weft.engine.WeftAbort.INSTANCE; // Weft - engine - the main thread takes part in the loops
++        if (weft.Weft.VERIFY) weft.kinds.KindThread.verifyNotHere("an event"); // Weft - chunk loaders ahead of the tick
+         if (event.isAsynchronous() && this.server.isPrimaryThread()) {
+             throw new IllegalStateException(event.getEventName() + " may only be triggered asynchronously.");
+         } else if (!event.isAsynchronous() && !this.server.isPrimaryThread() && !this.server.isStopping()) {
+@@ -42,13 +_,26 @@
+ 
+         HandlerList handlers = event.getHandlers();
+         RegisteredListener[] listeners = handlers.getRegisteredListeners();
+-
++        if (weft.area.Areas.isRunning() && (listeners.length != 0 || weft.area.Areas.VERIFY)) weft.lane.Lane.beforeListeners(event); // Weft - lane
++        if (listeners.length == 0) return; // Weft - lane - nobody listens
++        if (weft.area.PacketRound.COUNTS) weft.area.PacketRound.heard(); // Weft - areas - count packets that nobody hears
++        if (!event.isAsynchronous()) weft.world.ChunkPreview.pauseReaders(); // Weft - chunk preview
++        if (!event.isAsynchronous()) weft.MainEpoch.changed(); // Weft - main epoch
++
++        if (!event.isAsynchronous()) weft.net.TrackerBatch.interrupt(); // Weft - one task per player for tracker packets
++
++        if (!event.isAsynchronous()) weft.compat.quiet.QuietReport.count(event, handlers); // Weft - quiet
++        final boolean weftLane = weft.area.Areas.isAsking() && !event.isAsynchronous(); // Weft - lane
++        final boolean weftOpen = weftLane && weft.lane.Lane.open(); // Weft - lane
++        try { // Weft - lane
+         for (RegisteredListener registration : listeners) {
+             if (!registration.getPlugin().isEnabled()) {
+                 continue;
+             }
+ 
+             try {
++                if (weftLane) weft.lane.PluginClasses.beforeListener(registration.getPlugin()); // Weft - lane
++                if (weft.lane.PluginCount.ON) weft.lane.PluginCount.call(registration, event); else // Weft - lane - count what plugins do
+                 registration.callEvent(event);
+             } catch (AuthorNagException ex) {
+                 Plugin plugin = registration.getPlugin();
+@@ -71,6 +_,8 @@
+                 }
+             }
+         }
++        } finally { if (weftOpen) weft.lane.Lane.close(); } // Weft - lane
++        if (!event.isAsynchronous()) weft.MainEpoch.changed(); // Weft - main epoch
+     }
+ 
+     public void registerEvents(@NotNull Listener listener, @NotNull Plugin plugin) {

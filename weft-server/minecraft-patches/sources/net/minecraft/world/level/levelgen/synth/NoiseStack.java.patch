@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/levelgen/synth/NoiseStack.java
++++ b/net/minecraft/world/level/levelgen/synth/NoiseStack.java
+@@ -64,6 +_,20 @@
+         }
+     }
+ 
++    // Weft start - world generation - read by weft.worldgen.climate.Kernels
++    public final int weft$layers() {
++        return this.layers.length;
++    }
++
++    public final double weft$frequency(final int layer) {
++        return this.layers[layer].frequency;
++    }
++
++    public final float weft$amplitude(final int layer) {
++        return this.layers[layer].amplitude;
++    }
++    // Weft end - world generation
++
+     @VisibleForTesting
+     public Noise getLayer(final int index) {
+         return this.layers[index].noise;

@@ -1,0 +1,429 @@
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -96,6 +_,7 @@
+         this.updateInterval = updateInterval;
+         this.trackDelta = trackDelta;
+         this.interpolationTracker = entity.getInterpolation().interpolationTracker();
++        this.weft$steps = this.interpolationTracker.getClass() == net.minecraft.world.entity.SteppedInterpolationTracker.class ? (net.minecraft.world.entity.SteppedInterpolationTracker)this.interpolationTracker : null; // Weft - tape, skip idle entities
+         this.positionCodec.setBase(entity.trackingPosition());
+         this.lastSentMovement = entity.getDeltaMovement();
+         this.lastSentYRot = Mth.packDegrees(entity.getYRot());
+@@ -105,7 +_,97 @@
+         this.trackedDataValues = entity.getEntityData().getNonDefaultValues();
+     }
+ 
++    // Weft start - skip idle entities
++    /** Null unless this belongs to the tracker of the entity. */
++    public weft.net.@Nullable IdleTracking weft$tracker;
++
++    /** Whether another call of sendChanges would only count up, unless the entity changes. Only right for as many calls. */
++    public boolean weft$isUpToDate(final int calls) {
++        final Entity entity = this.entity;
++        final Vec3 position = entity.trackingPosition();
++        if (this.wasRiding || entity.isPassenger() || this.teleportDelay > 400 - calls
++            || this.wasOnGround != entity.onGround() || this.positionCodec.base != position && this.positionCodec.base.distanceToSqr(position) >= 7.62939453125E-6D
++            || this.lastSentYRot != Mth.packDegrees(entity.getYRot()) || this.lastSentXRot != Mth.packDegrees(entity.getXRot())
++            || this.lastSentYHeadRot != Mth.packDegrees(entity.getYHeadRot()) || entity.getEntityData().isDirty()
++            || entity instanceof AbstractArrow || entity instanceof AbstractMinecart || entity.getRequiresPrecisePosition()
++            || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$isHardColliding()) { // gets its position every time
++            return false;
++        }
++        if (this.weft$sendsDelta()) {
++            final Vec3 delta = entity.getDeltaMovement();
++            final double d = delta.distanceToSqr(this.lastSentMovement);
++            if (d > 1.0E-7 || d > 0.0 && delta.lengthSqr() == 0.0) {
++                return false;
++            }
++        }
++        return !(entity instanceof LivingEntity living) || living.getAttributes().getAttributesToSync().isEmpty();
++    }
++
++    public boolean weft$sendsDelta() {
++        return this.trackDelta || this.entity instanceof LivingEntity living && living.isFallFlying();
++    }
++
++    /** How often sendChanges was called, or -1 if the next call has something to do in any case. */
++    public int weft$calls() {
++        return !this.lastPassengers.isEmpty() || this.weft$steps != null && this.weft$steps.weft$hasSteps() ? -1 : this.tickCount;
++    }
++
++    /** How many calls it is from one that compares to the next, {@link Integer#MAX_VALUE} if none does without a reason, -1 if nobody knows. */
++    public int weft$interval() {
++        return this.updateInterval.weft$period();
++    }
++
++    /** That many calls did not happen because they had nothing to do, and so many of them would have compared the entity. */
++    public void weft$count(final int calls, final int compares) {
++        if (this.weft$steps != null) this.weft$steps.weft$ticks(this.weft$ticksAfter(calls, compares));
++        this.tickCount += calls;
++        this.teleportDelay += compares;
++    }
++
++    /** Living entities count the ticks between two positions, see SteppedInterpolationTracker. Null for all others. */
++    private final net.minecraft.world.entity.@Nullable SteppedInterpolationTracker weft$steps;
++
++    /** What it would have counted after so many more calls, of which so many would have compared: each of those begins anew. */
++    public int weft$ticksAfter(final int calls, final int compares) {
++        return this.weft$steps == null ? 0 : compares == 0 ? this.weft$steps.weft$ticks() + calls : (this.tickCount + calls - 1) % this.updateInterval.weft$period();
++    }
++
++    // verify only
++    public int weft$ticks() {
++        return this.weft$steps == null ? 0 : this.weft$steps.weft$ticks();
++    }
++
++    public void weft$ticks(final int ticks) {
++        if (this.weft$steps != null) this.weft$steps.weft$ticks(ticks);
++    }
++
++    /** Verify only: everything that sendChanges writes. */
++    public List<Object> weft$state() {
++        return java.util.Arrays.asList(
++            this.tickCount, this.entity.moonrise$isHardColliding() ? 9999 : this.teleportDelay, this.positionCodec.base,
++            this.lastSentYRot, this.lastSentXRot, this.lastSentYHeadRot, this.lastSentMovement, this.lastPassengers, this.wasRiding,
++            this.wasOnGround, this.trackedDataValues, this.entity.needsSync, this.entity.syncVelocity, this.entity.syncPosition, this.weft$steps != null && this.weft$steps.weft$hasSteps()
++        );
++    }
++    // Weft end - skip idle entities
++
++    // Weft start - several threads
++    /** Whether {@link #sendChanges} could run code of a plugin or write something that does not belong to this tracker, see TrackerPass. */
++    public boolean weft$needsServerThread() {
++        final List<Entity> passengers = this.entity.getPassengers();
++        return passengers != this.lastPassengers && !passengers.equals(this.lastPassengers) // who gets off is teleported
++            || this.weft$isMapFrame()
++            || this.entity.syncVelocity && this.entity instanceof ServerPlayer && org.bukkit.event.player.PlayerVelocityEvent.getHandlerList().getRegisteredListeners().length != 0;
++    }
++
++    /** The same for who sees it: renderers, and the holders of the map. */
++    public boolean weft$isMapFrame() {
++        return this.entity instanceof ItemFrame frame && (this.viewedMapId != null || frame.getItem().getItem() instanceof MapItem);
++    }
++    // Weft end - several threads
+     public void sendChanges() {
++        if (weft.area.Areas.VERIFY) weft.area.Witness.entity(this.entity, "sendChanges"); // Weft - areas
++        if (this.weft$tracker != null) this.weft$tracker.weft$catchUp(this); // Weft - skip idle entities
+         // Paper start - optimise collisions
+         if (((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)this.entity).moonrise$isHardColliding()) {
+             this.teleportDelay = 9999;
+@@ -157,7 +_,7 @@
+             boolean shouldSendRotation = Math.abs(yRotn - this.lastSentYRot) >= 1 || Math.abs(xRotn - this.lastSentXRot) >= 1;
+             if (this.entity.isPassenger()) {
+                 if (shouldSendRotation) {
+-                    this.synchronizer.sendToTrackingPlayers(new ClientboundMoveEntityPacket.Rot(this.entity.getId(), yRotn, xRotn, this.entity.onGround()));
++                    this.weft$move(weft.net.Tape.ROT, 0, 0, 0, 0, yRotn, xRotn, this.entity.onGround()); // Weft - tape
+                     this.lastSentYRot = yRotn;
+                     this.lastSentXRot = xRotn;
+                 }
+@@ -170,10 +_,41 @@
+                 this.handleMinecartPosRot(newMinecartBehavior, yRotn, xRotn, shouldSendRotation);
+             } else {
+                 this.teleportDelay++;
+-                PositionPath position = this.interpolationTracker.getPositionPath(currentPosition);
++                // Weft start - tape - most paths are the position of now: nothing is made for them, neither here nor for the packet
++                final int weftTicks = this.weft$steps != null ? this.weft$steps.weft$take() : this.interpolationTracker == InterpolationTracker.NO_OP ? 0 : -1; // of the only step, 0 if there is none, -1 if it is a longer path
++                final int weftStep = weftTicks > 0 ? weft.net.Tape.step(weftTicks, this.entity.needsSync) : 0; // as getPositionPath makes it
++                int weftPacket = -1;
++                long weftX = 0L;
++                long weftY = 0L;
++                long weftZ = 0L;
++                if (weftTicks >= 0) { // createMovePacket
++                    final boolean isArrow = this.entity instanceof AbstractArrow;
++                    final boolean sendsRotation = isArrow || shouldSendRotation;
++                    if (this.entity.getRequiresPrecisePosition() || this.teleportDelay > 400 || this.wasRiding || this.wasOnGround != this.entity.onGround()) {
++                        this.wasOnGround = this.entity.onGround();
++                        this.teleportDelay = 0;
++                        weftPacket = weft.net.Tape.SYNC;
++                    } else if (isArrow || this.tickCount % 60 == 0 || this.weft$hasMoved(currentPosition)) {
++                        weftX = this.positionCodec.encodeX(currentPosition);
++                        weftY = this.positionCodec.encodeY(currentPosition);
++                        weftZ = this.positionCodec.encodeZ(currentPosition);
++                        if (VecDeltaCodec.isDeltaTooBig(weftX, weftY, weftZ)
++                            || this.entity instanceof ItemEntity && this.isFullPrecisionEncodingRequired(currentPosition, new VecDelta.Linear((short)weftX, (short)weftY, (short)weftZ))) {
++                            weftPacket = weft.net.Tape.SYNC;
++                        } else {
++                            weftPacket = sendsRotation ? weft.net.Tape.POS_ROT : weft.net.Tape.POS;
++                        }
++                    } else if (sendsRotation) {
++                        weftPacket = weft.net.Tape.ROT;
++                    }
++                }
++                PositionPath position = weftTicks >= 0 ? null : this.interpolationTracker.getPositionPath(currentPosition);
++                // Weft end - tape
+                 this.interpolationTracker.clear();
+                 MovementPacket<ClientGamePacketListener> packet;
+-                if (this.entity instanceof AbstractArrow) {
++                if (weftTicks >= 0) { // Weft - tape
++                    packet = null; // Weft - tape
++                } else if (this.entity instanceof AbstractArrow) { // Weft - tape
+                     packet = this.createMovePacket(position, yRotn, xRotn, true, true);
+                 } else {
+                     // Paper start - reduce allocation of Vec3 here
+@@ -203,12 +_,35 @@
+                                     )
+                                 );
+                         } else {
+-                            this.synchronizer.sendToTrackingPlayers(new ClientboundSetEntityMotionPacket(this.entity.getId(), this.lastSentMovement));
++                            this.weft$motion(this.lastSentMovement); // Weft - tape
+                         }
+                     }
+                 }
+ 
+-                if (packet != null) {
++                // Weft start - tape
++                if (weftPacket >= 0) {
++                    if (weftPacket == weft.net.Tape.SYNC) {
++                        if (this.weft$tracker == null || !this.weft$tracker.weft$sync(this.entity, weftStep)) this.synchronizer.sendToTrackingPlayers(ClientboundEntityPositionSyncPacket.of(this.entity, weft$path(currentPosition, weftStep)));
++                        else if (weft.Weft.VERIFY) weft.net.Tape.here().verifyLast(ClientboundEntityPositionSyncPacket.of(this.entity, weft$path(currentPosition, weftStep)), this.trackedPlayers);
++                    } else {
++                        this.weft$move(weftPacket, (short)weftX, (short)weftY, (short)weftZ, weftStep, yRotn, xRotn, this.entity.onGround());
++                    }
++                    this.sendDirtyEntityData();
++                    if (weftPacket != weft.net.Tape.ROT) {
++                        this.positionCodec.setBase(currentPosition);
++                    }
++
++                    if (weftPacket != weft.net.Tape.POS) {
++                        this.lastSentYRot = yRotn;
++                        this.lastSentXRot = xRotn;
++                    }
++
++                    if (weftPacket == weft.net.Tape.SYNC) {
++                        this.lastSentYHeadRot = Mth.packDegrees(this.entity.getYHeadRot());
++                    }
++                } else
++                // Weft end - tape
++                if (packet != null) { // Weft - tape - only a path with more steps
+                     this.synchronizer.sendToTrackingPlayers(packet);
+                     this.sendDirtyEntityData();
+                     if (packet.hasPosition()) {
+@@ -232,7 +_,7 @@
+ 
+             byte yHeadRot = Mth.packDegrees(this.entity.getYHeadRot());
+             if (Math.abs(yHeadRot - this.lastSentYHeadRot) >= 1) {
+-                this.synchronizer.sendToTrackingPlayers(new ClientboundRotateHeadPacket(this.entity, yHeadRot));
++                this.weft$move(weft.net.Tape.HEAD_ROT, 0, 0, 0, 0, yHeadRot, (byte)0, false); // Weft - tape
+                 this.lastSentYHeadRot = yHeadRot;
+             }
+ 
+@@ -261,9 +_,78 @@
+             }
+             // CraftBukkit end
+             this.entity.syncVelocity = false;
+-            this.synchronizer.sendToTrackingPlayersAndSelf(new ClientboundSetEntityMotionPacket(this.entity));
+-        }
+-    }
++            this.weft$toTrackingPlayersAndSelf(new ClientboundSetEntityMotionPacket(this.entity)); // Weft - tape
++        }
++    }
++
++    // Weft start - tape
++    /** As sendChanges sees it, without an object. */
++    private boolean weft$hasMoved(final Vec3 position) {
++        final Vec3 base = this.positionCodec.base;
++        final double dx = position.x - base.x;
++        final double dy = position.y - base.y;
++        final double dz = position.z - base.z;
++        return (dx * dx + dy * dy + dz * dz) >= 7.62939453125E-6D;
++    }
++
++    /**
++     * Sends the packet to the viewers. For the tracker's own entities no object is made of it, only its bytes.
++     *
++     * @param step the one step in it, see Tape.step, or 0 if it has none
++     */
++    private void weft$move(final int kind, final int x, final int y, final int z, final int step, final byte yRot, final byte xRot, final boolean onGround) {
++        final boolean written = this.weft$tracker != null && this.weft$tracker.weft$move(kind, x, y, z, step, yRot, xRot, onGround);
++        if (written && !weft.Weft.VERIFY) {
++            return;
++        }
++        final int id = this.entity.getId();
++        final Packet<ClientGamePacketListener> packet = switch (kind) {
++            case weft.net.Tape.POS -> new ClientboundMoveEntityPacket.Pos(id, weft$delta(x, y, z, step), onGround);
++            case weft.net.Tape.ROT -> new ClientboundMoveEntityPacket.Rot(id, yRot, xRot, onGround);
++            case weft.net.Tape.POS_ROT -> new ClientboundMoveEntityPacket.PosRot(id, weft$delta(x, y, z, step), yRot, xRot, onGround);
++            case weft.net.Tape.HEAD_ROT -> new ClientboundRotateHeadPacket(this.entity, yRot);
++            default -> throw new IllegalArgumentException();
++        };
++        if (written) {
++            weft.net.Tape.here().verifyLast(packet, this.trackedPlayers);
++        } else {
++            this.synchronizer.sendToTrackingPlayers(packet);
++        }
++    }
++
++    private static VecDelta weft$delta(final int x, final int y, final int z, final int step) {
++        return step == 0 ? new VecDelta.Linear((short)x, (short)y, (short)z) : new VecDelta.Stepped(List.of(new VecDelta.Stepped.DeltaStep((short)x, (short)y, (short)z, step >> 1)), (step & 1) != 0);
++    }
++
++    private static PositionPath weft$path(final Vec3 position, final int step) {
++        return step == 0 ? PositionPath.of(position) : PositionPath.stepped(List.of(new net.minecraft.world.entity.PositionStep(position, step >> 1)), (step & 1) != 0);
++    }
++
++    private void weft$motion(final Vec3 movement) {
++        final boolean written = this.weft$tracker != null && this.weft$tracker.weft$motion(movement);
++        if (written && !weft.Weft.VERIFY) {
++            return;
++        }
++        final ClientboundSetEntityMotionPacket packet = new ClientboundSetEntityMotionPacket(this.entity.getId(), movement);
++        if (written) {
++            weft.net.Tape.here().verifyLast(packet, this.trackedPlayers);
++        } else {
++            this.synchronizer.sendToTrackingPlayers(packet);
++        }
++    }
++
++    /** What the synchronizer does. If it is the tracker, the packet to the player himself goes on the tape as well. */
++    private void weft$toTrackingPlayersAndSelf(final Packet<? super ClientGamePacketListener> packet) {
++        if (this.weft$tracker != this.synchronizer || !this.weft$tracker.weft$isPlain()) {
++            this.synchronizer.sendToTrackingPlayersAndSelf(packet);
++            return;
++        }
++        this.synchronizer.sendToTrackingPlayers(packet);
++        if (this.entity instanceof ServerPlayer player && !weft.net.Tape.toItself(this.level.getChunkSource().chunkMap.weft$numbers, packet, player)) {
++            player.connection.send(packet);
++        }
++    }
++    // Weft end - tape
+ 
+     private @Nullable MovementPacket<ClientGamePacketListener> createMovePacket(
+         final PositionPath position, final byte yRotn, final byte xRotn, final boolean shouldSendPosition, final boolean shouldSendRotation
+@@ -343,6 +_,7 @@
+ 
+     // Paper start - Sync entity tracker on teleport
+     public void onTeleport() {
++        if (this.weft$tracker != null) this.weft$tracker.weft$catchUp(this); // Weft - skip idle entities - it counts anew from here
+         final Vec3 position = this.entity.trackingPosition();
+         this.interpolationTracker.clear();
+         this.synchronizer.sendToTrackingPlayers(ClientboundEntityPositionSyncPacket.of(this.entity, PositionPath.of(position)));
+@@ -365,10 +_,62 @@
+         player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
+     }
+ 
+-    public void addPairing(final ServerPlayer player) {
+-        List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
+-        this.sendPairingData(player, packets::add);
+-        player.connection.send(new ClientboundBundlePacket(packets));
++    // Weft start - tape
++    /** {@link #addPairing} for several players at once. */
++    public void weft$addPairing(final List<ServerPlayer> newPlayers, final weft.net.PlayerNumbers numbers) {
++        if (newPlayers.size() > 1 && this.weft$isShownElsewhere()) { // the first of them makes it send the new place to everybody who sees it by then, and the others come after him
++            for (int i = 1; i < newPlayers.size(); ++i) this.trackedPlayers.remove(newPlayers.get(i).connection);
++            this.onTeleport();
++            for (int i = 1; i < newPlayers.size(); ++i) this.trackedPlayers.add(newPlayers.get(i).connection);
++        }
++        // A plugin that sees the packet objects may give every player something else, so such a player needs his own.
++        final List<ServerPlayer> players = new ArrayList<>(newPlayers.size());
++        for (final ServerPlayer player : newPlayers) {
++            if (weft.net.TapeConnection.takesBytes(player.connection.connection)) {
++                players.add(player);
++            } else {
++                this.addPairing(player);
++            }
++        }
++        if (!players.isEmpty()) {
++            final List<Packet<? super ClientGamePacketListener>> list = new ArrayList<>();
++            this.sendPairingData(players.get(0), list::add); // the same for all of them, nobody sees himself
++            final ClientboundBundlePacket packet = new ClientboundBundlePacket(list);
++            if (players.size() == 1) { // past the listeners of ProtocolLib if they do nothing with it
++                final ServerPlayer player = players.get(0);
++                final weft.net.Audience audience = numbers.audience(players);
++                if (!weft.net.TapeStrip.show(this.weft$tracker, this.entity, numbers, players, packet)
++                    && !(weft.net.Tape.isQuiet(numbers, packet, this.entity, audience) && weft.net.Tape.here().broadcast(numbers, packet, audience, false, this.entity))) player.connection.send(packet);
++                this.weft$paired(player);
++                return;
++            }
++            if (weft.net.Tape.shares(numbers, packet, this.entity, players) && (weft.net.TapeStrip.show(this.weft$tracker, this.entity, numbers, players, packet) || weft.net.Tape.here().broadcast(numbers, packet, numbers.audience(players), true, this.entity))) { // Weft - quiet
++                for (final ServerPlayer player : players) {
++                    this.weft$paired(player);
++                }
++                return;
++            }
++        }
++        for (final ServerPlayer player : players) {
++            this.addPairing(player);
++        }
++    }
++
++    /** Whether a new viewer would get this player at a place in another chunk than the one where he is, see {@link #sendPairingData}. */
++    private boolean weft$isShownElsewhere() {
++        return this.entity instanceof ServerPlayer
++            && (net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().x()) != this.entity.chunkPosition().x()
++                || net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().z()) != this.entity.chunkPosition().z());
++    }
++
++    /** Whether the viewers hold the map of this frame. Then every one of them has to go through {@link #removePairing}. */
++    public boolean weft$showsMap() {
++        return this.viewedMapId != null;
++    }
++
++    /** What {@link #addPairing} does once the entity has been sent. */
++    private void weft$paired(final ServerPlayer player) {
++    // Weft end - tape
+         this.entity.startSeenByPlayer(player);
+         // Paper start - Rework map holder tracking - send the framed map right away instead of at the viewer's next map update
+         if (this.entity instanceof ItemFrame) {
+@@ -379,6 +_,21 @@
+         // Paper end - Rework map holder tracking
+     }
+ 
++    public void addPairing(final ServerPlayer player) {
++        // Weft start - chunk loaders ahead of the tick
++        if (weft.Weft.VERIFY && weft.kinds.LandAhead.SWITCH.enabled() && player.moonrise$getChunkLoader() != null) {
++            weft.Verify.check("kinds.land.order", !player.moonrise$getChunkLoader().weft$isUntold(this.entity.chunkPosition().pack()), () -> this.entity + " comes before its chunk to " + player.getScoreboardName());
++        }
++        // Weft end - chunk loaders ahead of the tick
++        List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
++        this.sendPairingData(player, packets::add);
++        // Weft start - several threads
++        final ClientboundBundlePacket packet = new ClientboundBundlePacket(packets);
++        if (!weft.net.TapeStrip.show(this.weft$tracker, this.entity, this.level.getChunkSource().chunkMap.weft$numbers, List.of(player), packet)) player.connection.send(packet);
++        // Weft end - several threads
++        this.weft$paired(player); // Weft - tape - also for those above who get bytes
++    }
++
+     // Paper start - Rework map holder tracking
+     // Players tracking a framed map are holders of that map until they stop tracking the frame or the frame's map changes
+     private void updateFrameMapViewers() {
+@@ -401,7 +_,9 @@
+         final MapItemSavedData data = mapId == null ? null : MapItem.getSavedData(mapId, this.level);
+         if (data != null) {
+             data.addFrameViewer(player, this.entity.getId());
++            weft.net.TrackerBatch.interrupt(); // Weft - one task per player for tracker packets; map renderers of plugins will run
+             final Packet<?> packet = data.getUpdatePacket(mapId, player);
++            this.level.getChunkSource().chunkMap.weft$view(this.entity).foreignCode(); // Weft - skip unchanged viewers; map renderers of plugins have run
+             if (packet != null) {
+                 player.connection.send(packet);
+             }
+@@ -427,11 +_,10 @@
+ 
+         // Paper start - Sync entity tracker on teleport - passengers are never sent a position, so spawn them where they are
+         if (this.entity.isPassenger()) {
++            if (this.weft$tracker != null) this.weft$tracker.weft$catchUp(this); // Weft - skip idle entities - it is not as it was when it was compared
+             this.positionCodec.setBase(this.entity.trackingPosition());
+             this.wasRiding = true;
+-        } else if (this.entity instanceof ServerPlayer
+-            && (net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().x()) != this.entity.chunkPosition().x()
+-                || net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().z()) != this.entity.chunkPosition().z())) {
++        } else if (this.weft$isShownElsewhere()) { // Weft - tape - a method of its own
+             this.onTeleport(); // the client always ticks players, so one spawned in a chunk it has not loaded would drag its riders (real or plugin-sent) there
+         }
+         // Paper end - Sync entity tracker on teleport
+@@ -507,7 +_,7 @@
+         List<SynchedEntityData.DataValue<?>> packedValues = entityData.packDirty();
+         if (packedValues != null) {
+             this.trackedDataValues = entityData.getNonDefaultValues();
+-            this.synchronizer.sendToTrackingPlayersAndSelf(new ClientboundSetEntityDataPacket(this.entity.getId(), packedValues));
++            this.weft$toTrackingPlayersAndSelf(new ClientboundSetEntityDataPacket(this.entity.getId(), packedValues)); // Weft - tape
+         }
+ 
+         if (this.entity instanceof LivingEntity livingEntity) {
+@@ -518,7 +_,7 @@
+                     serverPlayer.getBukkitEntity().injectScaledMaxHealth(attributes, false);
+                 }
+                 // CraftBukkit end
+-                this.synchronizer.sendToTrackingPlayersAndSelf(new ClientboundUpdateAttributesPacket(this.entity.getId(), attributes));
++                this.weft$toTrackingPlayersAndSelf(new ClientboundUpdateAttributesPacket(this.entity.getId(), attributes)); // Weft - tape
+             }
+ 
+             attributes.clear();

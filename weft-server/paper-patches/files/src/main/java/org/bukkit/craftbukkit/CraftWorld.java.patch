@@ -1,0 +1,522 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -196,6 +_,7 @@
+     @Override
+     public void setVoidDamageEnabled(final boolean enabled) {
+         this.voidDamageEnabled = enabled;
++        weft.entity.WorldGate.changed(); // Weft - world gate
+     }
+ 
+     @Override
+@@ -216,15 +_,30 @@
+     @Override
+     public void setVoidDamageMinBuildHeightOffset(double minBuildHeightOffset) {
+         this.voidDamageMinBuildHeightOffset = minBuildHeightOffset;
++        weft.entity.WorldGate.changed(); // Weft - world gate
+     }
+ 
+     @Override
+     public int getEntityCount() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         return this.world.getEntityCount();
+     }
+ 
+     @Override
+     public int getTileEntityCount() {
++        weft.lane.Api.level(this.world); // Weft - lane
++        // Weft start - block entity count
++        final int weftCount = weft.world.BlockEntityCount.of(this.world);
++        if (weftCount >= 0) {
++            return weftCount;
++        }
++        // Weft end - block entity count
++        return this.weft$tileEntityCount();
++    }
++
++    /** Paper's way. */
++    public int weft$tileEntityCount() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         // We don't use the full world block entity list, so we must iterate chunks
+         int size = 0;
+         for (ChunkHolder playerchunk : ca.spottedleaf.moonrise.common.PlatformHooks.get().getVisibleChunkHolders(this.world)) {
+@@ -239,6 +_,7 @@
+ 
+     @Override
+     public int getTickableTileEntityCount() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         return world.blockEntityTickers.size();
+     }
+ 
+@@ -249,6 +_,7 @@
+ 
+     @Override
+     public int getPlayerCount() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         return world.players().size();
+     }
+ 
+@@ -286,6 +_,7 @@
+ 
+     @Override
+     public boolean hasStructureAt(final io.papermc.paper.math.Position position, final Structure structure) {
++        weft.lane.Api.at(this.world, position); // Weft - lane
+         return this.world.structureManager().getStructureWithPieceAt(
+             position.blockX(),
+             position.blockY(),
+@@ -332,6 +_,7 @@
+     }
+ 
+     private boolean setSpawnLocation(int x, int y, int z, float yaw, float pitch) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         try {
+             Location previousLocation = this.getSpawnLocation();
+             this.world.serverLevelData.setSpawn(LevelData.RespawnData.of(this.world.dimension(), new BlockPos(x, y, z), yaw, pitch));
+@@ -365,6 +_,7 @@
+ 
+     @Override
+     public Chunk getChunkAt(int x, int z) {
++        weft.lane.Api.chunk(this.world, x, z); // Weft - lane
+         warnUnsafeChunk("getting a faraway chunk", x, z);
+         net.minecraft.world.level.chunk.LevelChunk chunk = (net.minecraft.world.level.chunk.LevelChunk) this.world.getChunk(x, z, ChunkStatus.FULL, true);
+         return new CraftChunk(chunk);
+@@ -373,6 +_,7 @@
+     @NotNull
+     @Override
+     public Chunk getChunkAt(int x, int z, boolean generate) {
++        weft.lane.Api.chunk(this.world, x, z); // Weft - lane
+         if (generate) {
+             return this.getChunkAt(x, z);
+         }
+@@ -389,6 +_,7 @@
+ 
+     @Override
+     public boolean isChunkLoaded(int x, int z) {
++        weft.player.FirstTick.bringChunk(this.world, x, z); // Weft - first tick of a player
+         return this.world.getChunkSource().isChunkLoaded(x, z);
+     }
+ 
+@@ -428,6 +_,7 @@
+ 
+     @Override
+     public Chunk[] getLoadedChunks() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         ServerChunkCache serverChunkCache = this.getHandle().getChunkSource();
+         ReferenceList<Chunk> chunks = new ReferenceList<>(new Chunk[serverChunkCache.fullChunks.size()]);
+ 
+@@ -461,6 +_,7 @@
+     }
+ 
+     private boolean unloadChunk0(int x, int z, boolean save) {
++        weft.lane.Api.chunk(this.world, x, z); // Weft - lane
+         org.spigotmc.AsyncCatcher.catchOp("chunk unload"); // Spigot
+         if (!this.isChunkLoaded(x, z)) {
+             return true;
+@@ -478,6 +_,7 @@
+ 
+     @Override
+     public boolean refreshChunk(int x, int z) {
++        weft.lane.Api.chunk(this.world, x, z); // Weft - lane
+         ChunkHolder playerChunk = this.world.getChunkSource().chunkMap.getVisibleChunkIfPresent(ChunkPos.pack(x, z));
+         if (playerChunk == null) return false;
+ 
+@@ -504,6 +_,7 @@
+ 
+     @Override
+     public Collection<Player> getPlayersSeeingChunk(int x, int z) {
++        weft.lane.Api.chunk(this.world, x, z); // Weft - lane
+         if (!this.isChunkLoaded(x, z)) {
+             return Collections.emptySet();
+         }
+@@ -527,6 +_,7 @@
+ 
+     @Override
+     public boolean loadChunk(int x, int z, boolean generate) {
++        weft.lane.Api.chunk(this.world, x, z); // Weft - lane
+         org.spigotmc.AsyncCatcher.catchOp("chunk load"); // Spigot
+         warnUnsafeChunk("loading a faraway chunk", x, z); // Paper
+         ChunkAccess chunk = this.world.getChunkSource().getChunk(x, z, generate || isChunkGenerated(x, z) ? ChunkStatus.FULL : ChunkStatus.EMPTY, true); // Paper
+@@ -647,6 +_,7 @@
+ 
+     @Override
+     public org.bukkit.entity.Item dropItem(Location location, ItemStack item, Consumer<? super org.bukkit.entity.Item> function) {
++        weft.lane.Api.at(this.world, location); // Weft - lane
+         Preconditions.checkArgument(location != null, "Location cannot be null");
+         Preconditions.checkArgument(item != null, "ItemStack cannot be null");
+ 
+@@ -662,6 +_,7 @@
+ 
+     @Override
+     public org.bukkit.entity.Item dropItemNaturally(Location location, ItemStack item, Consumer<? super org.bukkit.entity.Item> function) {
++        weft.lane.Api.at(this.world, location); // Weft - lane
+         Preconditions.checkArgument(location != null, "Location cannot be null");
+         Preconditions.checkArgument(item != null, "ItemStack cannot be null");
+ 
+@@ -674,6 +_,7 @@
+ 
+     @Override
+     public <T extends AbstractArrow> T spawnArrow(Location location, Vector direction, float speed, float spread, Class<T> clazz) {
++        weft.lane.Api.at(this.world, location); // Weft - lane
+         Preconditions.checkArgument(location != null, "Location cannot be null");
+         Preconditions.checkArgument(direction != null, "Vector cannot be null");
+         Preconditions.checkArgument(clazz != null, "clazz Entity for the arrow cannot be null");
+@@ -707,6 +_,7 @@
+     }
+ 
+     private LightningStrike strikeLightning0(Location loc, boolean isVisual) {
++        weft.lane.Api.at(this.world, loc); // Weft - lane
+         Preconditions.checkArgument(loc != null, "Location cannot be null");
+ 
+         LightningBolt lightning = EntityTypes.LIGHTNING_BOLT.create(this.world, EntitySpawnReason.COMMAND);
+@@ -719,6 +_,7 @@
+     // Paper start - Add methods to find targets for lightning strikes
+     @Override
+     public Location findLightningRod(Location location) {
++        weft.lane.Api.around(this.world, location, 128.0); // Weft - lane
+         return this.world.findLightningRod(CraftLocation.toBlockPos(location))
+             .map(blockPos -> CraftLocation.toBukkit(blockPos, this.world)
+                 // get the actual rod pos
+@@ -728,6 +_,7 @@
+ 
+     @Override
+     public Location findLightningTarget(Location location) {
++        weft.lane.Api.around(this.world, location, 128.0); // Weft - lane
+         final BlockPos pos = this.world.findLightningTargetAround(CraftLocation.toBlockPos(location), true);
+         return pos == null ? null : CraftLocation.toBukkit(pos, this.world);
+     }
+@@ -740,6 +_,7 @@
+ 
+     @Override
+     public boolean generateTree(Location loc, TreeType type, BlockChangeDelegate delegate) {
++        weft.lane.Api.at(this.world, loc); // Weft - lane
+         this.world.captureTreeGeneration = true;
+         this.world.captureBlockStates = true;
+         List<org.bukkit.craftbukkit.block.CraftBlockState> capturedBlockStates;
+@@ -829,7 +_,18 @@
+         this.setFullTime(PaperWorldClock.bukkitToMinecraftHolder(clock), time);
+     }
+ 
++    // Weft start - lane - the clocks belong to this world or, by a setting of Paper, to all of them together
++    private void weft$clockGate() {
++        if (io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
++            weft.lane.Api.everything();
++        } else {
++            weft.lane.Api.level(this.world);
++        }
++    }
++    // Weft end - lane
++
+     private void setFullTime(final Holder<net.minecraft.world.clock.WorldClock> clock, final long time) {
++        this.weft$clockGate(); // Weft - lane
+         Preconditions.checkArgument(time >= 0, "time cannot be negative, was %s", time);
+         final long currentClockTime = this.world.clockManager().getInstance(clock).totalTicks();
+         final ClockTimeSkipEvent event = CraftEventFactory.createTimeSkipEvent(this.world, clock, ClockTimeSkipEvent.SkipReason.CUSTOM, time - currentClockTime);
+@@ -850,6 +_,7 @@
+     @Override
+     public void setClockPaused(final WorldClock clock, final boolean paused) {
+         Preconditions.checkArgument(clock != null, "clock cannot be null");
++        this.weft$clockGate(); // Weft - lane
+         this.world.clockManager().setPaused(PaperWorldClock.bukkitToMinecraftHolder(clock), paused);
+     }
+ 
+@@ -863,6 +_,7 @@
+     public void setClockRate(final WorldClock clock, final float rate) {
+         Preconditions.checkArgument(clock != null, "clock cannot be null");
+         Preconditions.checkArgument(Float.isFinite(rate) && rate > 0.0F, "rate must be positive and finite, was %s", rate);
++        this.weft$clockGate(); // Weft - lane
+         this.world.clockManager().setRate(PaperWorldClock.bukkitToMinecraftHolder(clock), rate);
+     }
+ 
+@@ -883,6 +_,7 @@
+     }
+ 
+     private boolean createExplosion(double x, double y, double z, float power, boolean setFire, boolean breakBlocks, Entity source, Consumer<net.minecraft.world.level.ServerExplosion> configurator) {
++        weft.lane.Api.around(this.world, x, z, power * 2.0); // Weft - lane
+         // Paper end - expand explosion API
+         net.minecraft.world.level.Level.ExplosionInteraction explosionType;
+         if (!breakBlocks) {
+@@ -942,6 +_,7 @@
+ 
+     @Override
+     public int getHighestBlockYAt(int x, int z, org.bukkit.HeightMap heightMap) {
++        weft.lane.Api.at(this.world, x, z); // Weft - lane
+         warnUnsafeChunk("getting a faraway chunk", x >> 4, z >> 4); // Paper
+         // Transient load for this tick
+         return this.world.getChunk(x >> 4, z >> 4).getHeight(CraftHeightMap.toNMS(heightMap), x, z);
+@@ -956,6 +_,7 @@
+ 
+     @Override
+     public void setBiome(int x, int y, int z, Holder<net.minecraft.world.level.biome.Biome> biome) {
++        weft.lane.Api.at(this.world, x, z); // Weft - lane
+         BlockPos pos = new BlockPos(x, 0, z);
+         if (this.world.hasChunkAt(pos)) {
+             net.minecraft.world.level.chunk.LevelChunk chunk = this.world.getChunkAt(pos);
+@@ -985,11 +_,14 @@
+ 
+     @Override
+     public Iterable<net.minecraft.world.entity.Entity> getNMSEntities() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         return this.getHandle().getEntities().getAll();
+     }
+ 
+     @Override
+     public void addEntityWithPassengers(net.minecraft.world.entity.Entity entity, SpawnReason reason) {
++        weft.lane.Api.level(this.world); // Weft - lane
++        weft.player.FirstTick.bringChunk(this.world, entity.getBlockX() >> 4, entity.getBlockZ() >> 4); // Weft - first tick of a player
+         // Be more lenient than ServerLevel#tryAddFreshEntityWithPassengers and ignore already added entities instead of failing completely.
+         // This otherwise causes problems when an entity already added to the world is added as a passenger inside of the pre-spawn consumer.
+         entity.getSelfAndPassengers()
+@@ -1008,6 +_,7 @@
+ 
+     @Override
+     public Collection<Entity> getNearbyEntities(BoundingBox boundingBox, Predicate<? super Entity> filter) {
++        weft.lane.Api.box(this.world, boundingBox); // Weft - lane
+         org.spigotmc.AsyncCatcher.catchOp("getNearbyEntities"); // Spigot
+         Preconditions.checkArgument(boundingBox != null, "BoundingBox cannot be null");
+ 
+@@ -1073,6 +_,7 @@
+     }
+ 
+     public RayTraceResult rayTraceBlocks(io.papermc.paper.math.Position start, Vector direction, double maxDistance, FluidCollisionMode fluidCollisionMode, BlockCollisionMode blockCollisionMode, Predicate<? super Block> canCollide) {
++        weft.lane.Api.around(this.world, start, maxDistance); // Weft - lane
+         Preconditions.checkArgument(start != null, "Location start cannot be null");
+         Preconditions.checkArgument(!(start instanceof Location location) || this.equals(location.getWorld()), "Location start cannot be in a different world");
+         Preconditions.checkArgument(start.isFinite(), "Location start is not finite");
+@@ -1152,6 +_,7 @@
+ 
+     @Override
+     public List<Player> getPlayers() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         List<Player> list = new ArrayList<Player>(this.world.players().size());
+ 
+         for (net.minecraft.world.entity.player.Player human : this.world.players()) {
+@@ -1168,6 +_,7 @@
+     // Paper start - getEntity by UUID API
+     @Override
+     public Entity getEntity(UUID uuid) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         Preconditions.checkArgument(uuid != null, "UUID cannot be null");
+         net.minecraft.world.entity.Entity entity = world.getEntity(uuid);
+         return entity == null ? null : entity.getBukkitEntity();
+@@ -1176,6 +_,7 @@
+ 
+     @Override
+     public void save(boolean flush) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         org.spigotmc.AsyncCatcher.catchOp("world save"); // Spigot
+         this.server.checkSaveState();
+         boolean oldSave = this.world.noSave;
+@@ -1193,11 +_,13 @@
+ 
+     @Override
+     public void setAutoSave(boolean value) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.noSave = !value;
+     }
+ 
+     @Override
+     public void setDifficulty(Difficulty difficulty) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.getHandle().getServer().setDifficulty(this.getHandle(), CraftDifficulty.toMinecraft(difficulty), null, true);
+     }
+ 
+@@ -1227,6 +_,7 @@
+ 
+     @Override
+     public void setStorm(boolean hasStorm) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.getWeatherData().setRaining(hasStorm, WeatherChangeEvent.Cause.PLUGIN);
+         this.setWeatherDuration(0); // Reset weather duration (legacy behaviour)
+         this.setClearWeatherDuration(0); // Reset clear weather duration (reset "/weather clear" commands)
+@@ -1239,6 +_,7 @@
+ 
+     @Override
+     public void setWeatherDuration(int duration) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.getWeatherData().setRainTime(duration);
+     }
+ 
+@@ -1249,6 +_,7 @@
+ 
+     @Override
+     public void setThundering(boolean thundering) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.getWeatherData().setThundering(thundering, ThunderChangeEvent.Cause.PLUGIN);
+         this.setThunderDuration(0); // Reset weather duration (legacy behaviour)
+         this.setClearWeatherDuration(0); // Reset clear weather duration (reset "/weather clear" commands)
+@@ -1261,6 +_,7 @@
+ 
+     @Override
+     public void setThunderDuration(int duration) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.getWeatherData().setThunderTime(duration);
+     }
+ 
+@@ -1271,6 +_,7 @@
+ 
+     @Override
+     public void setClearWeatherDuration(int duration) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.getWeatherData().setClearWeatherTime(duration);
+     }
+ 
+@@ -1291,6 +_,7 @@
+ 
+     @Override
+     public void setPVP(boolean pvp) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.setGameRule(GameRules.PVP, pvp);
+     }
+ 
+@@ -1337,6 +_,7 @@
+ 
+     @Override
+     public FallingBlock spawnFallingBlock(Location location, org.bukkit.Material material, byte data) throws IllegalArgumentException {
++        weft.lane.Api.at(this.world, location); // Weft - lane
+         Preconditions.checkArgument(location != null, "Location cannot be null");
+         Preconditions.checkArgument(material != null, "Material cannot be null");
+         Preconditions.checkArgument(material.isBlock(), "Material.%s must be a block", material);
+@@ -1352,6 +_,7 @@
+ 
+     @Override
+     public FallingBlock spawnFallingBlock(Location location, BlockData data) throws IllegalArgumentException {
++        weft.lane.Api.at(this.world, location); // Weft - lane
+         Preconditions.checkArgument(location != null, "Location cannot be null");
+         Preconditions.checkArgument(data != null, "BlockData cannot be null");
+ 
+@@ -1371,11 +_,13 @@
+ 
+     @Override
+     public void setAllowMonsterSpawning(final boolean allowMonsters) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.getChunkSource().setSpawnSettings(allowMonsters);
+     }
+ 
+     @Override
+     public void setSpawnFlags(boolean allowMonsters, boolean allowAnimals) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.getChunkSource().setSpawnSettings(allowMonsters, allowAnimals);
+     }
+ 
+@@ -1523,11 +_,13 @@
+ 
+     @Override
+     public void setHardcore(boolean hardcore) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         this.world.serverLevelData.setHardcore(hardcore);
+     }
+ 
+     @Override
+     public void setTicksPerSpawns(SpawnCategory spawnCategory, int ticksPerCategorySpawn) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
+         Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);
+ 
+@@ -1712,6 +_,7 @@
+     @SuppressWarnings({"unchecked", "rawtypes"})
+     @Override
+     public boolean setGameRuleValue(String rule, String value) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         // No null values allowed
+         if (rule == null || value == null) return false;
+ 
+@@ -1757,6 +_,7 @@
+ 
+     @Override
+     public <T> boolean setGameRule(org.bukkit.@NotNull GameRule<T> rule, @NotNull T newValue) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         Preconditions.checkArgument(rule != null, "GameRule cannot be null");
+         Preconditions.checkArgument(newValue != null, "GameRule value cannot be null");
+ 
+@@ -1873,6 +_,7 @@
+     }
+ 
+     private StructureSearchResult locateNearestStructure(Location origin, List<Structure> structures, int radius, boolean findUnexplored) {
++        weft.lane.Api.around(this.world, origin, radius * 16.0); // Weft - lane
+         Pair<BlockPos, Holder<net.minecraft.world.level.levelgen.structure.Structure>> found = this.getHandle().getChunkSource().getGenerator().findNearestMapStructure(
+             this.getHandle(),
+             HolderSet.direct(CraftStructure::bukkitToMinecraftHolder, structures),
+@@ -1905,6 +_,7 @@
+ 
+     @Override
+     public void sendGameEvent(Entity sourceEntity, org.bukkit.GameEvent gameEvent, Vector position) {
++        weft.lane.Api.around(this.world, position.getX(), position.getZ(), 64.0); // Weft - lane
+         getHandle().gameEvent(sourceEntity != null ? ((CraftEntity) sourceEntity).getHandle(): null, net.minecraft.core.registries.BuiltInRegistries.GAME_EVENT.get(org.bukkit.craftbukkit.util.CraftNamespacedKey.toMinecraft(gameEvent.getKey())).orElseThrow(), org.bukkit.craftbukkit.util.CraftVector.toBlockPos(position));
+     }
+     // Paper end
+@@ -1930,6 +_,7 @@
+ 
+     @Override
+     public Location locateNearestPoi(@NotNull final Location origin, @NotNull final PoiType poiType, final int radius, final PoiType.@NotNull Occupancy occupancy) {
++        weft.lane.Api.around(this.world, origin, radius); // Weft - lane
+         Preconditions.checkArgument(origin != null, "Location cannot be null");
+         Preconditions.checkArgument(this.equals(origin.getWorld()), "The provided location must be in the same world");
+         Preconditions.checkArgument(poiType != null, "PoiType cannot be null");
+@@ -1947,6 +_,7 @@
+ 
+     @Override
+     public @NotNull List<PoiSearchResult> locateAllPoiInRange(@NotNull final Location origin, @NotNull final Predicate<PoiType> poiTypePredicate, final int radius, final PoiType.@NotNull Occupancy occupancy) {
++        weft.lane.Api.around(this.world, origin, radius); // Weft - lane
+         Preconditions.checkArgument(origin != null, "Location cannot be null");
+         Preconditions.checkArgument(origin.getWorld().equals(this), "The provided location must be in the same world");
+         Preconditions.checkArgument(poiTypePredicate != null, "The predicate filter must not be null");
+@@ -1964,6 +_,7 @@
+ 
+     @Override
+     public Raid locateNearestRaid(Location location, int radius) {
++        weft.lane.Api.around(this.world, location, radius); // Weft - lane
+         Preconditions.checkArgument(location != null, "Location cannot be null");
+         Preconditions.checkArgument(radius >= 0, "Radius value (%s) cannot be negative", radius);
+ 
+@@ -1975,6 +_,7 @@
+     // Paper start - more Raid API
+     @Override
+     public @Nullable Raid getRaid(final int id) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         final net.minecraft.world.entity.raid.@Nullable Raid nmsRaid = this.world.getRaids().get(id);
+         return nmsRaid != null ? new CraftRaid(nmsRaid, this.world) : null;
+     }
+@@ -1982,12 +_,14 @@
+ 
+     @Override
+     public List<Raid> getRaids() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         Raids persistentRaid = this.world.getRaids();
+         return persistentRaid.raidMap.values().stream().map(raid -> new CraftRaid(raid, this.world)).collect(Collectors.toList());
+     }
+ 
+     @Override
+     public DragonBattle getEnderDragonBattle() {
++        weft.lane.Api.level(this.world); // Weft - lane
+         return (this.getHandle().getDragonFight() == null) ? null : new CraftDragonBattle(this.getHandle().getDragonFight());
+     }
+ 
+@@ -2007,6 +_,7 @@
+     }
+ 
+     private List<GeneratedStructure> getStructures(int x, int z, Predicate<net.minecraft.world.level.levelgen.structure.Structure> predicate) {
++        weft.lane.Api.chunk(this.world, x, z); // Weft - lane
+         List<GeneratedStructure> structures = new ArrayList<>();
+         for (StructureStart start : this.getHandle().structureManager().startsForStructure(x, z, predicate)) {
+             structures.add(new CraftGeneratedStructure(start));
+@@ -2067,11 +_,13 @@
+ 
+     @Override
+     public void setViewDistance(final int viewDistance) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         FeatureHooks.setViewDistance(this.world, viewDistance); // Paper - chunk system
+     }
+ 
+     @Override
+     public void setSimulationDistance(final int simulationDistance) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         FeatureHooks.setSimulationDistance(this.world, simulationDistance); // Paper - chunk system
+     }
+ 
+@@ -2082,6 +_,7 @@
+ 
+     @Override
+     public void setSendViewDistance(final int viewDistance) {
++        weft.lane.Api.level(this.world); // Weft - lane
+         FeatureHooks.setSendViewDistance(this.world, viewDistance); // Paper - chunk system
+     }
+ 

@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/levelgen/placement/OffsetPlacement.java
++++ b/net/minecraft/world/level/levelgen/placement/OffsetPlacement.java
+@@ -55,6 +_,16 @@
+         output.accept(origin.offset(this.x.sample(random), this.y.sample(random), this.z.sample(random)));
+     }
+ 
++    // Weft start - feature positions without lists
++    @Override
++    public void weft$positions(final weft.worldgen.Positions positions, final int next, final BlockPos pos) {
++        final int x = pos.getX() + this.x.sample(positions.random);
++        final int y = pos.getY() + this.y.sample(positions.random);
++        final int z = pos.getZ() + this.z.sample(positions.random);
++        positions.next(next, new BlockPos(x, y, z));
++    }
++    // Weft end - feature positions without lists
++
+     @Override
+     public InclusiveRange<Integer> modifyXzDomain(final InclusiveRange<Integer> inputDomain) {
+         int minOffset = Math.min(this.x.minInclusive(), this.z.minInclusive());

@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/level/pathfinder/PathTypeCache.java
++++ b/net/minecraft/world/level/pathfinder/PathTypeCache.java
+@@ -11,6 +_,17 @@
+     private final long[] positions = new long[4096];
+     private final PathType[] pathTypes = new PathType[4096];
+ 
++    // Weft start - path search
++    /** For weft.path: it does what getOrCompute does. */
++    public final long[] weft$positions() {
++        return this.positions;
++    }
++
++    public final PathType[] weft$types() {
++        return this.pathTypes;
++    }
++    // Weft end - path search
++
+     public PathType getOrCompute(final BlockGetter level, final BlockPos pos) {
+         long key = pos.asLong();
+         int index = index(key);

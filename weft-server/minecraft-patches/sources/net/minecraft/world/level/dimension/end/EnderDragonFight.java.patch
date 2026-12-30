@@ -1,0 +1,17 @@
+--- a/net/minecraft/world/level/dimension/end/EnderDragonFight.java
++++ b/net/minecraft/world/level/dimension/end/EnderDragonFight.java
+@@ -559,6 +_,14 @@
+         return this.hasPreviouslyKilledDragon;
+     }
+ 
++    // Weft start - areas
++    /** Whether {@link #tryRespawn(BlockPos)} may do more than to say no. */
++    public boolean weft$isNearPortal(final BlockPos pos) {
++        final BlockPos portal = this.exitPortalLocation;
++        return portal == null || Math.abs(pos.getX() - portal.getX()) <= 4 && Math.abs(pos.getZ() - portal.getZ()) <= 4;
++    }
++    // Weft end - areas
++
+     public boolean tryRespawn() { // CraftBukkit - return boolean
+         // Paper start - Perf: Do crystal-portal proximity check before entity lookup
+         return this.tryRespawn(null);

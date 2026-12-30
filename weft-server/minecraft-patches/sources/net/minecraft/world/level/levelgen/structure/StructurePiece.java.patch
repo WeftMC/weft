@@ -1,0 +1,25 @@
+--- a/net/minecraft/world/level/levelgen/structure/StructurePiece.java
++++ b/net/minecraft/world/level/levelgen/structure/StructurePiece.java
+@@ -313,8 +_,9 @@
+         final int z1,
+         final boolean skipAir,
+         final RandomSource random,
+-        final StructurePiece.BlockSelector selector
++        StructurePiece.BlockSelector selector
+     ) {
++        selector = selector.weft$forBox(); // Weft - one selector per box
+         for (int y = y0; y <= y1; y++) {
+             for (int x = x0; x <= x1; x++) {
+                 for (int z = z0; z <= z1; z++) {
+@@ -634,5 +_,11 @@
+         public BlockState getNext() {
+             return this.next;
+         }
++
++        // Weft start - one selector per box: the game has one for all pieces, which remembers the next block, and features run on several threads
++        protected StructurePiece.BlockSelector weft$forBox() {
++            return this;
++        }
++        // Weft end - one selector per box
+     }
+ }

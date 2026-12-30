@@ -1,0 +1,42 @@
+--- a/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
++++ b/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
+@@ -39,6 +_,7 @@
+ 
+     public Optional<LivingEntity> findClosest(final Predicate<LivingEntity> filter) {
+         for (LivingEntity nearbyEntity : this.nearbyEntities) {
++            weft.area.Gate.looksAt(nearbyEntity); // Weft - areas
+             if (filter.test(nearbyEntity) && this.lineOfSightTest.test(nearbyEntity)) {
+                 return Optional.of(nearbyEntity);
+             }
+@@ -48,19 +_,27 @@
+     }
+ 
+     public Iterable<LivingEntity> findAll(final Predicate<LivingEntity> filter) {
+-        return Iterables.filter(this.nearbyEntities, entity -> filter.test(entity) && this.lineOfSightTest.test(entity));
+-    }
++        return Iterables.filter(this.nearbyEntities, entity -> weft.area.Gate.looksAt(entity) && filter.test(entity) && this.lineOfSightTest.test(entity));
++    }
++
++    // Weft start - areas
++    /** The same for a class, which says nothing about where somebody is. */
++    public Iterable<LivingEntity> weft$findAll(Class<?> type) {
++        return Iterables.filter(this.nearbyEntities, target -> type.isInstance(target) && weft.area.Gate.looksAt(target) && this.lineOfSightTest.test(target));
++    }
++    // Weft end - areas
+ 
+     public Stream<LivingEntity> find(final Predicate<LivingEntity> filter) {
+-        return this.nearbyEntities.stream().filter(entity -> filter.test(entity) && this.lineOfSightTest.test(entity));
++        return this.nearbyEntities.stream().filter(entity -> weft.area.Gate.looksAt(entity) && filter.test(entity) && this.lineOfSightTest.test(entity));
+     }
+ 
+     public boolean contains(final LivingEntity targetEntity) {
+-        return this.nearbyEntities.contains(targetEntity) && this.lineOfSightTest.test(targetEntity);
++        return this.nearbyEntities.contains(targetEntity) && weft.area.Gate.looksAt(targetEntity) && this.lineOfSightTest.test(targetEntity);
+     }
+ 
+     public boolean contains(final Predicate<LivingEntity> filter) {
+         for (LivingEntity nearbyEntity : this.nearbyEntities) {
++            weft.area.Gate.looksAt(nearbyEntity); // Weft - areas
+             if (filter.test(nearbyEntity) && this.lineOfSightTest.test(nearbyEntity)) {
+                 return true;
+             }

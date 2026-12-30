@@ -1,0 +1,49 @@
+--- a/net/minecraft/world/level/block/RedstoneTorchBlock.java
++++ b/net/minecraft/world/level/block/RedstoneTorchBlock.java
+@@ -62,8 +_,8 @@
+     protected void tick(final BlockState state, final ServerLevel level, final BlockPos pos, final RandomSource random) {
+         boolean neighborSignal = this.hasNeighborSignal(level, pos, state);
+         // Paper start - Faster redstone torch rapid clock removal
+-        java.util.ArrayDeque<RedstoneTorchBlock.Toggle> toggles = level.redstoneUpdateInfos;
+-        if (toggles != null) {
++        java.util.ArrayDeque<RedstoneTorchBlock.Toggle> toggles = level.weft$redstoneToggles.near(pos); // Weft - state
++        synchronized (toggles) { // Weft - state
+             RedstoneTorchBlock.Toggle curr;
+             while ((curr = toggles.peek()) != null && level.getGameTime() - curr.when > 60L) {
+                 toggles.poll();
+@@ -140,10 +_,8 @@
+ 
+     private static boolean isToggledTooFrequently(final Level level, final BlockPos pos, final boolean add) {
+         // Paper start - Faster redstone torch rapid clock removal
+-        java.util.ArrayDeque<RedstoneTorchBlock.Toggle> toggles = level.redstoneUpdateInfos;
+-        if (toggles == null) {
+-            toggles = level.redstoneUpdateInfos = new java.util.ArrayDeque<>();
+-        }
++        java.util.ArrayDeque<RedstoneTorchBlock.Toggle> toggles = level.weft$redstoneToggles.near(pos); // Weft - state
++        synchronized (toggles) { // Weft - state
+         // Paper end - Faster redstone torch rapid clock removal
+         if (add) {
+             toggles.add(new RedstoneTorchBlock.Toggle(pos.immutable(), level.getGameTime()));
+@@ -160,11 +_,22 @@
+         }
+ 
+         return false;
++        } // Weft - state
+     }
+ 
+     protected @Nullable Orientation randomOrientation(final Level level, final BlockState state) {
+         return ExperimentalRedstoneUtils.initialOrientation(level, null, Direction.UP);
+     }
++
++    // Weft start - state
++    public static final class Toggles {
++        private final java.util.List<java.util.ArrayDeque<RedstoneTorchBlock.Toggle>> lists = java.util.stream.Stream.generate(java.util.ArrayDeque<RedstoneTorchBlock.Toggle>::new).limit(64).toList();
++
++        java.util.ArrayDeque<RedstoneTorchBlock.Toggle> near(final BlockPos pos) {
++            return this.lists.get(pos.getX() >> 7 & 7 | (pos.getZ() >> 7 & 7) << 3);
++        }
++    }
++    // Weft end - state
+ 
+     public static class Toggle {
+         private final BlockPos pos;

@@ -1,0 +1,12 @@
+--- a/net/minecraft/world/level/block/Blocks.java
++++ b/net/minecraft/world/level/block/Blocks.java
+@@ -5914,7 +_,8 @@
+                 }
+             }
+             // Make sure this stays as a method reference, else the synthetic lambda method makes this blow up
+-            statesToInit.parallelStream().forEach(BlockBehaviour.BlockStateBase::initCache);
++            statesToInit.parallelStream().forEach(BlockBehaviour.BlockStateBase::weft$initPaperCache); // Weft - block state flags - these ask predicates of Blocks, which only this thread can do now
++            statesToInit.forEach(BlockBehaviour.BlockStateBase::weft$initFlags); // Weft - block state flags
+             // Paper end - Perf: Optimize block state cache initialization
+         });
+     }

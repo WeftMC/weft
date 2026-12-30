@@ -1,0 +1,412 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
+@@ -6,8 +_,6 @@
+ import ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity;
+ import com.google.common.collect.ImmutableList;
+ import com.mojang.logging.LogUtils;
+-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
+-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+ import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.nbt.ListTag;
+ import net.minecraft.nbt.NbtUtils;
+@@ -33,7 +_,6 @@
+ import org.slf4j.Logger;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+-import java.util.Iterator;
+ import java.util.List;
+ import java.util.function.Predicate;
+ 
+@@ -49,13 +_,53 @@
+ 
+     private final EntityCollectionBySection allEntities;
+     private final EntityCollectionBySection hardCollidingEntities;
+-    private final Reference2ObjectOpenHashMap<Class<? extends Entity>, EntityCollectionBySection> entitiesByClass;
+-    private final Reference2ObjectOpenHashMap<EntityType<?>, EntityCollectionBySection> entitiesByType;
++    // Weft start - state
++    // Any tick thread may search here while the owner of the chunk changes the lists, see EntityLookup.weft$searchShared.
++    private final weft.state.SharedMap<Class<? extends Entity>, EntityCollectionBySection> entitiesByClass;
++    private final weft.state.SharedMap<EntityType<?>, EntityCollectionBySection> entitiesByType;
++    /** Odd while the lists change. */
++    private int weft$version;
++    private static final java.lang.invoke.VarHandle weft$VERSION = ca.spottedleaf.concurrentutil.util.ConcurrentUtil.getVarHandle(ChunkEntitySlices.class, "weft$version", int.class);
++
++    int weft$version() {
++        return (int)weft$VERSION.getOpaque(this);
++    }
++
++    /** Before the first change and after the last one, with the lock of the lookup. */
++    void weft$changes() {
++        weft$VERSION.setOpaque(this, this.weft$version + 1);
++    }
++
++    /** The list of a class that nobody has searched for here. */
++    private EntityCollectionBySection weft$addClass(final Class<? extends Entity> clazz) {
++        final Object lock = this.world == null ? this : ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevel)this.world).moonrise$getEntityLookup();
++        synchronized (lock) {
++            EntityCollectionBySection collection = this.entitiesByClass.get(clazz);
++            if (collection == null) {
++                this.entitiesByClass.put(clazz, collection = this.initClass(clazz));
++            }
++            return collection;
++        }
++    }
++    // Weft end - state
+     private final EntityList entities = new EntityList();
+ 
+     public FullChunkStatus status;
+     public final ChunkData chunkData;
+ 
++    // Weft start - region counts
++    /** Every entity of this chunk, the same members as all sections together. Do not change it. */
++    public EntityList weft$entities() {
++        return this.entities;
++    }
++
++    /** How many entities of this chunk a search for the class finds, if its box is large enough. For verification. */
++    int weft$count(final Class<? extends Entity> clazz) {
++        final EntityCollectionBySection collection = this.entitiesByClass.get(clazz);
++        return (collection != null ? collection : this.initClass(clazz)).count;
++    }
++    // Weft end - region counts
++
+     private boolean isTransient;
+ 
+     public boolean isTransient() {
+@@ -76,8 +_,8 @@
+ 
+         this.allEntities = new EntityCollectionBySection(this);
+         this.hardCollidingEntities = new EntityCollectionBySection(this);
+-        this.entitiesByClass = new Reference2ObjectOpenHashMap<>();
+-        this.entitiesByType = new Reference2ObjectOpenHashMap<>();
++        this.entitiesByClass = new weft.state.SharedMap<>();
++        this.entitiesByType = new weft.state.SharedMap<>();
+ 
+         this.status = status;
+         this.chunkData = chunkData;
+@@ -150,13 +_,40 @@
+         return !force && entitiesTag.isEmpty() ? null : ret;
+     }
+ 
++    // Weft start - areas
++    public int weft$size() {
++        return this.entities.size();
++    }
++
++    /** Who was here at the save of the unload. */
++    private Entity[] weft$saved;
++
++    /** Who comes from the land of another area, or goes there, does not ask who saves here. */
++    private Entity[] weft$copy() {
++        final Object lock = this.world == null ? this : ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevel)this.world).moonrise$getEntityLookup();
++        synchronized (lock) {
++            return Arrays.copyOf(this.entities.getRawData(), this.entities.size());
++        }
++    }
++
++    /** The save of the unload: {@link #unload} takes these out of the world and nobody else. Who comes in between is not in the file, so he stays, and the chunk with him. */
++    public CompoundTag weft$saveLast() {
++        final Entity[] all = this.weft$copy();
++        this.weft$saved = weft.save.WholeSave.isOn() ? all : null;
++        return this.weft$save(all);
++    }
++
+     public CompoundTag save() {
+-        final int len = this.entities.size();
++        return this.weft$save(this.weft$copy());
++    }
++
++    private CompoundTag weft$save(final Entity[] rawData) {
++        final int len = rawData.length;
+         if (len == 0) {
+             return null;
+         }
+ 
+-        final Entity[] rawData = this.entities.getRawData();
++        // Weft end - areas
+         final List<Entity> collectedEntities = new ArrayList<>(len);
+         for (int i = 0; i < len; ++i) {
+             final Entity entity = rawData[i];
+@@ -174,8 +_,11 @@
+ 
+     // returns true if this chunk has transient entities remaining
+     public boolean unload() {
+-        final int len = this.entities.size();
+-        final Entity[] collectedEntities = Arrays.copyOf(this.entities.getRawData(), len);
++        // Weft start - areas
++        final Entity[] collectedEntities = this.weft$saved != null ? this.weft$saved : this.weft$copy();
++        final int len = collectedEntities.length;
++        this.weft$saved = null;
++        // Weft end - areas
+ 
+         for (int i = 0; i < len; ++i) {
+             final Entity entity = collectedEntities[i];
+@@ -226,19 +_,69 @@
+     }
+ 
+     private boolean preventStatusUpdates;
++    // Weft start - areas
++    /**
++     * While several areas or a team run: the turns that are in the middle of an update here. One of them can stand at a listener, and then another one may bring or take
++     * its own entity, and two areas can be at it at the same time when one has a guest in this chunk. In the way is only a turn that is inside of its own update, which is what
++     * Paper's flag means when there is one thread. Under the lock of the list, which is made by the first one.
++     */
++    private volatile java.util.ArrayList<weft.turn.Turn> weft$updating;
++
++    private static weft.turn.Turn weft$turn() {
++        final weft.area.Here here = weft.area.Here.orNull();
++        return here == null ? null : here.turn;
++    }
++
++    private synchronized java.util.ArrayList<weft.turn.Turn> weft$updating() {
++        if (this.weft$updating == null) {
++            this.weft$updating = new java.util.ArrayList<>(2);
++        }
++        return this.weft$updating;
++    }
++    // Weft end - areas
+     public boolean startPreventingStatusUpdates() {
++        // Weft start - areas
++        final weft.turn.Turn turn = weft.area.Areas.isAsking() ? weft$turn() : null;
++        if (turn != null) {
++            if (this.isPreventingStatusUpdates()) {
++                return true;
++            }
++            final java.util.ArrayList<weft.turn.Turn> updating = this.weft$updating();
++            synchronized (updating) {
++                updating.add(turn);
++            }
++            return false;
++        }
++        // Weft end - areas
+         final boolean ret = this.preventStatusUpdates;
+         this.preventStatusUpdates = true;
+         return ret;
+     }
+ 
+     public boolean isPreventingStatusUpdates() {
++        // Weft start - areas
++        final java.util.ArrayList<weft.turn.Turn> updating = this.weft$updating;
++        if (updating != null) {
++            synchronized (updating) {
++                if (!updating.isEmpty() && updating.contains(weft$turn())) return true;
++            }
++        }
++        // Weft end - areas
+         return this.preventStatusUpdates;
+     }
+ 
+     public void stopPreventingStatusUpdates(final boolean prev) {
++        // Weft start - areas
++        final java.util.ArrayList<weft.turn.Turn> updating = this.weft$updating;
++        if (updating != null) {
++            synchronized (updating) {
++                if (updating.remove(weft$turn())) return;
++            }
++        }
++        // Weft end - areas
+         this.preventStatusUpdates = prev;
+     }
++    // Weft end - areas
+ 
+     public void updateStatus(final FullChunkStatus status, final EntityLookup lookup) {
+         this.status = status;
+@@ -248,6 +_,7 @@
+         for (int i = 0, size = this.entities.size(); i < size; ++i) {
+             final Entity entity = entities[i];
+ 
++            weft.area.Gate.changesLists(entity); // Weft - areas - before its status is written, and also if it stays as visible as it was: entityStatusChange asks only if that changes
+             final Visibility oldVisibility = EntityLookup.getEntityStatus(entity);
+             ((ChunkSystemEntity)entity).moonrise$setChunkStatus(status);
+             final Visibility newVisibility = EntityLookup.getEntityStatus(entity);
+@@ -260,6 +_,7 @@
+         if (!this.entities.add(entity)) {
+             return false;
+         }
++        if (weft.engine.HopperPrecheck.FEATURE.enabled()) weft.engine.HopperPrecheck.appeared(); // Weft - hopper precheck
+         ((ChunkSystemEntity)entity).moonrise$setChunkStatus(this.status);
+         ((ChunkSystemEntity)entity).moonrise$setChunkData(this.chunkData);
+         final int sectionIndex = chunkSection - this.minSection;
+@@ -270,14 +_,14 @@
+             this.hardCollidingEntities.addEntity(entity, sectionIndex);
+         }
+ 
+-        for (final Iterator<Reference2ObjectMap.Entry<Class<? extends Entity>, EntityCollectionBySection>> iterator =
+-             this.entitiesByClass.reference2ObjectEntrySet().fastIterator(); iterator.hasNext();) {
+-            final Reference2ObjectMap.Entry<Class<? extends Entity>, EntityCollectionBySection> entry = iterator.next();
+-
+-            if (entry.getKey().isInstance(entity)) {
+-                entry.getValue().addEntity(entity, sectionIndex);
++        // Weft start - state
++        final Object[] classes = this.entitiesByClass.raw();
++        for (int i = 0; i < classes.length; i += 2) {
++            if (classes[i] != null && ((Class<?>)classes[i]).isInstance(entity)) {
++                ((EntityCollectionBySection)classes[i + 1]).addEntity(entity, sectionIndex);
+             }
+         }
++        // Weft end - state
+ 
+         EntityCollectionBySection byType = this.entitiesByType.get(entity.getType());
+         if (byType != null) {
+@@ -291,11 +_,21 @@
+     }
+ 
+     public boolean removeEntity(final Entity entity, final int chunkSection) {
+-        if (!this.entities.remove(entity)) {
++        // Weft start - state
++        if (!this.weft$takeOut(entity, chunkSection)) {
+             return false;
+         }
+         ((ChunkSystemEntity)entity).moonrise$setChunkStatus(null);
+         ((ChunkSystemEntity)entity).moonrise$setChunkData(null);
++        return true;
++    }
++
++    /** The entity goes to another chunk and keeps its status until it is there: somebody could ask for it by its id. */
++    boolean weft$takeOut(final Entity entity, final int chunkSection) {
++        if (!this.entities.remove(entity)) {
++            return false;
++        }
++        // Weft end - state
+         final int sectionIndex = chunkSection - this.minSection;
+ 
+         this.allEntities.removeEntity(entity, sectionIndex);
+@@ -304,14 +_,14 @@
+             this.hardCollidingEntities.removeEntity(entity, sectionIndex);
+         }
+ 
+-        for (final Iterator<Reference2ObjectMap.Entry<Class<? extends Entity>, EntityCollectionBySection>> iterator =
+-             this.entitiesByClass.reference2ObjectEntrySet().fastIterator(); iterator.hasNext();) {
+-            final Reference2ObjectMap.Entry<Class<? extends Entity>, EntityCollectionBySection> entry = iterator.next();
+-
+-            if (entry.getKey().isInstance(entity)) {
+-                entry.getValue().removeEntity(entity, sectionIndex);
++        // Weft start - state
++        final Object[] classes = this.entitiesByClass.raw();
++        for (int i = 0; i < classes.length; i += 2) {
++            if (classes[i] != null && ((Class<?>)classes[i]).isInstance(entity)) {
++                ((EntityCollectionBySection)classes[i + 1]).removeEntity(entity, sectionIndex);
+             }
+         }
++        // Weft end - state
+ 
+         final EntityCollectionBySection byType = this.entitiesByType.get(entity.getType());
+         byType.removeEntity(entity, sectionIndex);
+@@ -323,6 +_,26 @@
+         this.hardCollidingEntities.getEntities(except, box, into, predicate);
+     }
+ 
++    // Weft start - Skript
++    /** The players here in the order of a search among all entities, and the section of each. */
++    public final void weft$players(final List<net.minecraft.world.entity.player.Player> into, final it.unimi.dsi.fastutil.ints.IntArrayList sections) {
++        final BasicEntityList<Entity>[] all = this.allEntities.entitiesBySection;
++        for (int section = 0; section < all.length; ++section) {
++            final BasicEntityList<Entity> list = all[section];
++            if (list == null) {
++                continue;
++            }
++            final Entity[] storage = list.storage; // another thread can put a new one there meanwhile, the size comes before it
++            for (int i = 0, len = Math.min(storage.length, list.size()); i < len; ++i) {
++                if (storage[i] instanceof final net.minecraft.world.entity.player.Player player) {
++                    into.add(player);
++                    sections.add(section + this.minSection);
++                }
++            }
++        }
++    }
++    // Weft end - Skript
++
+     public void getEntities(final Entity except, final AABB box, final List<Entity> into, final Predicate<? super Entity> predicate) {
+         this.allEntities.getEntities(except, box, into, predicate);
+     }
+@@ -381,8 +_,13 @@
+         EntityCollectionBySection collection = this.entitiesByClass.get(clazz);
+         if (collection != null) {
+             collection.getEntities(except, box, (List)into, (Predicate)predicate);
++        // Weft start - engine - others read the map during a parallel loop. The class list has the order of the full list
++        } else if (weft.engine.WeftEngine.inLoop()) {
++            this.allEntities.getEntities(except, box, (List)into, weft$instances(clazz, predicate));
++        // Weft end - engine
+         } else {
+-            this.entitiesByClass.put(clazz, collection = this.initClass(clazz));
++            weft.area.Gate.outside(weft.area.Cause.INDEX); // Weft - areas - others read the map
++            collection = this.weft$addClass(clazz); // Weft - state
+             collection.getEntities(except, box, (List)into, (Predicate)predicate);
+         }
+     }
+@@ -392,11 +_,46 @@
+         EntityCollectionBySection collection = this.entitiesByClass.get(clazz);
+         if (collection != null) {
+             return collection.getEntitiesLimited(except, box, (List)into, (Predicate)predicate, maxCount);
++        // Weft start - engine
++        } else if (weft.engine.WeftEngine.inLoop()) {
++            return this.allEntities.getEntitiesLimited(except, box, (List)into, weft$instances(clazz, predicate), maxCount);
++        // Weft end - engine
+         } else {
+-            this.entitiesByClass.put(clazz, collection = this.initClass(clazz));
++            weft.area.Gate.outside(weft.area.Cause.INDEX); // Weft - areas - others read the map
++            collection = this.weft$addClass(clazz); // Weft - state
+             return collection.getEntitiesLimited(except, box, (List)into, (Predicate)predicate, maxCount);
+         }
+     }
++
++    // Weft start - hopper precheck
++    /** False only if a search for this class finds nothing in these chunk sections. Never creates the list of the class. */
++    public boolean weft$mayContain(final Class<?> clazz, final int minSectionY, final int maxSectionY) {
++        if (!this.status.isOrAfter(FullChunkStatus.FULL)) {
++            return false; // EntityLookup skips it
++        }
++        final EntityCollectionBySection collection = this.entitiesByClass.get((Class<? extends Entity>)clazz);
++        final BasicEntityList<Entity>[] sections = (collection != null ? collection : this.allEntities).entitiesBySection;
++        for (int section = Math.clamp(minSectionY, this.minSection, this.maxSection); section <= Math.clamp(maxSectionY, this.minSection, this.maxSection); ++section) {
++            final BasicEntityList<Entity> list = sections[section - this.minSection];
++            if (list == null) {
++                continue;
++            }
++            final Entity[] storage = list.storage; // another thread can put a new one there meanwhile, the size comes before it
++            for (int i = 0, len = Math.min(storage.length, list.size()); i < len; ++i) {
++                if (clazz.isInstance(storage[i])) {
++                    return true;
++                }
++            }
++        }
++        return false;
++    }
++    // Weft end - hopper precheck
++
++    // Weft start - engine
++    private static <T extends Entity> Predicate<Entity> weft$instances(final Class<? extends T> clazz, final Predicate<? super T> predicate) {
++        return entity -> clazz.isInstance(entity) && (predicate == null || predicate.test(clazz.cast(entity)));
++    }
++    // Weft end - engine
+ 
+     private static final class BasicEntityList<E extends Entity> {
+ 
+@@ -438,6 +_,16 @@
+             } else {
+                 this.storage[idx] = entity;
+             }
++            // Weft start - team - in the order of the turns that brought them here, whoever was faster
++            if (weft.team.Team.isRunning()) {
++                final E[] storage = this.storage;
++                int to = idx;
++                for (; to > 0 && storage[to - 1].weft$order > entity.weft$order; --to) {
++                    storage[to] = storage[to - 1];
++                }
++                storage[to] = entity;
++            }
++            // Weft end - team
+         }
+ 
+         public int indexOf(final E entity) {
+@@ -496,7 +_,9 @@
+             }
+ 
+             if (list == null) {
+-                this.entitiesBySection[sectionIndex] = list = new BasicEntityList<>();
++                list = new BasicEntityList<>();
++                java.lang.invoke.VarHandle.releaseFence(); // Weft - state - EntityLookup.weft$searchShared finds it without a lock, and must not see it before its array
++                this.entitiesBySection[sectionIndex] = list;
+             }
+ 
+             list.add(entity);

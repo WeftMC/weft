@@ -1,0 +1,137 @@
+--- a/net/minecraft/world/level/NaturalSpawner.java
++++ b/net/minecraft/world/level/NaturalSpawner.java
+@@ -349,9 +_,9 @@
+         }
+     }
+ 
+-    private static boolean isRightDistanceToPlayerAndSpawnPoint(
++    public static boolean isRightDistanceToPlayerAndSpawnPoint(
+         final ServerLevel level, final ChunkAccess chunk, final BlockPos.MutableBlockPos pos, final double nearestPlayerDistanceSqr
+-    ) {
++    ) { // Weft - spawn walk - public
+         if (nearestPlayerDistanceSqr <= 576.0) {
+             return false;
+         }
+@@ -367,13 +_,13 @@
+     }
+ 
+     // Paper start - PreCreatureSpawnEvent
+-    private enum PreSpawnStatus {
++    public enum PreSpawnStatus { // Weft - spawn walk - public
+         FAIL,
+         SUCCESS,
+         CANCELLED,
+         ABORT
+     }
+-    private static PreSpawnStatus isValidSpawnPostitionForType(
++    public static PreSpawnStatus isValidSpawnPostitionForType( // Weft - spawn walk - public
+     // Paper end - PreCreatureSpawnEvent
+         final ServerLevel level,
+         final MobCategory mobCategory,
+@@ -406,7 +_,7 @@
+         return success ? PreSpawnStatus.SUCCESS : PreSpawnStatus.FAIL; // Paper - PreCreatureSpawnEvent
+     }
+ 
+-    private static @Nullable Mob getMobForSpawn(final ServerLevel level, final EntityType<?> type) {
++    public static @Nullable Mob getMobForSpawn(final ServerLevel level, final EntityType<?> type) { // Weft - spawn walk - public
+         try {
+             if (type.create(level, EntitySpawnReason.NATURAL) instanceof Mob mob) {
+                 return mob;
+@@ -421,7 +_,7 @@
+         return null;
+     }
+ 
+-    private static boolean isValidPositionForMob(final ServerLevel level, final Mob mob, final double nearestPlayerDistanceSqr) {
++    public static boolean isValidPositionForMob(final ServerLevel level, final Mob mob, final double nearestPlayerDistanceSqr) { // Weft - spawn walk - public
+         return (
+                 !(nearestPlayerDistanceSqr > mob.getType().getCategory().getDespawnDistance() * mob.getType().getCategory().getDespawnDistance())
+                     || !mob.removeWhenFarAway(nearestPlayerDistanceSqr)
+@@ -430,7 +_,7 @@
+             && mob.checkSpawnObstruction(level);
+     }
+ 
+-    private static Optional<MobSpawnSettings.SpawnerData> getRandomSpawnMobAt(
++    public static Optional<MobSpawnSettings.SpawnerData> getRandomSpawnMobAt( // Weft - spawn walk - public
+         final ServerLevel level,
+         final StructureManager structureManager,
+         final ChunkGenerator generator,
+@@ -444,7 +_,7 @@
+             : mobsAt(level, structureManager, generator, mobCategory, pos).getRandom(random);
+     }
+ 
+-    private static boolean canSpawnMobAt(
++    public static boolean canSpawnMobAt( // Weft - spawn walk - public
+         final ServerLevel level,
+         final StructureManager structureManager,
+         final ChunkGenerator generator,
+@@ -468,6 +_,13 @@
+     ) {
+         if (category == MobCategory.MONSTER && level.getBlockState(pos.below()).is(Blocks.NETHER_BRICKS)) {
+             Structure fortress = structureManager.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(BuiltinStructures.FORTRESS);
++            // Weft start - structure starts
++            if (fortress != null && structureManager.level == level && weft.world.StructureStarts.SWITCH.on()) {
++                return level.weft$structureStarts.isInside(
++                    fortress, level.getChunk(pos.getX() >> 4, pos.getZ() >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_REFERENCES).getReferencesForStructure(fortress), pos, false
++                );
++            }
++            // Weft end - structure starts
+             return fortress != null && structureManager.getStructureAt(pos, fortress) != null;
+         } else {
+             return false;
+@@ -618,7 +_,8 @@
+         private @Nullable EntityType<?> lastCheckedType;
+         private double lastCharge;
+ 
+-        private SpawnState(
++        public SpawnState( // Weft - mob count - public
++
+             final int spawnableChunkCount,
+             final Object2IntOpenHashMap<MobCategory> mobCategoryCounts,
+             final PotentialCalculator spawnPotential,
+@@ -631,7 +_,7 @@
+             this.unmodifiableMobCategoryCounts = Object2IntMaps.unmodifiable(mobCategoryCounts);
+         }
+ 
+-        private boolean canSpawn(final EntityType<?> type, final Level level, final BlockPos testPos, final ChunkAccess chunk) {
++        public boolean canSpawn(final EntityType<?> type, final Level level, final BlockPos testPos, final ChunkAccess chunk) { // Weft - spawn walk - public
+             this.lastCheckedPos = testPos;
+             this.lastCheckedType = type;
+             MobSpawnSettings naturalMobSpawns = level.environmentAttributes().getValue(EnvironmentAttributes.NATURAL_MOB_SPAWNS, testPos);
+@@ -647,7 +_,16 @@
+             }
+         }
+ 
+-        private void afterSpawn(final Mob mob, final ChunkAccess chunk) {
++        // Weft start - spawn walk - the same with the cost already known
++        public boolean weft$canSpawn(final EntityType<?> type, final BlockPos testPos, final MobSpawnSettings.@Nullable MobSpawnCost cost) {
++            this.lastCheckedPos = testPos;
++            this.lastCheckedType = type;
++            this.lastCharge = cost == null ? 0.0 : cost.charge();
++            return cost == null || this.spawnPotential.getPotentialEnergyChange(testPos, cost.charge()) <= cost.energyBudget();
++        }
++        // Weft end - spawn walk
++
++        public void afterSpawn(final Mob mob, final ChunkAccess chunk) { // Weft - spawn walk - public
+             EntityType<?> type = mob.getType();
+             BlockPos pos = mob.blockPosition();
+             double charge;
+@@ -672,6 +_,19 @@
+         public int getSpawnableChunkCount() {
+             return this.spawnableChunkCount;
+         }
++
++        // Weft start - areas
++        /** The same counts for an area, which adds what it spawns to its own ones. */
++        public SpawnState weft$forArea() {
++            return new SpawnState(this.spawnableChunkCount, this.mobCategoryCounts.clone(), new PotentialCalculator(this.spawnPotential), this.localMobCapCalculator);
++        }
++        // Weft end - areas
++
++        // Weft start - mob count
++        public PotentialCalculator weft$potential() {
++            return this.spawnPotential;
++        }
++        // Weft end - mob count
+ 
+         public Object2IntMap<MobCategory> getMobCategoryCounts() {
+             return this.unmodifiableMobCategoryCounts;

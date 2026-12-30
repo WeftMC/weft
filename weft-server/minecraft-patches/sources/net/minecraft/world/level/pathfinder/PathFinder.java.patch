@@ -1,0 +1,43 @@
+--- a/net/minecraft/world/level/pathfinder/PathFinder.java
++++ b/net/minecraft/world/level/pathfinder/PathFinder.java
+@@ -47,20 +_,34 @@
+         final int reachRange,
+         final float maxVisitedNodesMultiplier
+     ) {
++        // Weft start - path search
++        final weft.path.PathSearch search = this.getClass() == PathFinder.class && !this.captureDebug.getAsBoolean() ? weft.path.PathSearch.of(this.nodeEvaluator, level, entity, targets, maxPathLength) : null;
++        if (search != null) {
++            return weft.path.PathCheck.ON
++                ? weft.path.PathCheck.run(entity, this.nodeEvaluator, targets, maxPathLength, reachRange, maxVisitedNodesMultiplier,
++                    (positions, range, near, depth) -> search.find(this.nodeEvaluator, level, entity, positions, range, near, (int)(this.maxVisitedNodes * depth)),
++                    (positions, range, near, depth) -> this.weft$findPath(level, entity, positions, range, near, depth))
++                : search.find(this.nodeEvaluator, level, entity, targets, maxPathLength, reachRange, (int)(this.maxVisitedNodes * maxVisitedNodesMultiplier));
++        }
++        return this.weft$findPath(level, entity, targets, maxPathLength, reachRange, maxVisitedNodesMultiplier);
++    }
++
++    private @Nullable Path weft$findPath(PathNavigationRegion region, Mob mob, Set<BlockPos> targets, float maxRange, int reachRange, float maxVisitedNodesMultiplier) {
++        // Weft end - path search
+         this.openSet.clear();
+-        this.nodeEvaluator.prepare(level, entity);
+-        Node from = this.nodeEvaluator.getStart();
+-        if (from == null) {
++        this.nodeEvaluator.prepare(region, mob);
++        Node start = this.nodeEvaluator.getStart();
++        if (start == null) {
+             return null;
+         }
+ 
+         // Paper start - Perf: remove streams and optimize collection
+-        List<Map.Entry<Target, BlockPos>> tos = new java.util.ArrayList<>();
++        List<Map.Entry<Target, BlockPos>> map = new java.util.ArrayList<>();
+         for (BlockPos pos : targets) {
+-            tos.add(new java.util.AbstractMap.SimpleEntry<>(this.nodeEvaluator.getTarget(pos.getX(), pos.getY(), pos.getZ()), pos));
++            map.add(new java.util.AbstractMap.SimpleEntry<>(this.nodeEvaluator.getTarget(pos.getX(), pos.getY(), pos.getZ()), pos));
+         }
+         // Paper end - Perf: remove streams and optimize collection
+-        Path path = this.findPath(from, tos, maxPathLength, reachRange, maxVisitedNodesMultiplier);
++        Path path = this.findPath(start, map, maxRange, reachRange, maxVisitedNodesMultiplier);
+         this.nodeEvaluator.done();
+         return path;
+     }

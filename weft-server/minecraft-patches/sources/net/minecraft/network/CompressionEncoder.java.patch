@@ -1,0 +1,62 @@
+--- a/net/minecraft/network/CompressionEncoder.java
++++ b/net/minecraft/network/CompressionEncoder.java
+@@ -4,6 +_,7 @@
+ import io.netty.channel.ChannelHandlerContext;
+ import io.netty.handler.codec.MessageToByteEncoder;
+ import java.util.zip.Deflater;
++import org.jspecify.annotations.Nullable;
+ 
+ public class CompressionEncoder extends MessageToByteEncoder<ByteBuf> {
+     private final byte @org.jspecify.annotations.Nullable [] encodeBuf; // Paper - Use crumple cipher
+@@ -66,6 +_,51 @@
+             // Paper end - Use crumple cipher
+         }
+     }
++
++    // Weft start - collect packets until they are flushed
++    /** The same as in Paper, but if only the server's own prepender comes next, a packet that a plugin has looked at goes straight into its buffer. */
++    @Override
++    public void write(ChannelHandlerContext context, Object message, io.netty.channel.ChannelPromise promise) throws Exception {
++        if (message instanceof ByteBuf packet && this.getClass() == CompressionEncoder.class
++            && (weft.net.WriteCollector.writeCompressed(context, this, packet, promise) || weft.net.WriteCollector.lendCompressed(context, this, packet, promise))) {
++            return;
++        }
++        super.write(context, message, promise);
++    }
++
++    /** What the server has told its compressor, for {@link weft.net.Packed}. A plugin that makes one of these has its own idea of that. */
++    private int weft$level;
++    private boolean weft$isOfServer;
++    public weft.net.@Nullable LoopBytes weft$bytes;
++
++    CompressionEncoder weft$ofServer(int level) {
++        this.weft$level = level;
++        this.weft$isOfServer = true;
++        return this;
++    }
++
++    public int weft$level() {
++        return this.weft$level;
++    }
++
++    public boolean weft$isOfServer() {
++        return this.weft$isOfServer;
++    }
++    // Weft end - collect packets until they are flushed
++
++    // Weft start - write the same bytes to several players
++    /** {@link #encode} into a new buffer. On the event loop only, the compressor has a state. */
++    public ByteBuf weft$encode(ChannelHandlerContext context, ByteBuf from) throws Exception {
++        ByteBuf into = this.allocateBuffer(context, from, true); // large enough: the compressor starts over if it is not
++        try {
++            this.encode(context, from, into);
++            return into;
++        } catch (Throwable e) {
++            into.release();
++            throw e;
++        }
++    }
++    // Weft end - write the same bytes to several players
+ 
+     public int getThreshold() {
+         return this.threshold;

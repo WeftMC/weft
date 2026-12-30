@@ -1,0 +1,157 @@
+--- a/net/minecraft/world/entity/animal/panda/Panda.java
++++ b/net/minecraft/world/entity/animal/panda/Panda.java
+@@ -778,6 +_,13 @@
+             this.panda = mob;
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return this.panda.canPerformAction() ? super.weft$ask() : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             return this.panda.canPerformAction() && super.canUse();
+@@ -794,6 +_,13 @@
+             this.panda = panda;
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return this.panda.isWorried() && this.panda.canPerformAction() ? super.weft$ask() : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             return this.panda.isWorried() && this.panda.canPerformAction() && super.canUse();
+@@ -886,6 +_,14 @@
+             this.panda = panda;
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return this.cooldown < this.panda.tickCount && this.panda.isLazy() && this.panda.canPerformAction() && this.panda.random.nextInt(reducedTickDelay(400)) == 1
++                ? weft.ai.GoalDraws.ACCEPTED : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             return this.cooldown < this.panda.tickCount
+@@ -931,31 +_,49 @@
+             return this.lookAt != null && super.canContinueToUse();
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public boolean weft$canUseAfterDraw() {
++            return this.weft$findSomebody();
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             if (this.mob.getRandom().nextFloat() >= this.probability) {
+                 return false;
+             }
+-
+-            if (this.lookAt == null) {
+-                ServerLevel level = getServerLevel(this.mob);
+-                if (this.lookAtType == Player.class) {
+-                    this.lookAt = level.getNearestPlayer(this.lookAtContext, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
+-                } else {
+-                    this.lookAt = level.getNearestEntity(
+-                        this.mob
+-                            .level()
+-                            .getEntitiesOfClass(this.lookAtType, this.mob.getBoundingBox().inflate(this.lookDistance, 3.0, this.lookDistance), entity -> true),
+-                        this.lookAtContext,
+-                        this.mob,
+-                        this.mob.getX(),
+-                        this.mob.getEyeY(),
+-                        this.mob.getZ()
+-                    );
++            return this.weft$findSomebody(); // Weft - goal draws
++
++        }
++
++        // Weft start - goal draws
++        private boolean weft$findSomebody() {
++            if (weft.Weft.VERIFY) weft.ai.GoalCheck.reached(this);
++            {
++                // Weft end - goal draws
++                if (this.lookAt == null) {
++                    ServerLevel serverLevel = getServerLevel(this.mob);
++                    if (this.lookAtType == Player.class) {
++                        this.lookAt = serverLevel.getNearestPlayer(this.lookAtContext, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
++                    } else {
++                        this.lookAt = serverLevel.getNearestEntity(
++                            this.mob
++                                .level()
++                                .getEntitiesOfClass(
++                                    this.lookAtType, this.mob.getBoundingBox().inflate(this.lookDistance, 3.0, this.lookDistance), entity -> true
++                                ),
++                            this.lookAtContext,
++                            this.mob,
++                            this.mob.getX(),
++                            this.mob.getEyeY(),
++                            this.mob.getZ()
++                        );
++                    }
+                 }
++
++                return this.panda.canPerformAction() && this.lookAt != null;
+             }
+-
+-            return this.panda.canPerformAction() && this.lookAt != null;
+         }
+ 
+         @Override
+@@ -1006,6 +_,13 @@
+             this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
+         }
+ 
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return (this.panda.isBaby() || this.panda.isPlayful()) && this.panda.onGround() && this.panda.canPerformAction() ? weft.ai.GoalDraws.ASK : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
++
+         @Override
+         public boolean canUse() {
+             if ((this.panda.isBaby() || this.panda.isPlayful()) && this.panda.onGround()) {
+@@ -1097,8 +_,12 @@
+         public void stop() {
+             ItemStack itemStack = Panda.this.getItemBySlot(EquipmentSlot.MAINHAND);
+             if (!itemStack.isEmpty()) {
++                // Weft start - lane - it is in the world before it has left its hand: nobody else may kill the panda in between
++                weft.lane.Steps.drop(Panda.this, EquipmentSlot.MAINHAND, itemStack, () -> {
+                 Panda.this.spawnAtLocation(getServerLevel(Panda.this.level()), itemStack);
+                 Panda.this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
++                });
++                // Weft end - lane
+                 int waitSeconds = Panda.this.isLazy() ? Panda.this.random.nextInt(50) + 10 : Panda.this.random.nextInt(150) + 10;
+                 this.cooldown = Panda.this.tickCount + waitSeconds * 20;
+             }
+@@ -1113,6 +_,16 @@
+         public PandaSneezeGoal(final Panda panda) {
+             this.panda = panda;
+         }
++
++        // Weft start - goal draws
++        @Override
++        public int weft$ask() {
++            return this.panda.isBaby()
++                && this.panda.canPerformAction()
++                && (this.panda.isWeak() && this.panda.random.nextInt(reducedTickDelay(500)) == 1 || this.panda.random.nextInt(reducedTickDelay(6000)) == 1)
++                ? weft.ai.GoalDraws.ACCEPTED : weft.ai.GoalDraws.REFUSES;
++        }
++        // Weft end - goal draws
+ 
+         @Override
+         public boolean canUse() {

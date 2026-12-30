@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/monster/PatrollingMonster.java
++++ b/net/minecraft/world/entity/monster/PatrollingMonster.java
+@@ -100,6 +_,7 @@
+     }
+ 
+     public void setPatrolTarget(final BlockPos target) {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - a leader tells its companions
+         this.patrolTarget = target;
+         this.patrolling = true;
+     }

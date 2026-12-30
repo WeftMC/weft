@@ -1,0 +1,32 @@
+--- a/net/minecraft/world/level/gameevent/EuclideanGameEventListenerRegistry.java
++++ b/net/minecraft/world/level/gameevent/EuclideanGameEventListenerRegistry.java
+@@ -77,6 +_,7 @@
+     public boolean visitInRangeListeners(
+         final Holder<GameEvent> event, final Vec3 sourcePosition, final GameEvent.Context context, final GameEventListenerRegistry.ListenerVisitor action
+     ) {
++        final boolean weftOuter = this.processing; // Weft - lane - somebody goes through the list already and waits in the middle of it: only he may change it
+         this.processing = true;
+         boolean applicable = false;
+ 
+@@ -85,8 +_,8 @@
+ 
+             while (iterator.hasNext()) {
+                 GameEventListener listener = iterator.next();
+-                if (this.listenersToRemove.remove(listener)) {
+-                    iterator.remove();
++                if (weftOuter ? this.listenersToRemove.contains(listener) : this.listenersToRemove.remove(listener)) { // Weft - lane
++                    if (!weftOuter) iterator.remove(); // Weft - lane
+                 } else {
+                     Optional<Vec3> optionalPosition = getPostableListenerPosition(this.level, sourcePosition, listener);
+                     if (optionalPosition.isPresent()) {
+@@ -96,8 +_,9 @@
+                 }
+             }
+         } finally {
+-            this.processing = false;
++            this.processing = weftOuter; // Weft - lane
+         }
++        if (weftOuter) return applicable; // Weft - lane
+ 
+         if (!this.listenersToAdd.isEmpty()) {
+             this.listeners.addAll(this.listenersToAdd);

@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
++++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
+@@ -84,6 +_,8 @@
+ 
+     @Override
+     protected void onHit(final HitResult hitResult) {
++        if (weft.area.Here.onAreaThread() && weft.team.Team.isRunning()) { weft.team.Team.alone(() -> this.onHit(hitResult)); return; } // Weft - team - its owner can be anywhere
++        if (weft.lane.Lane.isForeign(this.getOwner())) { weft.lane.Lane.foreign(this.getOwner(), () -> this.onHit(hitResult)); return; } // Weft - lane
+         super.onHit(hitResult);
+ 
+         for (int i = 0; i < 32; i++) {
+@@ -208,6 +_,7 @@
+ 
+     @Override
+     public @Nullable Entity teleport(final TeleportTransition transition) {
++        if (weft.lane.Lane.isJourney(this, transition)) return weft.lane.Lane.travel(this, transition, () -> this.teleport(transition)); // Weft - lane - with what follows here, once
+         Entity newEntity = super.teleport(transition);
+         if (newEntity != null) {
+             if (!this.level().paperConfig().misc.legacyEnderPearlBehavior) newEntity.placePortalTicket(BlockPos.containing(newEntity.position())); // Paper - Allow using old ender pearl behavior

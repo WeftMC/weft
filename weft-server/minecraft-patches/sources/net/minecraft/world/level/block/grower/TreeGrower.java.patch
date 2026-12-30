@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/block/grower/TreeGrower.java
++++ b/net/minecraft/world/level/block/grower/TreeGrower.java
+@@ -213,7 +_,7 @@
+ 
+     // CraftBukkit start
+     private void setTreeType(Holder<Feature> feature) {
+-        net.minecraft.world.level.block.SaplingBlock.treeType = org.bukkit.craftbukkit.CraftTreeType.fromFeature(feature.unwrapKey().orElseThrow());
++        weft.state.TurnState.now().treeType = org.bukkit.craftbukkit.CraftTreeType.fromFeature(feature.unwrapKey().orElseThrow()); // Weft - state
+     }
+     // CraftBukkit end
+ }

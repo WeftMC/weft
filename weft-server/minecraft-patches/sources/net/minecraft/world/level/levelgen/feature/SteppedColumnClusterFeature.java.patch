@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/levelgen/feature/SteppedColumnClusterFeature.java
++++ b/net/minecraft/world/level/levelgen/feature/SteppedColumnClusterFeature.java
+@@ -83,6 +_,7 @@
+     private boolean placeColumn(
+         final WorldGenLevel level, final RandomSource random, final int lavaSeaLevel, final BlockPos origin, final int columnHeight, final int reach
+     ) {
++        if (weft.worldgen.Deltas.SWITCH.on()) return weft.worldgen.Deltas.placeColumn(level, random, this, origin, columnHeight, reach); // Weft - basalt deltas
+         boolean placedAny = false;
+ 
+         for (BlockPos pos : BlockPos.betweenClosed(

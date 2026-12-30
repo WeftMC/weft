@@ -1,0 +1,10 @@
+--- a/src/main/java/io/papermc/paper/potion/PaperPotionBrewer.java
++++ b/src/main/java/io/papermc/paper/potion/PaperPotionBrewer.java
+@@ -49,6 +_,7 @@
+ 
+     @Override
+     public void resetPotionMixes() {
++        weft.lane.Api.everything(); // Weft - lane
+         AsyncCatcher.catchOp("Resetting potion mixes");
+         final RecipeManager recipeManager = this.server.getRecipeManager();
+         final RegistryAccess registryAccess = this.server.registryAccess();

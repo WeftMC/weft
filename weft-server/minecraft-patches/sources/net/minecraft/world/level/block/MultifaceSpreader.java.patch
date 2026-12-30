@@ -1,0 +1,139 @@
+--- a/net/minecraft/world/level/block/MultifaceSpreader.java
++++ b/net/minecraft/world/level/block/MultifaceSpreader.java
+@@ -24,6 +_,68 @@
+         this.config = config;
+     }
+ 
++    // Weft start - faces of veins and lichen, without streams and in the same order
++    private MultifaceSpreader.@Nullable SpreadPos weft$spread(
++        final BlockState state, final LevelAccessor level, final BlockPos pos, final Direction spreadDirection, final Direction face, final boolean markForPostprocessing,
++        final weft.worldgen.Faces.@org.jspecify.annotations.Nullable Around around
++    ) {
++        if (face.getAxis() == spreadDirection.getAxis()
++            || !this.config.isOtherBlockValidAsSource(state) && (!this.config.hasFace(state, spreadDirection) || this.config.hasFace(state, face))) {
++            return null;
++        }
++        for (final MultifaceSpreader.SpreadType spreadType : this.config.getSpreadTypes()) {
++            if (around != null) {
++                final Direction side = spreadType == MultifaceSpreader.SpreadType.SAME_POSITION ? face : spreadType == MultifaceSpreader.SpreadType.SAME_PLANE ? spreadDirection : face.getOpposite();
++                final int out = spreadType == MultifaceSpreader.SpreadType.SAME_POSITION ? 0 : 1;
++                final int along = spreadType == MultifaceSpreader.SpreadType.WRAP_AROUND ? 1 : 0;
++                final boolean fits = around.fits(
++                    face.getStepX() * out + spreadDirection.getStepX() * along, face.getStepY() * out + spreadDirection.getStepY() * along,
++                    face.getStepZ() * out + spreadDirection.getStepZ() * along, side, along == 1
++                );
++                if (weft.Weft.VERIFY) {
++                    final MultifaceSpreader.SpreadPos place = spreadType.getSpreadPos(pos, face, spreadDirection);
++                    weft.Verify.check("gen.sculk fits", fits == this.config.canSpreadInto(level, pos, place), () -> place + " from " + pos);
++                }
++                if (!fits) {
++                    continue;
++                }
++            }
++            final MultifaceSpreader.SpreadPos spreadPos = spreadType.getSpreadPos(pos, face, spreadDirection);
++            if (around != null || this.config.canSpreadInto(level, pos, spreadPos)) {
++                if (around != null) {
++                    around.changed();
++                }
++                return this.config.placeBlock(level, spreadPos, level.getBlockState(spreadPos.pos()), markForPostprocessing) ? spreadPos : null;
++            }
++        }
++        return null;
++    }
++
++    private MultifaceSpreader.@Nullable SpreadPos weft$spreadRandomly(
++        final BlockState state, final LevelAccessor level, final BlockPos pos, final Direction spreadDirection, final RandomSource random, final boolean markForPostprocessing
++    ) {
++        final weft.worldgen.Faces.Around around = this.weft$around(level, pos);
++        for (final Direction face : Direction.allShuffled(random)) {
++            final MultifaceSpreader.SpreadPos spreadPos = this.weft$spread(state, level, pos, spreadDirection, face, markForPostprocessing, around);
++            if (spreadPos != null) {
++                return spreadPos;
++            }
++        }
++        return null;
++    }
++
++    private weft.worldgen.Faces.@Nullable Around weft$around(final LevelAccessor level, final BlockPos pos) {
++        return this.config.weft$isVein() && level instanceof net.minecraft.server.level.WorldGenRegion region ? new weft.worldgen.Faces.Around(region, pos) : null;
++    }
++
++    private boolean weft$direct() {
++        return this.weft$own && weft.worldgen.Faces.SWITCH.on();
++    }
++
++    private final boolean weft$own = this.getClass() == MultifaceSpreader.class; // else a method in between may be another one
++    private static final Direction[] WEFT_DIRECTIONS = Direction.values();
++    // Weft end - faces of veins and lichen
++
+     public boolean canSpreadInAnyDirection(final BlockState state, final BlockGetter level, final BlockPos pos, final Direction startingFace) {
+         return Direction.stream()
+             .anyMatch(
+@@ -35,6 +_,19 @@
+     public Optional<MultifaceSpreader.SpreadPos> spreadFromRandomFaceTowardRandomDirection(
+         final BlockState state, final LevelAccessor level, final BlockPos pos, final RandomSource random
+     ) {
++        // Weft start - faces of veins and lichen
++        if (this.weft$direct()) {
++            for (final Direction faceDirection : Direction.allShuffled(random)) {
++                if (this.config.canSpreadFrom(state, faceDirection)) {
++                    final MultifaceSpreader.SpreadPos spreadPos = this.weft$spreadRandomly(state, level, pos, faceDirection, random, false);
++                    if (spreadPos != null) {
++                        return Optional.of(spreadPos);
++                    }
++                }
++            }
++            return Optional.empty();
++        }
++        // Weft end - faces of veins and lichen
+         return Direction.allShuffled(random)
+             .stream()
+             .filter(faceDirection -> this.config.canSpreadFrom(state, faceDirection))
+@@ -45,6 +_,22 @@
+     }
+ 
+     public long spreadAll(final BlockState state, final LevelAccessor level, final BlockPos pos, final boolean postProcess) {
++        // Weft start - faces of veins and lichen
++        if (this.weft$direct()) {
++            long spread = 0L;
++            final weft.worldgen.Faces.Around around = this.weft$around(level, pos);
++            for (final Direction faceDirection : WEFT_DIRECTIONS) {
++                if (this.config.canSpreadFrom(state, faceDirection)) {
++                    for (final Direction face : WEFT_DIRECTIONS) {
++                        if (this.weft$spread(state, level, pos, faceDirection, face, postProcess, around) != null) {
++                            ++spread;
++                        }
++                    }
++                }
++            }
++            return spread;
++        }
++        // Weft end - faces of veins and lichen
+         return Direction.stream()
+             .filter(faceDirection -> this.config.canSpreadFrom(state, faceDirection))
+             .map(faceDirection -> this.spreadFromFaceTowardAllDirections(state, level, pos, faceDirection, postProcess))
+@@ -59,6 +_,7 @@
+         final RandomSource random,
+         final boolean postProcess
+     ) {
++        if (this.weft$direct()) return Optional.ofNullable(this.weft$spreadRandomly(state, level, pos, startingFace, random, postProcess)); // Weft - faces of veins and lichen
+         return Direction.allShuffled(random)
+             .stream()
+             .map(spreadDirection -> this.spreadFromFaceTowardDirection(state, level, pos, startingFace, spreadDirection, postProcess))
+@@ -149,7 +_,15 @@
+     }
+ 
+     public interface SpreadConfig {
+-        @Nullable BlockState getStateForPlacement(
++        // Weft start - faces of veins and lichen
++        /** Whether {@link weft.worldgen.Faces.Around#fits} says the same as {@link #canSpreadInto}. */
++        default boolean weft$isVein() {
++            return false;
++        }
++        // Weft end - faces of veins and lichen
++
++        @Nullable
++        BlockState getStateForPlacement(
+             final BlockState oldState, final BlockGetter level, final BlockPos placementPos, final Direction placementDirection
+         );
+ 

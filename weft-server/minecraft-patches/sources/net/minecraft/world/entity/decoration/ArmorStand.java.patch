@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/entity/decoration/ArmorStand.java
++++ b/net/minecraft/world/entity/decoration/ArmorStand.java
+@@ -210,7 +_,7 @@
+         if (!this.level().paperConfig().entities.armorStands.doCollisionEntityLookups) return; // Paper - Option to prevent armor stands from doing entity lookups
+         for (Entity entity : this.level().getEntitiesOfClass(AbstractMinecart.class, this.getBoundingBox(), RIDABLE_MINECARTS)) { // Paper - optimise collisions
+             if (this.distanceToSqr(entity) <= 0.2) {
+-                entity.push(this);
++                weft.lane.PluginTurns.on(entity, () -> entity.push(this));
+             }
+         }
+     }
+@@ -326,6 +_,8 @@
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - it empties its hands before it is removed
++        if (weft.lane.Steps.isHit() || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityDeathEvent.getHandlerList())) return weft.lane.Steps.hit(source, this, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - if somebody removed it between the emptying and the event, its items would be lost
+         if (this.isRemoved()) {
+             return false;
+         }

@@ -1,0 +1,123 @@
+--- a/net/minecraft/world/level/chunk/ChunkAccess.java
++++ b/net/minecraft/world/level/chunk/ChunkAccess.java
+@@ -96,6 +_,7 @@
+     @Override
+     public void starlight$setBlockNibbles(final ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray[] nibbles) {
+         this.blockNibbles = nibbles;
++        weft.entity.Surroundings.chunkChanged(this.chunkPos.x(), this.chunkPos.z()); // Weft - entity light
+     }
+ 
+     @Override
+@@ -106,6 +_,7 @@
+     @Override
+     public void starlight$setSkyNibbles(final ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray[] nibbles) {
+         this.skyNibbles = nibbles;
++        weft.entity.Surroundings.chunkChanged(this.chunkPos.x(), this.chunkPos.z()); // Weft - entity light
+     }
+ 
+     @Override
+@@ -162,12 +_,15 @@
+         this.chunkPos = chunkPos; this.coordinateKey = ChunkPos.pack(this.locX, this.locZ); // Paper - cache long key
+         this.upgradeData = upgradeData;
+         this.levelHeightAccessor = levelHeightAccessor;
+-        this.sections = new LevelChunkSection[levelHeightAccessor.getSectionsCount()];
++        // Weft start - sections of the imposter - it answers from the full chunk, 24 empty sections of its own were never read
++        final boolean imposter = (Object)this instanceof ImposterProtoChunk;
++        this.sections = imposter ? sections : new LevelChunkSection[levelHeightAccessor.getSectionsCount()];
++        // Weft end - sections of the imposter
+         this.inhabitedTime = inhabitedTime;
+         this.postProcessing = new ShortList[levelHeightAccessor.getSectionsCount()];
+         this.blendingData = blendingData;
+         // Paper - rewrite chunk system
+-        if (sections != null) {
++        if (sections != null && !imposter) { // Weft - sections of the imposter
+             if (this.sections.length == sections.length) {
+                 System.arraycopy(sections, 0, this.sections, 0, this.sections.length);
+             } else {
+@@ -175,7 +_,7 @@
+             }
+         }
+ 
+-        this.replaceMissingSections(containerFactory, this.sections); // Paper - Anti-Xray - make it a non-static method
++        if (!imposter) this.replaceMissingSections(containerFactory, this.sections); // Weft - sections of the imposter // Paper - Anti-Xray - make it a non-static method
+         // Paper start - rewrite chunk system
+         if (!((Object)this instanceof ImposterProtoChunk)) {
+             this.starlight$setBlockNibbles(ca.spottedleaf.moonrise.patches.starlight.light.StarLightEngine.getFilledEmptyLight(levelHeightAccessor));
+@@ -313,6 +_,7 @@
+     @Override
+     public void addReferenceForStructure(final Structure structure, final long reference) {
+         this.structureReferences.computeIfAbsent(structure, k -> new LongOpenHashSet()).add(reference);
++        this.weft$spawnsMayChange(); // Weft - spawn reach
+         this.markUnsaved();
+     }
+ 
+@@ -325,6 +_,7 @@
+     public void setAllReferences(final Map<Structure, LongSet> data) {
+         this.structureReferences.clear();
+         this.structureReferences.putAll(data);
++        this.weft$spawnsMayChange(); // Weft - spawn reach
+         this.markUnsaved();
+     }
+ 
+@@ -360,6 +_,13 @@
+         }
+     }
+ 
++    // Weft start - save flow
++    /** Its data could not be made: it is due at the next save again. In Paper it would count as saved until somebody changes it. Any thread, so nobody is told. */
++    public final void weft$notWritten() {
++        this.unsaved = true;
++    }
++    // Weft end - save flow
++
+     public boolean isUnsaved() {
+         return this.unsaved || this.persistentDataContainer.dirty(); // CraftBukkit - SPIGOT-6814: chunk is unsaved if pdc was mutated
+     }
+@@ -463,6 +_,12 @@
+         this.inhabitedTime++;
+     }
+ 
++    // Weft start - tick table
++    public final void weft$addInhabitedTime(final long ticks) {
++        this.inhabitedTime += ticks;
++    }
++    // Weft end - tick table
++
+     public void setInhabitedTime(final long inhabitedTime) {
+         this.inhabitedTime = inhabitedTime;
+     }
+@@ -484,6 +_,7 @@
+     public void setLightCorrect(final boolean isLightCorrect) {
+         this.isLightCorrect = isLightCorrect;
+         this.markUnsaved();
++        weft.entity.Surroundings.chunkChanged(this.chunkPos.x(), this.chunkPos.z()); // Weft - surroundings - plugins that replace sections call this
+     }
+ 
+     @Override
+@@ -578,11 +_,18 @@
+     }
+ 
+     // CraftBukkit start
++    // Weft start - spawn reach
++    /** After every change of the biomes or the structure references. */
++    protected void weft$spawnsMayChange() {
++    }
++    // Weft end - spawn reach
++
+     public void setBiome(final int x, final int y, final int z, final Holder<Biome> biome) {
+         try {
+             int clampedY = Math.clamp(y, this.getMinY(), this.getMaxY());
+             int sectionIndex = this.getSectionIndex(clampedY);
+             this.sections[sectionIndex].setBiome(SectionPos.sectionRelative(x), SectionPos.sectionRelative(clampedY), SectionPos.sectionRelative(z), biome);
++            this.weft$spawnsMayChange(); // Weft - spawn reach
+         } catch (Throwable t) {
+             CrashReport report = CrashReport.forThrowable(t, "Setting biome");
+             CrashReportCategory category = report.addCategory("Biome being set");
+@@ -603,6 +_,7 @@
+             int minY = SectionPos.sectionToBlockCoord(sectionY);
+             section.fillBiome(biomeResolver, minX, minY, minZ);
+         }
++        this.weft$spawnsMayChange(); // Weft - spawn reach
+     }
+ 
+     public @Nullable RetroGen getRetroGen() {

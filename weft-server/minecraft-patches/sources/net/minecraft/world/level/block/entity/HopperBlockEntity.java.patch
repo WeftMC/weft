@@ -1,0 +1,163 @@
+--- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+@@ -39,6 +_,15 @@
+     private long tickedGameTime;
+     private Direction facing;
+ 
++    // Weft start - hopper precheck - see weft.engine.HopperPrecheck
++    public int weft$idleRound;
++    public long weft$idleSlots;
++
++    public final Direction weft$facing() {
++        return this.facing;
++    }
++    // Weft end - hopper precheck
++
+     // CraftBukkit start - add fields and methods
+     public List<org.bukkit.entity.HumanEntity> transaction = new java.util.ArrayList<>();
+     private int maxStack = MAX_STACK;
+@@ -134,7 +_,9 @@
+         if (!entity.isOnCooldown()) {
+             entity.setCooldown(0);
+             // Spigot start
+-            boolean result = tryMoveItems(level, pos, state, entity, () -> suckInItems(level, entity));
++            final boolean weftIdle = weft.engine.HopperPrecheck.FEATURE.enabled() && weft.engine.HopperPrecheck.isIdle(entity); // Weft - hopper precheck
++            boolean result = (!weftIdle || weft.Weft.VERIFY) && tryMoveItems(level, pos, state, entity, () -> suckInItems(level, entity)); // Weft - hopper precheck
++            if (weftIdle && weft.Weft.VERIFY) weft.engine.HopperPrecheck.verify(entity, result); // Weft - hopper precheck
+             if (!result && entity.level.paperConfig().tickRates.hopperCheck > 1) {
+                 entity.setCooldown(entity.level.paperConfig().tickRates.hopperCheck);
+             }
+@@ -219,11 +_,11 @@
+ 
+     // Paper start - Perf: Optimize Hoppers
+     public static boolean skipHopperEvents;
+-    private static boolean skipPullModeEventFire;
+-    private static boolean skipPushModeEventFire;
+ 
+     private static boolean hopperPush(final Level level, final Container destination, final Direction direction, final HopperBlockEntity hopper) {
+-        skipPushModeEventFire = skipHopperEvents;
++        if (weft.lane.Steps.isStep(org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList(), io.papermc.paper.event.inventory.PrepareHopperTransferEvent.getHandlerList()) || weft.lane.Steps.isMeasured(hopper, destination)) return weft.lane.Steps.move(hopper, destination, () -> hopperPush(level, destination, direction, hopper)); // Weft - lane
++        final weft.state.TurnState turn = weft.state.TurnState.now(); // Weft - state
++        turn.skipPush = level.weft$skipHopperEvents; // Weft - state
+         final long disallowedSlots = callPrepareTransferEvent(level, hopper, destination, true); // Paper - Add PrepareHopperTransferEvent
+         boolean foundItem = false;
+         for (int i = 0; i < hopper.getContainerSize(); ++i) {
+@@ -240,7 +_,7 @@
+ 
+                 // We only need to fire the event once to give protection plugins a chance to cancel this event
+                 // Because nothing uses getItem, every event call should end up the same result.
+-                if (!skipPushModeEventFire) {
++                if (!turn.skipPush) { // Weft - state
+                     movedItem = callPushMoveEvent(destination, movedItem, hopper);
+                     if (movedItem == null) { // cancelled
+                         origItemStack.setCount(originalItemCount);
+@@ -270,12 +_,13 @@
+     }
+ 
+     private static boolean hopperPull(final Level level, final Hopper hopper, final Container container, ItemStack origItemStack, final int i) {
++        if (weft.lane.Steps.isStep(org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList()) || weft.lane.Steps.isMeasured(container, hopper)) return weft.lane.Steps.move(container, i, origItemStack, hopper, () -> hopperPull(level, hopper, container, container.getItem(i), i)); // Weft - lane
+         ItemStack movedItem = origItemStack;
+         final int originalItemCount = origItemStack.getCount();
+         final int movedItemCount = Math.min(level.paperConfig().hopper.amount, originalItemCount);
+         movedItem.setCount(movedItemCount);
+ 
+-        if (!skipPullModeEventFire) {
++        if (!weft.state.TurnState.now().skipPull) { // Weft - state
+             movedItem = callPullMoveEvent(hopper, container, movedItem);
+             if (movedItem == null) { // cancelled
+                 origItemStack.setCount(originalItemCount);
+@@ -295,9 +_,10 @@
+                 origItemStack.setCount(originalItemCount - movedItemCount + remainingItemCount);
+             }
+ 
+-            ignoreBlockEntityUpdates = true;
++            final weft.state.TurnState turn = weft.state.TurnState.now(); // Weft - state
++            turn.ignoreBlockEntityUpdates = true; // Weft - state
+             container.setItem(i, origItemStack);
+-            ignoreBlockEntityUpdates = false;
++            turn.ignoreBlockEntityUpdates = false; // Weft - state
+             container.setChanged();
+             return true;
+         }
+@@ -327,7 +_,7 @@
+         );
+         final boolean result = event.callEvent();
+         if (!event.calledGetItem && !event.calledSetItem) {
+-            skipPushModeEventFire = true;
++            weft.state.TurnState.now().skipPush = true; // Weft - state
+         }
+         if (!result) {
+             applyCooldown(hopper);
+@@ -350,7 +_,7 @@
+         final io.papermc.paper.event.inventory.PaperInventoryMoveItemEvent event = new io.papermc.paper.event.inventory.PaperInventoryMoveItemEvent(sourceInventory, org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitMirror(itemstack), destination, false);
+         final boolean result = event.callEvent();
+         if (!event.calledGetItem && !event.calledSetItem) {
+-            skipPullModeEventFire = true;
++            weft.state.TurnState.now().skipPull = true; // Weft - state
+         }
+         if (!result) {
+             applyCooldown(hopper);
+@@ -467,6 +_,7 @@
+                 }
+ 
+                 int[] slots = createFlatSlots(containerSize);
++                java.lang.invoke.VarHandle.releaseFence(); // Weft - state - another thread may read it at once
+                 CACHED_SLOTS[containerSize] = slots;
+                 return slots;
+             } else {
+@@ -504,8 +_,9 @@
+         BlockState blockState = level.getBlockState(blockPos);
+         Container container = getSourceContainer(level, hopper, blockPos, blockState);
+         if (container != null) {
++            if (weft.lane.Steps.isStep(io.papermc.paper.event.inventory.PrepareHopperTransferEvent.getHandlerList()) && !level.paperConfig().hopper.disableMoveEvent && !container.isEmpty()) return weft.lane.Steps.move(container, hopper, () -> suckInItems(level, hopper)); // Weft - lane - the event comes before the first item
+             Direction direction = Direction.DOWN;
+-            skipPullModeEventFire = skipHopperEvents; // Paper - Perf: Optimize Hoppers
++            weft.state.TurnState.now().skipPull = level.weft$skipHopperEvents; // Paper - Perf: Optimize Hoppers // Weft - state
+             final long disallowedSlots = callPrepareTransferEvent(level, container, hopper, false); // Paper - Add PrepareHopperTransferEvent
+ 
+             for (int slot : getSlots(container, direction)) {
+@@ -535,6 +_,15 @@
+     private static boolean tryTakeInItemFromSlot(final Hopper hopper, final Container container, final int slot, final Direction direction, final Level level) { // Spigot
+         ItemStack itemStack = container.getItem(slot);
+         if (!itemStack.isEmpty() && canTakeItemFromContainer(hopper, container, itemStack, slot, direction)) {
++            // Weft start - areas - carts take in their own turns, and two of a crowd can stand at the same chest
++            if (weft.area.Areas.isAsking() && hopper instanceof net.minecraft.world.entity.Entity) {
++                if (container instanceof final net.minecraft.world.entity.Entity cart) weft.area.Gate.takes(cart, weft.area.Cause.ITEM); else weft.area.Gate.outside(weft.area.Cause.BLOCK_ENTITY);
++                itemStack = container.getItem(slot);
++                if (itemStack.isEmpty()) {
++                    return false;
++                }
++            }
++            // Weft end - areas
+             return hopperPull(level, hopper, container, itemStack, slot); // Paper - Perf: Optimize Hoppers
+         }
+ 
+@@ -542,6 +_,15 @@
+     }
+ 
+     public static boolean addItem(final Container container, final ItemEntity entity) {
++        if (weft.lane.Steps.isStep(org.bukkit.event.inventory.InventoryPickupItemEvent.getHandlerList()) || weft.lane.Steps.isMeasured(container, container)) return weft.lane.Steps.move(container, container, () -> entity.isAlive() && addItem(container, entity)); // Weft - lane
++        // Weft start - areas - a cart takes it in a turn of its own, and somebody else can reach for it in one beside that: nobody else takes it from here on
++        if (weft.area.Areas.isAsking() && container instanceof net.minecraft.world.entity.Entity) {
++            weft.area.Gate.takes(entity, weft.area.Cause.OTHER_ENTITY);
++            if (!entity.isAlive()) {
++                return false;
++            }
++        }
++        // Weft end - areas
+         boolean changed = false;
+         // CraftBukkit start
+         if (org.bukkit.event.inventory.InventoryPickupItemEvent.getHandlerList().getRegisteredListeners().length > 0) { // Paper - optimize hoppers
+@@ -611,9 +_,10 @@
+                     itemStack = itemStack.split(container.getMaxStackSize());
+                 }
+                 // Spigot end
+-                ignoreBlockEntityUpdates = true; // Paper - Perf: Optimize Hoppers
++                final weft.state.TurnState turn = weft.state.TurnState.now(); // Weft - state
++                turn.ignoreBlockEntityUpdates = true; // Paper - Perf: Optimize Hoppers // Weft - state
+                 container.setItem(slot, itemStack);
+-                ignoreBlockEntityUpdates = false; // Paper - Perf: Optimize Hoppers
++                turn.ignoreBlockEntityUpdates = false; // Paper - Perf: Optimize Hoppers // Weft - state
+                 itemStack = leftover; // Paper - Make hoppers respect inventory max stack size
+                 success = true;
+             } else if (canMergeItems(current, itemStack)) {

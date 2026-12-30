@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/block/TrapDoorBlock.java
++++ b/net/minecraft/world/level/block/TrapDoorBlock.java
+@@ -130,6 +_,7 @@
+                 if (!org.bukkit.craftbukkit.event.CraftEventFactory.callBinaryRedstoneChange(level, pos, signal)) {
+                     return;
+                 }
++                if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+                 // Paper end - Call BlockRedstoneEvent
+                 // Paper start - break redstone on trapdoors early
+                 boolean open = state.getValue(TrapDoorBlock.OPEN) != signal;
+@@ -153,6 +_,7 @@
+                     // Paper end - break redstone on trapdoors early
+                     state = state.setValue(OPEN, signal);
+                     this.playSound(null, level, pos, signal);
++                    if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - the same after the game event in it
+                 }
+ 
+                 level.setBlock(pos, state.setValue(POWERED, signal), Block.UPDATE_CLIENTS);

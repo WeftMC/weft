@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/block/CaveVines.java
++++ b/net/minecraft/world/level/block/CaveVines.java
+@@ -20,9 +_,19 @@
+     VoxelShape SHAPE = Block.column(14.0, 0.0, 16.0);
+     BooleanProperty BERRIES = BlockStateProperties.BERRIES;
+ 
+-    static InteractionResult use(final Entity sourceEntity, final BlockState state, final Level level, final BlockPos pos) {
++    static InteractionResult use(final Entity sourceEntity, BlockState state, final Level level, final BlockPos pos) { // Weft - areas - state not final
+         if (state.getValue(BERRIES)) {
+             if (level instanceof ServerLevel serverLevel) {
++                if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.player.PlayerHarvestBlockEvent.getHandlerList())) { weft.lane.Steps.atBlock(level, pos, state.getBlock(), () -> { use(sourceEntity, level.getBlockState(pos), level, pos); return true; }); return InteractionResult.SUCCESS; } // Weft - lane - nobody else may take them once more between the item and the end
++                // Weft start - areas - another fox may have taken them since this one has looked
++                if (weft.area.Areas.isAsking()) {
++                    weft.area.Gate.outside(weft.area.Cause.BLOCK_WRITE);
++                    state = level.getBlockState(pos);
++                    if (!hasGlowBerries(state)) {
++                        return InteractionResult.PASS;
++                    }
++                }
++                // Weft end - areas
+                 // CraftBukkit start - call entity change block event
+                 if (!org.bukkit.craftbukkit.event.CraftEventFactory.callEntityChangeBlockEvent(sourceEntity, pos, state.setValue(CaveVines.BERRIES, false))) {
+                     return InteractionResult.SUCCESS;

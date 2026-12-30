@@ -1,0 +1,33 @@
+--- a/net/minecraft/world/level/block/entity/JukeboxBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/JukeboxBlockEntity.java
+@@ -116,6 +_,7 @@
+ 
+     private void notifyItemChangedInJukebox(final boolean wasInserted) {
+         if (this.level != null && this.level.getBlockState(this.getBlockPos()) == this.getBlockState()) {
++            weft.team.Team.reachesFar(); // Weft - block entities beside players
+             this.level.setBlock(this.getBlockPos(), this.getBlockState().setValue(JukeboxBlock.HAS_RECORD, wasInserted), Block.UPDATE_CLIENTS);
+             if (!wasInserted || !isInPlaylistMode(this.level, this.getBlockPos())) {
+                 this.level.gameEvent(GameEvent.BLOCK_CHANGE, this.getBlockPos(), GameEvent.Context.of(this.getBlockState()));
+@@ -141,6 +_,14 @@
+         }
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        // With a chest above it goes on to the next record, and without a record it only ticks to look for one there.
++        return !this.jukeboxSongPlayer.isPlaying() && this.getBlockState().getValue(JukeboxBlock.HAS_RECORD) && !chunk.getBlockState(this.worldPosition.above()).is(BlockTags.JUKEBOX_CONTAINERS);
++    }
++    // Weft end - skip idle block entities
++
+     public static void tickWithRecord(final Level level, final BlockPos blockPos, final BlockState blockState, final JukeboxBlockEntity jukebox) {
+         if (jukebox.jukeboxSongPlayer.isPlaying()) {
+             jukebox.jukeboxSongPlayer.tick(level, blockState);
+@@ -316,6 +_,7 @@
+     }
+ 
+     private void tryToAdvancePlaylist(final boolean replayCurrentSongOtherwise) {
++        if (weft.lane.Steps.isChange(io.papermc.paper.event.block.JukeboxPlaylistAdvanceEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.tryToAdvancePlaylist(replayCurrentSongOtherwise); }); return; } // Weft - lane - two records are on their way while listeners run
+         if (this.level.getBlockEntity(this.worldPosition.above()) instanceof Container container) {
+             this.playlistPosition = findNextPlaylistPosition(container, this.playlistPosition.orElse(-1));
+             this.playlistPosition

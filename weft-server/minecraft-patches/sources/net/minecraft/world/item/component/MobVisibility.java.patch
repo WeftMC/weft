@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/item/component/MobVisibility.java
++++ b/net/minecraft/world/item/component/MobVisibility.java
+@@ -12,6 +_,12 @@
+ import net.minecraft.world.entity.EntityType;
+ 
+ public record MobVisibility(HolderSet<EntityType<?>> targetingEntityTypes, float visibility) {
++    // Weft start - target range first
++    public MobVisibility {
++        if (!(visibility <= 1.0F)) weft.entity.Targeting.seenFarther();
++    }
++    // Weft end - target range first
++
+     public static final float MIN_VISIBILITY = 0.0F;
+     public static final float MAX_VISIBILITY = 10.0F;
+     public static final Codec<MobVisibility> CODEC = RecordCodecBuilder.create(

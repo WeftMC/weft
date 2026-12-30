@@ -1,0 +1,21 @@
+--- a/net/minecraft/world/level/levelgen/feature/OreFeature.java
++++ b/net/minecraft/world/level/levelgen/feature/OreFeature.java
+@@ -121,6 +_,7 @@
+             }
+         }
+ 
++        if (weft.worldgen.Ores.SWITCH.on() && level instanceof final net.minecraft.server.level.WorldGenRegion region && weft.worldgen.Ores.known(this)) return weft.worldgen.Ores.fill(region, random, this, data, xStart, zStart, sizeXZ); // Weft - columns of ore
+         int lowestAllowedY = level.getMinY();
+         int highestAllowedY = level.getMaxY();
+         int gridMaxX = xStart + sizeXZ - 1;
+@@ -216,7 +_,9 @@
+                                     for (BlockReplacement targetState : this.targetStates) {
+                                         if (targetState.target().test(blockState, orePos, random)) {
+                                             if (this.checkAirExposure(getBlockState, random, orePos)) {
+-                                                section.setBlockState(sectionRelativeX, sectionRelativeY, sectionRelativeZ, targetState.state(), false);
++                                                section.setBlockState(sectionRelativeX, sectionRelativeY, sectionRelativeZ, targetState.state(),
++                                                                    true // Weft - rows of ore - with the lock: the chunk may be loaded, and lent to the thread that saves it
++                                                                );
+                                                 placed++;
+                                             }
+                                             break;

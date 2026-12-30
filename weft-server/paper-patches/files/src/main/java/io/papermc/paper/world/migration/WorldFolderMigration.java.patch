@@ -1,0 +1,10 @@
+--- a/src/main/java/io/papermc/paper/world/migration/WorldFolderMigration.java
++++ b/src/main/java/io/papermc/paper/world/migration/WorldFolderMigration.java
+@@ -102,6 +_,7 @@
+         // the dimension was deleted
+         if (!Files.isDirectory(context.rootAccess().getDimensionPath(context.dimensionKey()))) {
+             try {
++                weft.save.PlayerFiles.await(context.rootAccess().getLevelDirectory().dataFile()); // Weft - level.dat of an autosave on a thread of its own
+                 final CompoundTag rawLevelData = NbtIo.readCompressed(
+                     context.rootAccess().getLevelDirectory().dataFile(), NbtAccounter.uncompressedQuota()
+                 );

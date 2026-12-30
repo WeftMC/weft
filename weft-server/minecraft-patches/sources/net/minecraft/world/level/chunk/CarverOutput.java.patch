@@ -1,0 +1,30 @@
+--- a/net/minecraft/world/level/chunk/CarverOutput.java
++++ b/net/minecraft/world/level/chunk/CarverOutput.java
+@@ -6,4 +_,27 @@
+     int minY();
+ 
+     int maxY();
++
++    // Weft start - world generation
++    // The carvers of the game tell their output how they go, so that it can keep the way instead of the blocks and use it for all chunks around: weft.worldgen.ground.CarverPaths.
++    /** What the next ellipsoids look like inside: the floor level of a cave, or the factors per height of a canyon. */
++    default void weft$shape(final double floorLevel, final float @org.jspecify.annotations.Nullable [] widthFactorPerHeight) {
++    }
++
++    /** A tunnel begins, with step 0, or as a branch of the last one that began with 0. */
++    default void weft$tunnel(final int step) {
++    }
++
++    /** Before each ellipsoid of a tunnel: false ends the tunnel. */
++    default boolean weft$canReach(
++        final net.minecraft.world.level.ChunkPos chunkPos, final double x, final double z, final int currentStep, final int totalSteps, final float thickness
++    ) {
++        return net.minecraft.world.level.levelgen.carver.WorldCarver.canReach(chunkPos, x, z, currentStep, totalSteps, thickness);
++    }
++
++    /** True: this output does not want the blocks of the ellipsoid. */
++    default boolean weft$ellipsoid(final double x, final double y, final double z, final double horizontalRadius, final double verticalRadius) {
++        return false;
++    }
++    // Weft end - world generation
+ }

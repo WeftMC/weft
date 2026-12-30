@@ -1,0 +1,106 @@
+--- a/net/minecraft/network/syncher/SynchedEntityData.java
++++ b/net/minecraft/network/syncher/SynchedEntityData.java
+@@ -24,7 +_,36 @@
+     private SynchedEntityData(final SyncedDataHolder entity, final SynchedEntityData.DataItem<?>[] itemsById) {
+         this.entity = entity;
+         this.itemsById = itemsById;
+-    }
++        // Weft start - data mirror
++        if (weft.entity.DataMirror.SWITCH.enabled()) {
++            for (final SynchedEntityData.DataItem<?> item : itemsById) {
++                item.weft$holder = entity;
++                entity.weft$dataChanged(item.accessor.id(), item.value);
++            }
++        }
++        // Weft end - data mirror
++    }
++
++    // Weft start - data mirror
++    /** Whose it is, for the text of a check. */
++    public SyncedDataHolder weft$entity() {
++        return this.entity;
++    }
++    // Weft end - data mirror
++
++    // Weft start - read ahead
++    public int weft$size() {
++        return this.itemsById.length;
++    }
++
++    public int weft$readItems() {
++        int sum = 0;
++        for (final SynchedEntityData.DataItem<?> item : this.itemsById) {
++            sum += item.isDirty() ? 1 : 0;
++        }
++        return sum;
++    }
++    // Weft end - read ahead
+ 
+     public static <T> EntityDataAccessor<T> defineId(final Class<? extends SyncedDataHolder> clazz, final EntityDataSerializer<T> type) {
+         if (LOGGER.isDebugEnabled()) {
+@@ -60,20 +_,41 @@
+     public <T> void set(final EntityDataAccessor<T> accessor, final T value, final boolean forceDirty) {
+         SynchedEntityData.DataItem<T> dataItem = this.getItem(accessor);
+         if (forceDirty || ObjectUtils.notEqual(value, dataItem.getValue())) {
++            if (weft.area.Areas.isAsking()) this.weft$changing(); // Weft - areas
+             dataItem.setValue(value);
+             this.entity.onSyncedDataUpdated(accessor);
+             dataItem.setDirty(true);
+             this.isDirty = true;
++            this.weft$tellEntity(); // Weft - skip idle entities in the tracker
+         }
+     }
+ 
+     // CraftBukkit start - add method from above
+     public <T> void markDirty(final EntityDataAccessor<T> accessor) {
++        if (weft.area.Areas.isAsking()) this.weft$changing(); // Weft - areas
+         this.getItem(accessor).setDirty(true);
+         this.isDirty = true;
++        this.weft$tellEntity(); // Weft - skip idle entities in the tracker
+     }
+     // CraftBukkit end
+ 
++    // Weft start - areas
++    /** Before an item gets another value or becomes dirty. */
++    private void weft$changing() {
++        if (this.entity instanceof final net.minecraft.world.entity.Entity changed) {
++            weft.area.Gate.writes(changed, weft.area.Cause.OTHER_ENTITY);
++        }
++    }
++    // Weft end - areas
++
++    // Weft start - skip idle entities in the tracker
++    private void weft$tellEntity() {
++        if (this.entity instanceof net.minecraft.world.entity.Entity holder) {
++            holder.weft$dataDirty = true;
++        }
++    }
++    // Weft end - skip idle entities in the tracker
++
+     public boolean isDirty() {
+         return this.isDirty;
+     }
+@@ -195,6 +_,7 @@
+     public static class DataItem<T> {
+         private final EntityDataAccessor<T> accessor;
+         private T value;
++        @Nullable SyncedDataHolder weft$holder; // Weft - data mirror
+         private final T initialValue;
+         private boolean dirty;
+ 
+@@ -209,6 +_,15 @@
+         }
+ 
+         public void setValue(final T value) {
++            // Weft start - data mirror - one writer after the other: a plugin may write on a thread of the network while the server thread writes too, and the copy must be of the one whose value stays
++            if (this.weft$holder != null) {
++                synchronized (this) {
++                    this.value = value;
++                    this.weft$holder.weft$dataChanged(this.accessor.id(), value);
++                }
++                return;
++            }
++            // Weft end - data mirror
+             this.value = value;
+         }
+ 

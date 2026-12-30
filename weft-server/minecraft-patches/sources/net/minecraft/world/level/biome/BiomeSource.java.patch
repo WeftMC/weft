@@ -1,0 +1,24 @@
+--- a/net/minecraft/world/level/biome/BiomeSource.java
++++ b/net/minecraft/world/level/biome/BiomeSource.java
+@@ -151,12 +_,20 @@
+     }
+ 
+     public final NoiseBiomeResolver createUncachedResolver(final RandomState randomState) {
++        // Weft start - world generation - what one question needs several times is computed once
++        final NoiseBiomeResolver own = weft.worldgen.climate.SingleBiomes.of(this, randomState, null);
++        if (own != null) return own;
++        // Weft end - world generation
+         return this.createResolver(randomState.createClimateSampler(SamplerContext.EMPTY_UNCACHED));
+     }
+ 
+     public final NoiseBiomeResolver createCachingResolver(final RandomState randomState) {
+         SamplerContext context = SamplerContext.builder().enableCaches().build();
+-        return this.createResolver(randomState.createClimateSampler(context));
++        // Weft start - world generation
++        final Climate.Sampler sampler = randomState.createClimateSampler(context);
++        final NoiseBiomeResolver own = weft.worldgen.climate.SingleBiomes.of(this, randomState, sampler);
++        return own != null ? own : this.createResolver(sampler);
++        // Weft end - world generation
+     }
+ 
+     public abstract NoiseBiomeResolver createResolver(Climate.Sampler sampler);

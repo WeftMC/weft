@@ -1,0 +1,13 @@
+--- a/net/minecraft/advancements/predicates/LocationPredicate.java
++++ b/net/minecraft/advancements/predicates/LocationPredicate.java
+@@ -52,8 +_,8 @@
+ 
+         BlockPos pos = BlockPos.containing(x, y, z);
+         boolean loaded = level.isLoaded(pos);
+-        return (!this.biomes.isPresent() || loaded && this.biomes.get().contains(level.getBiome(pos)))
+-            && (!this.structures.isPresent() || loaded && level.structureManager().getStructureWithPieceAt(pos, this.structures.get()) != null)
++        return (!this.biomes.isPresent() || loaded && this.biomes.get().contains(weft.player.BiomeMemo.getBiome(level, pos))) // Weft - one biome for all conditions
++            && (!this.structures.isPresent() || loaded && (weft.world.StructureStarts.SWITCH.on() ? level.weft$structureStarts.isInside(this.structures.get()::contains, pos) : level.structureManager().getStructureWithPieceAt(pos, this.structures.get()) != null)) // Weft - structure starts
+             && (!this.smokey.isPresent() || loaded && this.smokey.get() == CampfireBlock.isSmokeyPos(level, pos))
+             && (!this.light.isPresent() || this.light.get().matches(level, pos))
+             && (!this.block.isPresent() || this.block.get().matches(level, pos))

@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/material/FluidState.java
++++ b/net/minecraft/world/level/material/FluidState.java
+@@ -128,6 +_,7 @@
+     }
+ 
+     public void tick(final ServerLevel level, final BlockPos pos, final BlockState blockState) {
++        if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getType())) { weft.lane.Lane.call(() -> this.tick(level, pos, blockState)); return; } // Weft - lane
+         this.getType().tick(level, pos, blockState, this);
+     }
+ 
+@@ -140,6 +_,7 @@
+     }
+ 
+     public void randomTick(final ServerLevel level, final BlockPos pos, final RandomSource random) {
++        if (weft.lane.PluginBlocks.any && weft.lane.PluginBlocks.isCall(this.getType())) { weft.lane.Lane.call(() -> this.randomTick(level, pos, random)); return; } // Weft - lane
+         this.getType().randomTick(level, pos, this, random);
+     }
+ 

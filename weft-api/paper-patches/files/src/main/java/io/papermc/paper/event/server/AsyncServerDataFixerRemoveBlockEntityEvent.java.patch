@@ -1,0 +1,11 @@
+--- a/src/main/java/io/papermc/paper/event/server/AsyncServerDataFixerRemoveBlockEntityEvent.java
++++ b/src/main/java/io/papermc/paper/event/server/AsyncServerDataFixerRemoveBlockEntityEvent.java
+@@ -37,7 +_,7 @@
+         final BlockPosition blockPosition,
+         final PersistentDataContainerView persistentDataContainerView
+     ) {
+-        super(!Bukkit.isPrimaryThread());
++        super(!weft.api.TickThreads.isTickThread()); // Weft - lane
+         this.worldKey = worldKey;
+         this.blockEntityType = blockEntityType;
+         this.blockPosition = blockPosition;

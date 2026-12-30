@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/level/levelgen/densityfunction/generator/EndIslandFunction.java
++++ b/net/minecraft/world/level/levelgen/densityfunction/generator/EndIslandFunction.java
+@@ -46,7 +_,7 @@
+         RandomSource islandRandom = context.createEndIslandRandom();
+         islandRandom.consumeCount(17292);
+         SimplexNoise islandNoise = new SimplexNoise(islandRandom, true);
+-        return new EndIslandFunction.Sampler(islandNoise);
++        return weft.worldgen.climate.EndIslands.of(islandNoise, new EndIslandFunction.Sampler(islandNoise)); // Weft - world generation - the islands listed once
+     }
+ 
+     @Override

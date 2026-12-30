@@ -1,0 +1,21 @@
+--- a/net/minecraft/world/level/levelgen/placement/PlacementModifier.java
++++ b/net/minecraft/world/level/levelgen/placement/PlacementModifier.java
+@@ -17,4 +_,18 @@
+     InclusiveRange<Integer> modifyXzDomain(InclusiveRange<Integer> inputDomain);
+ 
+     MapCodec<? extends PlacementModifier> codec();
++
++    // Weft start - feature positions without lists
++    /**
++     * Calls {@code positions.next(next, place)} for the places of {@link #modify} in the same order. The rule finds all of them before anything happens at the first one, as in
++     * {@link FeaturePlacer}: both draw from the same random numbers. Rules with one place at most, or that draw nothing after the first, do it without a list.
++     */
++    default void weft$positions(final weft.worldgen.Positions positions, final int next, final BlockPos pos) {
++        final java.util.ArrayList<BlockPos> found = new java.util.ArrayList<>();
++        this.modify(positions.context, positions.random, pos, found::add);
++        for (int i = 0; i < found.size(); ++i) {
++            positions.next(next, found.get(i));
++        }
++    }
++    // Weft end - feature positions without lists
+ }

@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement.java
++++ b/net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement.java
+@@ -177,6 +_,13 @@
+         }
+ 
+         public boolean shouldGenerate(final long seed, final int salt, final int sourceX, final int sourceZ, final float probability, final @org.jspecify.annotations.Nullable Integer saltOverride) { // Paper - Add missing structure set seed configs
++            // Weft start - world generation - the same numbers without a generator
++            if (weft.worldgen.climate.Spread.SWITCH.on()) {
++                final boolean own = weft.worldgen.climate.Spread.starts(this, seed, salt, sourceX, sourceZ, probability, saltOverride);
++                if (weft.Weft.VERIFY) weft.Verify.check("gen.random", own == this.reducer.shouldGenerate(seed, salt, sourceX, sourceZ, probability, saltOverride), () -> this + " at " + sourceX + " " + sourceZ);
++                return own;
++            }
++            // Weft end - world generation
+             return this.reducer.shouldGenerate(seed, salt, sourceX, sourceZ, probability, saltOverride); // Paper - Add missing structure set seed configs
+         }
+ 

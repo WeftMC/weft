@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/item/PrimedTnt.java
++++ b/net/minecraft/world/entity/item/PrimedTnt.java
+@@ -104,7 +_,7 @@
+ 
+     @Override
+     public void tick() {
+-        if (this.level().paperConfig().fixes.maxTntPerTick > 0 && ++this.level().currentPrimedTnt > this.level().paperConfig().fixes.maxTntPerTick) { return; } // Paper - max TNT per tick
++        if (this.level().paperConfig().fixes.maxTntPerTick > 0 && (weft.area.Budgets.of(this) != null ? !weft.area.Budgets.of(this).takeTnt(this.tickCount, this.getFuse() <= 1, this.level().paperConfig().fixes.maxTntPerTick) : ++this.level().currentPrimedTnt > this.level().paperConfig().fixes.maxTntPerTick)) { return; } // Paper - max TNT per tick
+         this.handlePortal();
+         this.applyGravity();
+         this.move(MoverType.SELF, this.getDeltaMovement());
+@@ -227,6 +_,7 @@
+ 
+     @Override
+     public @Nullable Entity teleport(final TeleportTransition transition) {
++        if (weft.lane.Lane.isJourney(this, transition)) return weft.lane.Lane.travel(this, transition, () -> this.teleport(transition)); // Weft - lane - with what follows here, once
+         Entity newEntity = super.teleport(transition);
+         if (newEntity instanceof PrimedTnt tnt) {
+             tnt.setUsedPortal(true);

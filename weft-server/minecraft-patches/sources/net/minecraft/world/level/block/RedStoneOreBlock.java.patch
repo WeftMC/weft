@@ -1,0 +1,17 @@
+--- a/net/minecraft/world/level/block/RedStoneOreBlock.java
++++ b/net/minecraft/world/level/block/RedStoneOreBlock.java
+@@ -40,12 +_,12 @@
+             // CraftBukkit start
+             if (entity instanceof Player player) {
+                 org.bukkit.event.player.PlayerInteractEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callPlayerInteractEvent(player, org.bukkit.event.block.Action.PHYSICAL, pos, null, null, null);
+-                if (!event.isCancelled()) {
++                if (!event.isCancelled() && !(weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this))) { // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+                     interact(level.getBlockState(pos), level, pos, entity); // add entity
+                 }
+             } else {
+                 org.bukkit.event.entity.EntityInteractEvent event = new org.bukkit.event.entity.EntityInteractEvent(entity.getBukkitEntity(), org.bukkit.craftbukkit.block.CraftBlock.at(level, pos));
+-                if (event.callEvent()) {
++                if (event.callEvent() && !(weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this))) { // Weft - lane - somebody else has taken it while the area waited: another block has no such property, and that would end the areas
+                     interact(level.getBlockState(pos), level, pos, entity); // add entity
+                 }
+             }

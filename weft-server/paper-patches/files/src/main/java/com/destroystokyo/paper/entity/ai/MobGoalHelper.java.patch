@@ -1,0 +1,11 @@
+--- a/src/main/java/com/destroystokyo/paper/entity/ai/MobGoalHelper.java
++++ b/src/main/java/com/destroystokyo/paper/entity/ai/MobGoalHelper.java
+@@ -22,7 +_,7 @@
+ 
+ public class MobGoalHelper {
+ 
+-    private static final Map<Class<? extends Goal>, Class<? extends Mob>> GENERIC_TYPE_CACHE = new HashMap<>();
++    private static final Map<Class<? extends Goal>, Class<? extends Mob>> GENERIC_TYPE_CACHE = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - state
+     public static final Map<Class<? extends net.minecraft.world.entity.Mob>, Class<? extends Mob>> BUKKIT_BRIDGE = Util.make(new LinkedHashMap<>(), map -> {
+         //<editor-fold defaultstate="collapsed" desc="bukkitMap Entities">
+         // Start generate - MobGoalHelper#BUKKIT_BRIDGE

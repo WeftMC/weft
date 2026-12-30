@@ -1,0 +1,15 @@
+--- a/src/main/java/io/papermc/paper/configuration/PaperConfigurations.java
++++ b/src/main/java/io/papermc/paper/configuration/PaperConfigurations.java
+@@ -415,9 +_,12 @@
+                 final ContextMap contextMap = createWorldContextMap(level);
+                 WORLD_CONFIG_INSTANCES.put(contextMap, level.paperConfig()); // fallbacks must read the instance the reloader populates
+                 this.createWorldConfig(contextMap, reloader(this.worldConfigClass, level.paperConfig()));
++                level.weft$despawnRanges.clear(); // Weft - despawn ranges
+             }
+         } catch (final Exception ex) {
+             throw new RuntimeException("Could not reload paper configuration files", ex);
++        } finally {
++            weft.entity.WorldGate.changed(); // Weft - world gate
+         }
+     }
+ 

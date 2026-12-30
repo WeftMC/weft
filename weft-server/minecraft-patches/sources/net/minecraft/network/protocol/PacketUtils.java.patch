@@ -1,0 +1,11 @@
+--- a/net/minecraft/network/protocol/PacketUtils.java
++++ b/net/minecraft/network/protocol/PacketUtils.java
+@@ -19,7 +_,7 @@
+     public static <T extends PacketListener & PacketProcessor.Handler> void ensureRunningOnSameThread(
+         final Packet<? super T> packet, final T listener, final PacketProcessor packetProcessor
+     ) throws RunningOnDifferentThreadException {
+-        if (!packetProcessor.isSameThread()) {
++        if (!packetProcessor.isSameThread() && !weft.area.Here.onAreaThread()) { // Weft - areas - it is his area that handles the packet
+             packetProcessor.scheduleIfPossible(listener, packet);
+             throw RunningOnDifferentThreadException.RUNNING_ON_DIFFERENT_THREAD;
+         }

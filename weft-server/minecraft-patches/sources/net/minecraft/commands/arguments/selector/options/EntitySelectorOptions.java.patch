@@ -1,0 +1,11 @@
+--- a/net/minecraft/commands/arguments/selector/options/EntitySelectorOptions.java
++++ b/net/minecraft/commands/arguments/selector/options/EntitySelectorOptions.java
+@@ -424,7 +_,7 @@
+                         reader.skipWhitespace();
+                         expected.put(name, p -> {
+                             for (Entry<String, Predicate<CriterionProgress>> entry : progress.entrySet()) {
+-                                CriterionProgress criterionx = p.getCriterion(entry.getKey());
++                                CriterionProgress criterionx = p.weft$look(entry.getKey()); // Weft - nothing achieved yet
+                                 if (criterionx == null || !entry.getValue().test(criterionx)) {
+                                     return false;
+                                 }

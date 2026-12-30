@@ -1,0 +1,32 @@
+--- a/net/minecraft/world/entity/SteppedInterpolationTracker.java
++++ b/net/minecraft/world/entity/SteppedInterpolationTracker.java
+@@ -56,4 +_,29 @@
+         this.trackedSteps.clear();
+         this.ticksSinceLastStep = 0;
+     }
++
++    // Weft start - tape, skip idle entities
++    /** Whether a step waits to be sent. Without one it does not matter what predictedDelta is: it only moves steps that are there. */
++    public boolean weft$hasSteps() {
++        return !this.trackedSteps.isEmpty();
++    }
++
++    public int weft$ticks() {
++        return this.ticksSinceLastStep;
++    }
++
++    public void weft$ticks(final int ticks) {
++        this.ticksSinceLastStep = ticks;
++    }
++
++    /** {@link #getPositionPath} and {@link #clear} if no step waits: the ticks of the only step of that path, or 0 if it is a linear one. -1 if steps wait, then nothing was done. */
++    public int weft$take() {
++        if (!this.trackedSteps.isEmpty()) {
++            return -1;
++        }
++        final int ticks = Math.max(this.ticksSinceLastStep, 0);
++        this.ticksSinceLastStep = 0;
++        return ticks;
++    }
++    // Weft end - tape, skip idle entities
+ }

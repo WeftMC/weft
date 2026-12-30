@@ -1,0 +1,36 @@
+--- a/net/minecraft/world/level/block/DispenserBlock.java
++++ b/net/minecraft/world/level/block/DispenserBlock.java
+@@ -60,7 +_,20 @@
+         return InteractionResult.SUCCESS;
+     }
+ 
++    // Weft start - lane
++    /** Droppers do, and with a data pack dispensers may as well. */
++    private static boolean weft$moves(final List<DispenseBehavior> behaviors) {
++        for (final DispenseBehavior behavior : behaviors) {
++            if (behavior instanceof net.minecraft.core.dispenser.InsertIntoContainerDispenseBehavior) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - lane
++
+     public void dispenseFrom(final ServerLevel level, final BlockState state, final BlockPos pos) {
++        if (weft.lane.Steps.isDispense()) { weft.lane.Lane.call(() -> { if (level.getBlockState(pos).is(this)) this.dispenseFrom(level, state, pos); }); return; } // Weft - lane - what it has thrown or placed is still in its slot until the end
+         BlockEntityType<? extends DispenserBlockEntity> blockEntityType = this.getBlockEntityType();
+         DispenserBlockEntity blockEntity = level.getBlockEntity(pos, blockEntityType).orElse(null);
+         if (blockEntity == null) {
+@@ -79,6 +_,12 @@
+                 ItemStack itemStack = blockEntity.getItem(slot);
+                 List<DispenseBehavior> behaviors = this.getDispenseMethods(level, itemStack);
+                 if (!org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockPreDispenseEvent(level, pos, itemStack, slot)) return; // Paper - Add BlockPreDispenseEvent
++                // Weft start - lane - an item that goes into a chest is in no container while listeners run
++                if (weft.lane.Steps.isStep(org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList()) && weft$moves(behaviors)) {
++                    weft.lane.Lane.call(() -> { if (!blockEntity.isRemoved() && blockEntity.getItem(slot) == itemStack && !itemStack.isEmpty()) blockEntity.setItem(slot, DispenseBehavior.dispense(behaviors, source, itemStack)); });
++                    return;
++                }
++                // Weft end - lane
+                 blockEntity.setItem(slot, DispenseBehavior.dispense(behaviors, source, itemStack));
+             }
+         }

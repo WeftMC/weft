@@ -1,0 +1,27 @@
+--- a/net/minecraft/world/level/levelgen/carver/CaveWorldCarver.java
++++ b/net/minecraft/world/level/levelgen/carver/CaveWorldCarver.java
+@@ -71,6 +_,7 @@
+             double startVerticalRadiusMultiplier = this.startVerticalRadiusMultiplier.sample(random);
+             double floorLevel = this.floorLevel.sample(random);
+             WorldCarver.CarveSkipChecker skipChecker = (xd, yd, zd, worldY) -> shouldSkip(xd, yd, zd, floorLevel);
++            output.weft$shape(floorLevel, null); // Weft - world generation
+             int tunnels = 1;
+             if (random.nextInt(4) == 0) {
+                 double yScale = this.roomVerticalRadiusMultiplier.sample(random);
+@@ -149,6 +_,7 @@
+         final CarverOutput output,
+         final WorldCarver.CarveSkipChecker skipChecker
+     ) {
++        output.weft$tunnel(step); // Weft - world generation
+         RandomSource random = RandomSource.createThreadLocalInstance(tunnelSeed);
+         int splitPoint = random.nextInt(dist / 2) + dist / 4;
+         boolean steep = random.nextInt(6) == 0;
+@@ -208,7 +_,7 @@
+             }
+ 
+             if (random.nextInt(4) != 0) {
+-                if (!WorldCarver.canReach(chunkPos, x, z, currentStep, dist, thickness)) {
++                if (!output.weft$canReach(chunkPos, x, z, currentStep, dist, thickness)) { // Weft - world generation
+                     return;
+                 }
+ 

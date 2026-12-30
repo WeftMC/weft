@@ -1,0 +1,589 @@
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -459,8 +_,44 @@
+         return executed;
+     }
+ 
++    // Weft start - mid-tick precheck
++    private static final weft.Switch weft$MID_TICK = weft.Switch.of("midTickPrecheck", true);
++    private Map<ResourceKey<Level>, ServerLevel> weft$midTickKey; // the value of this.levels that the array was made from
++    private ServerChunkCache[] weft$midTickCaches;
++
++    /** The two fields must not keep a level that is unloaded: if no other level ticks anything, nobody asks for them again. */
++    private void weft$levelsChanged() {
++        this.weft$midTickKey = null;
++        this.weft$midTickCaches = null;
++    }
++
++    /**
++     * Whether a poll of any world would find something to do. This is asked before Paper reads the clock, which it does
++     * after every entity and block. The back-off then starts at the last poll that had work, so a task that arrives after
++     * a quiet time can run a few microseconds earlier than the back-off of an empty poll would allow.
++     */
++    private boolean weft$hasMidTickWork() {
++        if (this.weft$midTickKey != this.levels) {
++            this.weft$midTickKey = this.levels;
++            this.weft$midTickCaches = this.levels.values().stream().map(ServerLevel::getChunkSource).toArray(ServerChunkCache[]::new);
++        }
++        for (final ServerChunkCache cache : this.weft$midTickCaches) {
++            if (cache.weft$hasPollWork()) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - mid-tick precheck
++
+     @Override
+     public final void moonrise$executeMidTickTasks() {
++        if (weft.area.Here.onAreaThread() || weft.area.AreaRun.isBeside()) return; // Weft - areas - not while areas run, they read what it changes
++        // Weft start - mid-tick precheck
++        if (weft$MID_TICK.on() && !this.weft$hasMidTickWork()) {
++            return;
++        }
++        // Weft end - mid-tick precheck
+         final long startTime = System.nanoTime();
+         if ((startTime - this.lastMidTickExecute) <= CHUNK_TASK_QUEUE_BACKOFF_MIN_TIME || (startTime - this.lastMidTickExecuteFailure) <= TASK_EXECUTION_FAILURE_BACKOFF) {
+             // it's shown to be bad to constantly hit the queue (chunk loads slow to a crawl), even if no tasks are executed.
+@@ -489,6 +_,7 @@
+                 final long extraSleep = (long)Math.round(overuseCount*CHUNK_TASK_QUEUE_BACKOFF_MIN_TIME);
+ 
+                 this.lastMidTickExecute = currTime + extraSleep;
++                weft.Timings.end(weft.Timings.Phase.MID_TICK, startTime); // Weft - timings
+                 return;
+             }
+         }
+@@ -954,10 +_,20 @@
+     }
+ 
+     public void saveGlobalData(final boolean flush) {
++        // Weft start - level.dat of an autosave on a thread of its own
++        this.weft$saveGlobalData(flush, false);
++    }
++
++    private void weft$saveGlobalData(final boolean flush, final boolean autosave) {
++        // Weft end - level.dat of an autosave on a thread of its own
+         this.scoreboard.storeToSaveDataIfDirty(this.getDataStorage().computeIfAbsent(ScoreboardSaveData.TYPE));
+         // Paper end - split out global level data
+         GameProfile singleplayerProfile = this.getSingleplayerProfile();
+-        this.storageSource.saveDataTag(this.worldData, singleplayerProfile == null ? null : singleplayerProfile.id());
++        // Weft start - level.dat of an autosave on a thread of its own
++        final java.util.UUID weftPlayer = singleplayerProfile == null ? null : singleplayerProfile.id();
++        if (autosave) this.storageSource.weft$saveDataTagLater(this.worldData, weftPlayer); else
++        this.storageSource.saveDataTag(this.worldData, weftPlayer);
++        // Weft end - level.dat of an autosave on a thread of its own
+         this.mapDataCache.unloadUnused(); // Paper - Unload unused map data
+         if (flush) {
+             this.savedDataStorage.saveAndJoin();
+@@ -996,6 +_,7 @@
+     // CraftBukkit end
+ 
+     protected void stopServer() {
++        weft.net.JoinWarmup.stop(); // Weft - join warm-up
+         if (Thread.currentThread() == this.serverThread) this.executeAllRecentInternalTasks(); // Paper - execute tasks on stop
+         // CraftBukkit start - prevent double stopping on multiple threads
+         synchronized (this.stopLock) {
+@@ -1012,6 +_,10 @@
+         }
+ 
+         LOGGER.info("Stopping server");
++        weft.net.ChunkSends.stop(); // Weft - several threads - before listeners hear of it and players leave
++        weft.kinds.LandAhead.stop(); // Weft - chunk loaders ahead of the tick
++        weft.area.Crew.stop(); // Weft - engine
++        if (this.isSameThread()) weft.net.LeaveQueue.finish(this.getConnection().getConnections()); // Weft - many leaves at once
+         Commands.COMMAND_SENDING_POOL.shutdownNow(); // Paper - Perf: Async command map building; Shutdown and don't bother finishing
+         // CraftBukkit start
+         if (this.server != null) {
+@@ -1027,6 +_,7 @@
+             this.playerList.saveAll();
+             this.playerList.removeAllForShutdown(this.isRestarting); // Paper
+             this.getConnection().handleAllDisconnections(); // Paper
++            weft.save.PlayerFiles.awaitAll(); // Weft - files of players on a thread of their own
+         }
+ 
+         LOGGER.info("Saving worlds");
+@@ -1182,10 +_,9 @@
+             this.packetProcessor.executeSinglePacket();
+         }
+         profiler.popPush("moonrise:run_all_packets");
+-        while (this.packetProcessor.executeSinglePacket()) {
+-            // execute possibly latency sensitive chunk system tasks (see above)
+-            ((ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer)this).moonrise$executeMidTickTasks(); // Paper - rewrite chunk system
+-        }
++        final long x15xpackets = weft.Timings.start(); // Weft - timings
++        weft.area.PacketRound.startTick(this); // Weft - areas - with the loop that was here
++        weft.Timings.end(weft.Timings.Phase.X_PACKETS_END, x15xpackets); // Weft - timings
+         profiler.popPush("moonrise:run_all_chunk");
+         // Paper start - rewrite chunk system
+         for (final ServerLevel world : this.getAllLevels()) {
+@@ -1213,6 +_,7 @@
+         final ProfilerFiller profiler = Profiler.get();
+ 
+         profiler.push("moonrise:execute_tasks_until_tick");
++        this.weft$tickIsOver(); // Weft - areas
+         this.waitingForNextTick = true;
+         // implement waitForTasks
+         final boolean isLoggingEnabled = this.isTickTimeLoggingEnabled();
+@@ -1227,16 +_,18 @@
+ 
+                 // execute tasks while there are tasks and there is time left
+                 while (this.pollTask() && (Util.getNanos() - deadline < 0L));
++                final boolean weft$goesOn = this.weft$beforeSleep(); // Weft - woken for finished chunks between two ticks
+ 
+                 final long now = Util.getNanos();
+ 
+                 // record execution time
+                 this.taskExecutionTime += (now - start);
++                if (weft$goesOn) continue; // Weft - woken for finished chunks between two ticks
+ 
+                 // wait for unpark or deadline
+                 final long toWait = deadline - now;
+                 if (toWait > 0L) {
+-                    LockSupport.parkNanos("waiting for tick or tasks", toWait);
++                    this.weft$sleep(toWait, "waiting for tick or tasks"); // Weft - wake the main thread once
+                     if (isLoggingEnabled) {
+                         this.idleTimeNanos += Util.getNanos() - now;
+                     }
+@@ -1247,16 +_,38 @@
+             }
+         } finally {
+             this.waitingForNextTick = false;
++            this.weft$asleep = false; // Weft - woken for finished chunks between two ticks
+         }
+         profiler.pop();
+     }
+     // Paper end - improve tick loop
+ 
++    // Weft start - areas, join queue, work between ticks
++    /** Before the server waits for the next tick, however late it is. What it takes counts as what other tasks take that Paper runs while it waits. */
++    private void weft$tickIsOver() {
++        weft.area.PacketRound.gather(this); // Weft - areas - only for measurements
++        final long start = Util.getNanos();
++        weft.net.JoinQueue.drain(this); // Weft - join queue
++        weft.area.PacketRound.betweenTicks(this); // Weft - areas
++        weft.world.Pause.use(this); // Weft - work between ticks
++        weft.net.JoinWarmup.step(this); // Weft - join warm-up
++        weft.net.MainWaker.tickEnded(this, this.currentTickStart); // Weft - stay awake, warm up
++        if (weft.kinds.LandAhead.SWITCH.enabled()) weft.kinds.LandAhead.open(this); // Weft - chunk loaders ahead of the tick
++        this.taskExecutionTime += Util.getNanos() - start;
++    }
++    // Weft end - areas, join queue, work between ticks
++
+     protected void runServer() {
+         try {
+             if (!this.initServer()) {
+                 throw new IllegalStateException("Failed to initialize server");
+             }
++            weft.engine.HugePages.start(); // Weft - large memory pages
++            weft.engine.CompilerThreads.start(); // Weft - compiler threads give way
++            weft.engine.GiveBack.start(); // Weft - memory of an empty server
++            weft.engine.LongTicks.start(this.serverThread); // Weft - what happens in long ticks
++            if (weft.engine.WeftEngine.SWITCH.enabled() || weft.area.Areas.ENABLED) weft.area.Crew.start(weft.area.Crew.THREADS); // Weft - engine
++            weft.area.OneThread.started(); // Weft - areas
+ 
+             this.nextTickTimeNanos = Util.getNanos();
+             this.initTickSchedule(); // Paper - improve tick loop
+@@ -1276,6 +_,9 @@
+             final long actualDoneTimeMs = System.currentTimeMillis() - org.bukkit.craftbukkit.Main.BOOT_TIME.toEpochMilli(); // Paper - Improve startup message
+             LOGGER.info("Done ({})! For help, type \"help\"", String.format(java.util.Locale.ROOT, "%.3fs", actualDoneTimeMs / 1000.00D)); // Paper - Improve startup message
+             this.hasStarted = true;
++            weft.warm.StartArchive.up(); // Weft - archive of loaded classes
++            weft.net.JoinWarmup.start(this); // Weft - join warm-up
++            weft.warm.GenerationClasses.start(); // Weft - classes of the first village
+             org.spigotmc.WatchdogThread.tick();
+             // Paper end
+             org.spigotmc.WatchdogThread.hasStarted = true; // Paper
+@@ -1439,6 +_,12 @@
+         // CraftBukkit end
+     }
+ 
++    // Weft start - join queue
++    public final long weft$nextTickTime() {
++        return this.nextTickTimeNanos;
++    }
++    // Weft end - join queue
++
+     public NotificationManager notificationManager() {
+         return this.notificationManager;
+     }
+@@ -1454,17 +_,110 @@
+         }
+     }
+ 
++    // Weft start - woken for finished chunks between two ticks
++    private volatile boolean weft$asleep;
++
++    public final void weft$wakeForChunks() {
++        if (this.weft$asleep) {
++            this.weft$asleep = false;
++            LockSupport.unpark(this.getRunningThread());
++        }
++    }
++
++    /** Between two ticks: gives the chunk loaders of the players their turn. Returns whether one had something to do. */
++    private boolean weft$chunkLoaders() {
++        if (!this.waitingForNextTick || this.nextTickTimeNanos - Util.getNanos() < 3_000_000L) {
++            return false;
++        }
++        boolean ret = false;
++        for (final ServerLevel level : this.getAllLevels()) {
++            ret |= ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)level).moonrise$getPlayerChunkLoader().weft$betweenTicks();
++        }
++        return ret;
++    }
++
++    private boolean weft$chunkWork() {
++        for (final ServerLevel level : this.getAllLevels()) {
++            if (level.getChunkSource().weft$hasPollWork()) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    private boolean weft$chunkProgress() {
++        for (final ServerLevel level : this.getAllLevels()) {
++            if (((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)level).moonrise$getPlayerChunkLoader().weft$hasProgress()) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - woken for finished chunks between two ticks
++
++    // Weft start - woken for finished chunks between two ticks, chunk loaders ahead of the tick
++    private boolean weft$progress; // only between the two methods
++
++    /** When nothing is in the queues, before {@link #weft$sleep}. Returns whether something was done, or is to do by now: then the queues have to be looked at again. */
++    private boolean weft$beforeSleep() {
++        weft.net.News.flushIfDue(); // Weft - flush rule between ticks
++        this.weft$progress = false;
++        if (this.waitingForNextTick && weft.worldgen.GenPipe.WAKE.on()) {
++            if (this.weft$chunkLoaders()) {
++                return true;
++            }
++            // first announce, then look again
++            this.weft$asleep = true;
++            if (this.weft$chunkWork()) {
++                this.weft$asleep = false;
++                return true;
++            }
++            this.weft$progress = this.weft$chunkProgress();
++        }
++        if (weft.kinds.LandAhead.SWITCH.enabled() && this.waitingForNextTick && !this.runningTask() && weft.kinds.LandAhead.step()) {
++            this.weft$asleep = false;
++            return true;
++        }
++        return false;
++    }
++
++    private void weft$sleep(final long nanos, final String reason) {
++        long l1 = this.weft$progress ? Math.min(nanos, 5_000_000L) : nanos;
++        if (weft.kinds.LandAhead.SWITCH.enabled() && this.waitingForNextTick && !this.runningTask()) l1 = weft.kinds.LandAhead.sleep(l1);
++        // Weft start - flush rule between ticks, wake the main thread once
++        if (!weft.net.News.isEmpty()) l1 = Math.min(l1, Math.max(weft.net.News.timeLeft(), 1L));
++        if (weft.net.MainWaker.SWITCH.enabled()) weft.net.MainWaker.park(this, l1, this.waitingForNextTick); else
++        // Weft end - flush rule between ticks, wake the main thread once
++        LockSupport.parkNanos(reason, l1);
++        this.weft$asleep = false;
++    }
++    // Weft end - woken for finished chunks between two ticks, chunk loaders ahead of the tick
++
+     @Override
+     protected void waitForTasks() {
+         boolean shouldLogTime = this.isTickTimeLoggingEnabled();
+         long waitStart = shouldLogTime ? Util.getNanos() : 0L;
++        if (this.weft$beforeSleep()) return; // Weft - woken for finished chunks between two ticks
+         long waitNanos = this.waitingForNextTick ? this.nextTickTimeNanos - Util.getNanos() : 100000L;
+-        LockSupport.parkNanos("waiting for tasks", waitNanos);
++        this.weft$sleep(waitNanos, "waiting for tasks"); // Weft - wake the main thread once
+         if (shouldLogTime) {
+             this.idleTimeNanos = this.idleTimeNanos + (Util.getNanos() - waitStart);
+         }
+     }
+ 
++    // Weft start - wake the main thread once
++    @Override
++    protected void weft$wake(final boolean mayWait) {
++        weft.net.MainWaker.wake(this.serverThread, mayWait);
++    }
++
++    /** The main thread asks after it has said that it is going to sleep: packets have a queue of their own. */
++    @Override
++    public final boolean weft$hasPendingTasks() {
++        return super.weft$hasPendingTasks() || this.packetProcessor.weft$hasPackets();
++    }
++    // Weft end - wake the main thread once
++
+     @Override
+     // Paper start - anything that does try to post to main during watchdog crash, run on watchdog
+     public TickTask wrapRunnable(Runnable runnable) {
+@@ -1502,6 +_,13 @@
+         return mayHaveMoreTasks;
+     }
+ 
++    // Weft start - areas
++    /** One task of those that come while the server waits for its next tick, if there is one. Server thread. */
++    public final boolean weft$pollTask() {
++        return this.pollTask();
++    }
++    // Weft end - areas
++
+     private boolean pollTaskInternal() {
+         if (super.pollTask()) {
+             this.moonrise$executeMidTickTasks(); // Paper - rewrite chunk system
+@@ -1524,6 +_,7 @@
+     protected void doRunTask(final TickTask task) {
+         Profiler.get().incrementCounter("runTask");
+         super.doRunTask(task);
++        if (!weft.net.News.isEmpty() && this.isSameThread()) weft.net.News.flushIfDue(); // Weft - flush rule between ticks
+     }
+ 
+     private Optional<ServerStatus.Favicon> loadStatusIcon() {
+@@ -1568,6 +_,27 @@
+         return false;
+     }
+ 
++    // Weft start - timings
++    private long weft$tickBegan;
++    private long weft$tickStart; // when the tasks at its beginning are done
++
++    /** With the tasks at the beginning of a tick, which count as a part of it in Paper too. */
++    private void weft$beginTick() {
++        this.weft$tickBegan = weft.Timings.startTick(); // Weft - timings
++        weft.worldgen.GiveWay.tick(true); // Weft - generation gives way to the tick
++        weft.world.LandPace.tick(true); // Weft - land follows the length of the ticks
++        weft.engine.LongTicks.tick(true, this.tickCount + 1); // Weft - what happens in long ticks
++        weft.entity.Surroundings.startTick(); // Weft - surroundings
++    }
++
++    /** Also when the server is empty and the levels do not tick. */
++    private void weft$endTick() {
++        weft.worldgen.GiveWay.tick(false); // Weft - generation gives way to the tick
++        weft.world.LandPace.tick(false); // Weft - land follows the length of the ticks
++        weft.engine.LongTicks.tick(false, this.tickCount); // Weft - what happens in long ticks
++    }
++    // Weft end - timings
++
+     protected void tickServer(final BooleanSupplier haveTime) {
+         org.spigotmc.WatchdogThread.tick(); // Spigot
+         long nano = Util.getNanos();
+@@ -1596,25 +_,32 @@
+                 for (final ServerLevel level : this.levels.values()) {
+                     // process unloads
+                     level.getChunkSource().tick(() -> true, false);
++                    level.weft$areas.paused(); // Weft - areas
+                 }
+                 // Paper end - avoid issues with certain tasks not processing during sleep
+                 this.server.spark.executeMainThreadTasks(); // Paper - spark
+                 this.tickConnection();
++                this.weft$endTick(); // Weft - generation gives way to the tick
+                 this.server.spark.tickEnd(((double)(System.nanoTime() - this.currentTickStart) / 1000000D)); // Paper - spark
+                 return;
+             }
+         }
+ 
++        this.weft$tickStart = weft.Timings.start(); // Weft - timings
++        if (weft.lane.PluginCount.ON) weft.lane.PluginCount.phase(weft.lane.PluginCount.FRONT); // Weft - lane - count what plugins do
+         this.server.spark.tickStart(); // Paper - spark
+-        new com.destroystokyo.paper.event.server.ServerTickStartEvent(this.tickCount+1).callEvent(); // Paper - Server Tick Events
++        final long x15xstartevent = weft.Timings.start(); new com.destroystokyo.paper.event.server.ServerTickStartEvent(this.tickCount+1).callEvent(); weft.Timings.end(weft.Timings.Phase.X_START_EVENT, x15xstartevent); // Paper - Server Tick Events
+         this.tickCount++;
+-        this.tickRateManager.tick();
++        final long x15xrate = weft.Timings.start(); this.tickRateManager.tick(); weft.Timings.end(weft.Timings.Phase.X_RATE, x15xrate);
+         this.tickChildren(haveTime);
++        long weftT = weft.Timings.start(); // Weft - timings
+         if (nano - this.lastServerStatus >= STATUS_EXPIRE_TIME_NANOS) {
+             this.lastServerStatus = nano;
+             this.status = this.buildServerStatus();
+         }
+ 
++        weft.Timings.end(weft.Timings.Phase.TASKS, weftT); // Weft - timings
++        weftT = weft.Timings.start(); // Weft - timings
+         this.ticksUntilAutosave--;
+         // Paper start - Incremental chunk and player saving
+         int playerSaveInterval = io.papermc.paper.configuration.GlobalConfiguration.get().players.autoSave.rate;
+@@ -1626,10 +_,10 @@
+         try {
+             this.isSaving = true;
+             if (playerSaveInterval > 0) {
+-                this.playerList.saveAll(playerSaveInterval);
++                final long x15xsaveplayers = weft.Timings.start(); this.playerList.saveAll(playerSaveInterval); weft.Timings.end(weft.Timings.Phase.X_SAVE_PLAYERS, x15xsaveplayers);
+             }
+             if (fullSave) {
+-                this.saveGlobalData(false);
++                this.weft$saveGlobalData(false, true); // Weft - level.dat of an autosave on a thread of its own
+             }
+             for (final ServerLevel level : this.getAllLevels()) {
+                 if (level.paperConfig().chunks.autoSaveInterval > 0) {
+@@ -1641,14 +_,22 @@
+         }
+         Profiler.get().pop();
+         // Paper end - Incremental chunk and player saving
++        weft.Timings.end(weft.Timings.Phase.SAVING, weftT); // Weft - timings
++        weftT = weft.Timings.start(); // Weft - timings
+ 
+         ProfilerFiller profiler = Profiler.get();
+         this.server.spark.executeMainThreadTasks(); // Paper - spark
+         // Paper start - Server Tick Events
+         long endTime = System.nanoTime();
+         long remaining = this.nextTickTimeNanos - endTime;
++        weft.Timings.end(weft.Timings.Phase.TASKS, weftT); // Weft - timings
++        final long weftListeners = weft.Timings.start(); // Weft - timings
+         new com.destroystokyo.paper.event.server.ServerTickEndEvent(this.tickCount, ((double)(endTime - this.currentTickStart) / 1000000D), remaining).callEvent();
++        weft.Timings.end(weft.Timings.Phase.END_LISTENERS, weftListeners); // Weft - timings
+         // Paper end - Server Tick Events
++        this.weft$endTick(); // Weft - generation gives way to the tick
++        weft.Timings.endTick(this.weft$tickBegan); // Weft - timings
++        if (weft.lane.PluginCount.ON) weft.lane.PluginCount.phase(weft.lane.PluginCount.BETWEEN); // Weft - lane
+         this.server.spark.tickEnd(((double)(endTime - this.currentTickStart) / 1000000D)); // Paper - spark
+         profiler.push("tallying");
+         long tickTime = Util.getNanos() - nano;
+@@ -1666,7 +_,10 @@
+         profiler.push("tick");
+         this.tickFrame.start();
+         // Paper - improve tick loop - moved into runAllTasksAtTickStart
++        this.weft$beginTick(); // Weft - timings
++        final long weftTasks = weft.Timings.start(); // Weft - timings
+         this.runAllTasksAtTickStart(); // Paper - improve tick loop
++        weft.Timings.end(weft.Timings.Phase.TASKS, weftTasks); // Weft - timings
+         this.tickServer(sprinting ? () -> false : this::haveTime);
+         // Paper start - rewrite chunk system
+         final Throwable crash = this.chunkSystemCrash;
+@@ -1756,10 +_,17 @@
+ 
+     protected void tickChildren(final BooleanSupplier haveTime) {
+         ProfilerFiller profiler = Profiler.get();
++        weft.area.OneThread.begin(); // Weft - areas - before anybody asks how many threads there are
++        final long x15xnews = weft.Timings.start(); weft.net.News.beforeTick(this); weft.Timings.end(weft.Timings.Phase.X_NEWS, x15xnews); // Weft - flush rule between ticks
++        if (weft.area.Areas.divides()) net.minecraft.server.network.ServerCommonPacketListenerImpl.weft$suspendAll(); else // Weft - areas
+         this.getPlayerList().getPlayers().forEach(playerx -> playerx.connection.suspendFlushing());
+-        this.server.getScheduler().mainThreadHeartbeat(); // CraftBukkit
++        weft.Timings.end(weft.Timings.Phase.TICK_START, this.weft$tickStart); // Weft - timings
++        weft.net.Tape.beginTick(); // Weft - tape
++        if (weft.area.Areas.divides() && weft.area.AreaRun.isShared()) weft.area.Crew.expectWork(weft.area.AreaRun.AWAKE_NANOS); // Weft - areas - it takes some time to wake them
++        final long weftScheduler = weft.Timings.start(); // Weft - timings
++        final long x15hb = weft.Timings.start(); this.server.getScheduler().mainThreadHeartbeat(); weft.Timings.end(weft.Timings.Phase.X_HEARTBEAT, x15hb); // CraftBukkit
+         // Paper start - optimise Folia entity scheduler
+-        ((io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler)org.bukkit.Bukkit.getGlobalRegionScheduler()).tick();
++        final long x15gr = weft.Timings.start(); ((io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler)org.bukkit.Bukkit.getGlobalRegionScheduler()).tick(); weft.Timings.end(weft.Timings.Phase.X_GLOBAL_REGION, x15gr);
+         for (io.papermc.paper.threadedregions.EntityScheduler scheduler : this.entitySchedulerTickList.getAllSchedulers()) {
+             if (scheduler.isRetired()) {
+                 continue;
+@@ -1769,10 +_,12 @@
+         }
+         // Paper end - optimise Folia entity scheduler
+         // Paper end - Folia scheduler API
++        weft.Timings.end(weft.Timings.Phase.SCHEDULER, weftScheduler); // Weft - timings
++        final long weftFunctions = weft.Timings.start(); // Weft - timings
+         io.papermc.paper.adventure.providers.ClickCallbackProviderImpl.ADVENTURE_CLICK_MANAGER.handleQueue(this.tickCount); // Paper
+         io.papermc.paper.adventure.providers.ClickCallbackProviderImpl.DIALOG_CLICK_MANAGER.handleQueue(this.tickCount); // Paper
+         profiler.push("commandFunctions");
+-        this.getFunctions().tick();
++        final long x15xfunctions = weft.Timings.start(); this.getFunctions().tick(); weft.Timings.end(weft.Timings.Phase.X_FUNCTIONS, x15xfunctions);
+         profiler.pop();
+         if (this.tickRateManager.runsNormally()) {
+             profiler.push("clocks");
+@@ -1803,17 +_,21 @@
+         profiler.push("levels");
+         this.updateEffectiveRespawnData();
+ 
++        if (weft.lane.PluginCount.ON) weft.lane.PluginCount.phase(weft.lane.PluginCount.WORLD); // Weft - lane
++        weft.Timings.end(weft.Timings.Phase.FUNCTIONS, weftFunctions); // Weft - timings
++        weft.area.Areas.begin(false); // Weft - areas - the front is over
++        try { // Weft - areas
+         this.isIteratingOverLevels = true; // Paper - Throw exception on world create while being ticked
++        if (weft.area.Areas.divides()) weft.area.AreaRun.tick(this, haveTime); else // Weft - areas
+         for (ServerLevel level : this.getAllLevels()) {
+-            level.hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - BlockPhysicsEvent
+-            level.hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - Add EntityMoveEvent
+-            level.updateLagCompensationTick(); // Paper - lag compensation
+-            net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0; // Paper - Perf: Optimize Hoppers
++            this.weft$beforeLevel(level); // Weft - areas - what was here is a method now
+             profiler.push(() -> level + " " + level.dimension().identifier());
+             profiler.push("tick");
+ 
+             try {
++                weft.state.Shared.pretend(level); // Weft - state
+                 level.tick(haveTime);
++                weft.state.Shared.endPretend(); // Weft - state
+             } catch (Throwable t) {
+                 CrashReport report = CrashReport.forThrowable(t, "Exception ticking world");
+                 level.fillReportDetails(report);
+@@ -1822,14 +_,21 @@
+ 
+             profiler.pop();
+             profiler.pop();
+-            level.explosionDensityCache.clear(); // Paper - Optimize explosions
++            if (!level.explosionDensityCache.isEmpty()) level.explosionDensityCache.clear(); // Paper - Optimize explosions // Weft - state - a large empty table is not gone through
+         }
+         this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
++        } finally { weft.area.Areas.end(); } // Weft - areas
+ 
+         profiler.popPush("connection");
++        final long weftConnections = weft.Timings.start(); // Weft - timings
++        if (weft.lane.PluginCount.ON) weft.lane.PluginCount.phase(weft.lane.PluginCount.PLAYERS); // Weft - lane
++        weft.team.PlayerTurns.run(this); // Weft - team
+         this.tickConnection();
++        weft.Timings.end(weft.Timings.Phase.CONNECTION_TICK, weftConnections); // Weft - timings
+         profiler.popPush("players");
++        final long weftPlayers = weft.Timings.start(); // Weft - timings
+         this.playerList.tick();
++        weft.Timings.end(weft.Timings.Phase.PLAYER_LIST, weftPlayers); // Weft - timings
+         profiler.popPush("debugSubscribers");
+         this.debugSubscribers.tick();
+         if (this.tickRateManager.runsNormally()) {
+@@ -1845,10 +_,19 @@
+ 
+         profiler.popPush("send chunks");
+ 
++        final long weftSend = weft.Timings.start(); // Weft - timings
++        if (!weft.area.AreaRun.haveTicked(this.playerList.getPlayers().size())) // Weft - areas - their areas have done it for all of them
+         for (ServerPlayer player : this.playerList.getPlayers()) {
++            if (player.connection.connection.weft$tickedAt == currentTick) continue; // Weft - areas - his area has done it
+             player.connection.chunkSender.sendNextChunks(player);
++            if (!player.connection.weft$resumesWithTape()) // Weft - tape
+             player.connection.resumeFlushing();
+         }
++        final long x15tape = weft.Timings.start(); weft.net.Tape.endTick(); weft.Timings.end(weft.Timings.Phase.X_TAPE_END, x15tape); // Weft - tape
++        final long x15xnewsafter = weft.Timings.start(); weft.net.News.afterTick(); weft.Timings.end(weft.Timings.Phase.X_NEWS_AFTER, x15xnewsafter); // Weft - flush rule between ticks
++        net.minecraft.server.network.ServerCommonPacketListenerImpl.weft$endSuspension(); // Weft - areas
++        weft.Timings.end(weft.Timings.Phase.SEND_CHUNKS, weftSend); // Weft - timings
++        weft.Timings.end(weft.Timings.Phase.CONNECTIONS, weftConnections); // Weft - timings
+ 
+         profiler.pop();
+         this.serverActivityMonitor.tick();
+@@ -1863,6 +_,17 @@
+         this.effectiveRespawnData = respawnLevel.getWorldBorderAdjustedRespawnData(respawnData);
+     }
+ 
++    // Weft start - areas
++    /** What a level has to know before its tick. */
++    public void weft$beforeLevel(final ServerLevel level) {
++        level.hasPhysicsEvent = org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - BlockPhysicsEvent
++        level.hasEntityMoveEvent = io.papermc.paper.event.entity.EntityMoveEvent.getHandlerList().getRegisteredListeners().length > 0; // Paper - Add EntityMoveEvent
++        level.updateLagCompensationTick(); // Paper - lag compensation
++        level.weft$skipHopperEvents = net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0; // Paper - Perf: Optimize Hoppers // Weft - areas - for each level
++        if (weft.area.Areas.ENABLED && !weft.area.Areas.divides(level)) level.weft$areas.front(); // unites it if it was divided, and forgets land that is gone
++    }
++    // Weft end - areas
++
+     protected void tickConnection() {
+         this.getConnection().tick();
+     }
+@@ -1908,6 +_,7 @@
+         Map<ResourceKey<Level>, ServerLevel> newLevels = new LinkedHashMap<>(oldLevels);
+         newLevels.put(level.dimension(), level);
+         this.levels = Collections.unmodifiableMap(newLevels);
++        this.weft$levelsChanged(); // Weft - mid-tick precheck
+         this.invalidateConsoleCommandData(); // Paper - Console command view
+     }
+ 
+@@ -1916,6 +_,7 @@
+         Map<ResourceKey<Level>, ServerLevel> newLevels = new LinkedHashMap<>(oldLevels);
+         newLevels.remove(level.dimension());
+         this.levels = Collections.unmodifiableMap(newLevels);
++        this.weft$levelsChanged(); // Weft - mid-tick precheck
+         this.invalidateConsoleCommandData(); // Paper - Console command view
+     }
+     // CraftBukkit end

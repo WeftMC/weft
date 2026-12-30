@@ -1,0 +1,28 @@
+--- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
+@@ -76,6 +_,7 @@
+     private int velocityLoginMessageId = -1; // Paper - Add Velocity IP Forwarding Support
+     public java.util.@Nullable UUID requestedUuid; // Paper
+     private final io.papermc.paper.connection.PaperPlayerLoginConnection paperLoginConnection; // Paper - Config API
++    public long weft$readySince; // Weft - join queue
+     private final OptionalInt requestedCompressionThreshold;
+     private @Nullable SessionKeyExchange sessionKeyExchange;
+     private @Nullable SessionKeys pendingSessionKeys;
+@@ -104,7 +_,9 @@
+         // Paper end - login cookie API
+ 
+         if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING) {
++            final long weftStart = System.nanoTime(); // Weft - join queue
+             this.verifyLoginAndFinishConnectionSetup(Objects.requireNonNull(this.resolvedUserProfile));
++            weft.net.JoinQueue.loginDone(weftStart); // Weft - join queue
+         }
+ 
+         if (this.state == ServerLoginPacketListenerImpl.State.WAITING_FOR_DUPE_DISCONNECT
+@@ -225,6 +_,7 @@
+ 
+     private void startOfflineClientVerification(final GameProfile profile) {
+         this.resolvedUserProfile = profile;
++        this.weft$readySince = System.nanoTime(); // Weft - join queue - before the state, which the main thread reads
+         this.state = ServerLoginPacketListenerImpl.State.VERIFYING;
+     }
+ 

@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/entity/ai/control/LookControl.java
++++ b/net/minecraft/world/entity/ai/control/LookControl.java
+@@ -23,6 +_,13 @@
+ 
+     void tick();
+ 
++    // Weft start - bat turn
++    /** Whether tick() would do nothing but turn the head back. */
++    default boolean weft$waits() {
++        return false;
++    }
++    // Weft end - bat turn
++
+     boolean isLookingAtTarget();
+ 
+     @Nullable Vec3 getWantedPosition();

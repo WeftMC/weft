@@ -1,0 +1,21 @@
+--- a/net/minecraft/world/level/levelgen/material/MaterialSystem.java
++++ b/net/minecraft/world/level/levelgen/material/MaterialSystem.java
+@@ -42,6 +_,18 @@
+         this.surfaceExtensions = new SurfaceExtensions(randomState, seaLevel, noiseRandom);
+     }
+ 
++    // Weft start - world generation
++    /** The bands of the badlands from below, before they are shifted by the noise. Not to be written to. */
++    public final BlockState[] weft$bands() {
++        return this.clayBands;
++    }
++
++    /** The random part of the surface depth and of the icebergs. */
++    public final PositionalRandomFactory weft$noiseRandom() {
++        return this.noiseRandom;
++    }
++    // Weft end - world generation
++
+     protected int getSurfaceDepth(final int blockX, final int blockZ) {
+         double noiseValue = this.surfaceNoise.get(blockX, 0.0, blockZ);
+         return (int)(noiseValue * 2.75 + 3.0 + this.noiseRandom.at(blockX, 0, blockZ).nextDouble() * 0.25);

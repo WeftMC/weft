@@ -1,0 +1,122 @@
+--- a/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
++++ b/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
+@@ -103,7 +_,8 @@
+             Blender.OutputBuffer blendBuffer = blender.blendOffsetAndFactor(volume);
+             userFields.set(Blender.CONTEXT_KEY, blender)
+                 .set(Blender.ALPHA_KEY, blendBuffer.createAlphaSampler())
+-                .set(Blender.OFFSET_KEY, blendBuffer.createOffsetSampler());
++                .set(Blender.OFFSET_KEY, blendBuffer.createOffsetSampler())
++                .set(Blender.weft$BUFFER_KEY, blendBuffer); // Weft - world generation
+         }
+ 
+         return userFields.build();
+@@ -151,6 +_,44 @@
+ 
+     @Override
+     public NoiseColumn getBaseColumn(final int blockX, final int blockZ, final LevelHeightAccessor heightAccessor, final RandomState randomState) {
++        // Weft start - world generation - questions about places without a chunk
++        final weft.worldgen.NoiseStep step = weft.worldgen.Steps.questions(this.settings.value(), randomState, heightAccessor);
++        if (step != null) {
++            final NoiseSettings noise = this.settings.value().noiseSettings();
++            final NoiseColumn column = new NoiseColumn(noise.minY(), noise.height());
++            if (step.baseColumn(blockX, blockZ, column)) {
++                if (weft.Weft.VERIFY) {
++                    final NoiseColumn paper = this.weft$paperBaseColumn(blockX, blockZ, heightAccessor, randomState);
++                    boolean same = column.topIndexY() == paper.topIndexY() && column.minBlockY() == paper.minBlockY() && column.sizeY() == paper.sizeY();
++                    for (int i = 0; same && i < column.sizeY(); ++i) {
++                        same = column.getBlockForIndex(i) == paper.getBlockForIndex(i);
++                    }
++                    weft.Verify.check("gen.basecolumn", same, () -> "at " + blockX + " " + blockZ);
++                }
++                return column;
++            }
++        }
++        return this.weft$paperBaseColumn(blockX, blockZ, heightAccessor, randomState);
++    }
++
++    @Override
++    public int weft$firstFreeHeight(final int blockX, final int blockZ, final boolean solid, final LevelHeightAccessor heightAccessor, final RandomState randomState) {
++        final weft.worldgen.NoiseStep step = weft.worldgen.Steps.questions(this.settings.value(), randomState, heightAccessor);
++        final int found = step == null ? weft.worldgen.NoiseStep.UNKNOWN : step.baseHeight(blockX, blockZ, solid);
++        if (found == weft.worldgen.NoiseStep.UNKNOWN) {
++            return found;
++        }
++        final int height = found == weft.worldgen.NoiseStep.NONE ? this.settings.value().noiseSettings().minY() : found;
++        if (weft.Weft.VERIFY) {
++            final NoiseColumn column = this.weft$paperBaseColumn(blockX, blockZ, heightAccessor, randomState);
++            final int paper = (solid ? column.findTopSolidBlockY() : column.topBlockY()) + 1;
++            weft.Verify.check("gen.baseheight", height == paper, () -> (solid ? "solid" : "any") + " at " + blockX + " " + blockZ + ": " + height + ", Paper " + paper);
++        }
++        return height;
++    }
++
++    private NoiseColumn weft$paperBaseColumn(final int blockX, final int blockZ, final LevelHeightAccessor heightAccessor, final RandomState randomState) {
++        // Weft end - world generation
+         NoiseSettings noiseSettings = this.settings.value().noiseSettings().clampToHeightAccessor(heightAccessor);
+         if (noiseSettings.height() <= 0) {
+             return new NoiseColumn(noiseSettings.minY(), 0);
+@@ -163,6 +_,19 @@
+         }
+     }
+ 
++    // Weft start - world generation
++    /** The carvers that may start in a chunk near the one that is generated, as below. */
++    public Iterable<Holder<WorldCarver>> weft$carvers(final @Nullable WorldGenRegion region, final NoiseBiomeResolver noiseBiomeResolver, final int chunkX, final int chunkZ) {
++        final ChunkPos source = new ChunkPos(chunkX, chunkZ);
++        return (region == null ? this.getBiomeGenerationSettingsForCarver(noiseBiomeResolver, source)
++            : region.getChunk(chunkX, chunkZ).carverBiome(() -> this.getBiomeGenerationSettingsForCarver(noiseBiomeResolver, source))).getCarvers();
++    }
++
++    public @Nullable CarvingMask weft$carvingMask(final ChunkAccess chunk, final Blender blender, final RandomState randomState, final @Nullable WorldGenRegion region, final NoiseBiomeResolver noiseBiomeResolver) {
++        return this.generateCarvingMask(chunk, blender, randomState, region, noiseBiomeResolver, chunk.getHeightAccessorForGeneration(), randomState.verticalAnchors());
++    }
++    // Weft end - world generation
++
+     private @Nullable CarvingMask generateCarvingMask(
+         final ChunkAccess chunk,
+         final Blender blender,
+@@ -260,7 +_,7 @@
+         // Paper end - custom chunk generator support
+         return noiseSettings.height() > 0 && !SharedConstants.debugVoidTerrain(chunk.getPos())
+             ? CompletableFuture.supplyAsync(
+-                () -> this.buildTerrain(chunk, blender, randomState, structureManager, carverBiomeRegion, possibleBiomes, noiseSettings, customGenerator), // Paper - custom chunk generator support
++                () -> weft.worldgen.TerrainCheck.check(this, this.buildTerrain(chunk, blender, randomState, structureManager, carverBiomeRegion, possibleBiomes, noiseSettings, customGenerator), blender, randomState, structureManager, carverBiomeRegion, possibleBiomes, customGenerator), // Paper - custom chunk generator support; Weft - world generation - a check, only with weft.verify
+                 Runnable::run // Paper - rewrite chunk system
+             )
+             : CompletableFuture.completedFuture(chunk);
+@@ -280,13 +_,22 @@
+         DensityVolume volume = chunkVolume(chunk, noiseSettings);
+         ContextMap chunkSamplerFields = chunkSamplerFields(chunk, blender, structureManager, volume);
+ 
+-        try (NoiseChunk noiseChunk = this.createNoiseChunk(randomState, volume, chunkSamplerFields)) {
+-            Climate.Sampler noiseClimateSampler = this.settings.value().noiseRouter().createClimateSampler(noiseChunk.cachingSamplers());
+-            NoiseBiomeResolver noiseBiomeResolver = this.biomeSource.createResolver(noiseClimateSampler);
++        // Weft start - world generation
++        final weft.worldgen.Terrain.Wish wish = weft.worldgen.Terrain.Wish.of(chunk, customGenerator); // each question to a plugin only once
++        try (NoiseChunk noiseChunk = this.createNoiseChunk(randomState, volume, chunkSamplerFields);
++            weft.worldgen.@Nullable Terrain terrain = weft.worldgen.Terrain.of(this.settings.value(), randomState, chunk, noiseChunk, blender)) { // null: Paper's way
++            if (terrain == null) noiseChunk.weft$compute();
++            Climate.Sampler noiseClimateSampler = randomState.createClimateSampler(noiseChunk.weft$samplerContext());
++            NoiseBiomeResolver ownResolver = blender.isEmpty() ? weft.worldgen.climate.SingleBiomes.of(this.biomeSource, randomState, noiseClimateSampler) : null; // near old chunks the depth is blended here
++            NoiseBiomeResolver noiseBiomeResolver = ownResolver != null ? ownResolver : this.biomeSource.createResolver(noiseClimateSampler);
++            if (terrain != null && terrain.build(this, structureManager.level.getMinecraftWorld(), carverBiomeRegion, noiseBiomeResolver, possibleBiomes, wish)) {
++                return chunk;
++            }
++            // Weft end - world generation
+ 
+             CarvingMask carvingMask;
+             try (Zone terrainBuilder = profiler.zone("generateCarvingMask")) {
+-                carvingMask = (customGenerator != null && !customGenerator.shouldGenerateCaves(chunk)) ? null : this.generateCarvingMask( // Paper - custom chunk generator support
++                carvingMask = !wish.caves() ? null : terrain != null ? terrain.mask(this, carverBiomeRegion, noiseBiomeResolver) : this.generateCarvingMask( // Paper - custom chunk generator support; Weft - world generation
+                     chunk, blender, randomState, carverBiomeRegion, noiseBiomeResolver, chunk.getHeightAccessorForGeneration(), randomState.verticalAnchors()
+                 );
+             }
+@@ -296,7 +_,7 @@
+             );
+ 
+             try (Zone var16 = profiler.zone("fillChunk")) {
+-                terrainBuilder.fillChunk(chunk, noiseChunk, carvingMask, structureManager.level.getMinecraftWorld(), customGenerator); // Paper - custom chunk generator support
++                terrainBuilder.weft$fillChunk(chunk, noiseChunk, carvingMask, structureManager.level.getMinecraftWorld(), customGenerator, wish.surface(), wish.noise()); // Paper - custom chunk generator support; Weft - world generation
+             }
+ 
+             return chunk;

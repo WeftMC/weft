@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/timeline/AttributeTrackSampler.java
++++ b/net/minecraft/world/timeline/AttributeTrackSampler.java
+@@ -16,8 +_,12 @@
+     private final AttributeModifier<Value, Argument> modifier;
+     private final KeyframeTrackSampler<Argument> argumentSampler;
+     private final ClockManager clockManager;
+-    private int cachedTickId;
+-    private @Nullable Argument cachedArgument;
++    // Weft start - areas - several threads can ask in the same tick: the value and the tick it is for are published together
++    private record Sample<Argument>(int tickId, Argument argument) {
++    }
++
++    private @Nullable Sample<Argument> weft$cached;
++    // Weft end - areas
+ 
+     public AttributeTrackSampler(
+         final Holder<WorldClock> clock,
+@@ -43,11 +_,13 @@
+ 
+     @Override
+     public Value applyTimeBased(final Value baseValue, final int cacheTickId) {
+-        if (this.cachedArgument == null || cacheTickId != this.cachedTickId) {
+-            this.cachedTickId = cacheTickId;
+-            this.cachedArgument = this.argumentSampler.sample(this.clockManager.getInstance(this.clock).totalTicks());
++        // Weft start - areas
++        Sample<Argument> cached = this.weft$cached;
++        if (cached == null || cacheTickId != cached.tickId) {
++            this.weft$cached = cached = new Sample<>(cacheTickId, this.argumentSampler.sample(this.clockManager.getInstance(this.clock).totalTicks()));
+         }
+ 
+-        return this.modifier.apply(baseValue, this.cachedArgument);
++        return this.modifier.apply(baseValue, cached.argument);
++        // Weft end - areas
+     }
+ }

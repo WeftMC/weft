@@ -1,0 +1,20 @@
+--- a/net/minecraft/core/dispenser/IgniteDispenseBehavior.java
++++ b/net/minecraft/core/dispenser/IgniteDispenseBehavior.java
+@@ -75,6 +_,17 @@
+             level.setBlockAndUpdate(targetPos, target.setValue(BlockStateProperties.LIT, true));
+             level.gameEvent(null, GameEvent.BLOCK_CHANGE, targetPos);
+             return true;
++        // Weft start - lane - nobody else may take it between the event and its end
++        } else if (target.getBlock() instanceof TntBlock && weft.lane.Steps.isPrime()) {
++            return weft.lane.Steps.atBlock(level, targetPos, target.getBlock(), () -> {
++                if (!TntBlock.prime(level, targetPos, null, dispensed, () -> (
++                    (res[0] = org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockDispenseEvent(source, targetPos, dispensed, dispenseBehavior)) == null
++                    && org.bukkit.craftbukkit.event.CraftEventFactory.callTNTPrimeEvent(level, targetPos, org.bukkit.event.block.TNTPrimeEvent.PrimeCause.DISPENSER, null, source.pos())
++                ))) return false;
++                level.removeBlock(targetPos, false);
++                return true;
++            });
++        // Weft end - lane
+         // Paper start - Call BlockDispenseEvent / TNTPrimeEvent
+         } else if (target.getBlock() instanceof TntBlock && TntBlock.prime(level, targetPos, null, dispensed, () -> (
+             (res[0] = org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockDispenseEvent(source, targetPos, dispensed, dispenseBehavior)) == null

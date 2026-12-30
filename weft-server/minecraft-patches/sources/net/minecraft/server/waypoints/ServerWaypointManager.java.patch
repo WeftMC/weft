@@ -1,0 +1,111 @@
+--- a/net/minecraft/server/waypoints/ServerWaypointManager.java
++++ b/net/minecraft/server/waypoints/ServerWaypointManager.java
+@@ -19,6 +_,15 @@
+     private final Set<WaypointTransmitter> waypoints = new HashSet<>();
+     private final Set<ServerPlayer> players = new HashSet<>();
+     private final Table<ServerPlayer, WaypointTransmitter, WaypointTransmitter.Connection> connections = HashBasedTable.create();
++    // Weft start - areas
++    /**
++     * The tables of the level belong to the server thread while nobody else ticks: to look at one connection means to read the position, the attributes, the vehicle and
++     * the sent chunks of both, who may be in two areas. While several threads tick, whoever wants something here leaves a note, and all of them are done when the
++     * others are at rest ({@link weft.state.Shared#end}), still in the same tick and before the players are flushed. locatorBarEnabled changes with the game rule, on the
++     * server thread: without the bar nobody who moves leaves a note.
++     */
++    private static final weft.state.Waypoints WAITING = weft.state.Waypoints.OF_ALL_LEVELS;
++    // Weft end - areas
+     // Paper start - optimize ServerWaypointManager with locator bar disabled
+     public boolean locatorBarEnabled; // Avoid a gamerule lookup for each player
+ 
+@@ -29,6 +_,7 @@
+ 
+     @Override
+     public void trackWaypoint(final WaypointTransmitter waypoint) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.trackWaypoint(waypoint)); return; } // Weft - areas
+         this.waypoints.add(waypoint);
+ 
+         if (!this.locatorBarEnabled) return; // Paper - optimize ServerWaypointManager with locator bar disabled
+@@ -40,6 +_,7 @@
+     @Override
+     public void updateWaypoint(final WaypointTransmitter waypoint) {
+         if (!this.locatorBarEnabled) return; // Paper - optimize ServerWaypointManager with locator bar disabled
++        if (WAITING.areNoted()) { WAITING.moved(this, waypoint); return; } // Weft - areas
+         if (this.waypoints.contains(waypoint)) {
+             Map<ServerPlayer, WaypointTransmitter.Connection> playerConnection = Tables.transpose(this.connections).row(waypoint);
+             SetView<ServerPlayer> potentialPlayers = Sets.difference(this.players, playerConnection.keySet());
+@@ -56,12 +_,14 @@
+ 
+     @Override
+     public void untrackWaypoint(final WaypointTransmitter waypoint) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.untrackWaypoint(waypoint)); return; } // Weft - areas
+         this.connections.column(waypoint).forEach((player, connection) -> connection.disconnect());
+         Tables.transpose(this.connections).row(waypoint).clear();
+         this.waypoints.remove(waypoint);
+     }
+ 
+     public void addPlayer(final ServerPlayer player) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.addPlayer(player)); return; } // Weft - areas
+         this.players.add(player);
+ 
+         if (this.locatorBarEnabled) { // Paper - optimize ServerWaypointManager with locator bar disabled
+@@ -77,6 +_,7 @@
+ 
+     public void updatePlayer(final ServerPlayer player) {
+         if (!this.locatorBarEnabled) return; // Paper - optimize ServerWaypointManager with locator bar disabled
++        if (WAITING.areNoted()) { WAITING.moved(this, player); return; } // Weft - areas
+         Map<WaypointTransmitter, WaypointTransmitter.Connection> waypointConnections = this.connections.row(player);
+         SetView<WaypointTransmitter> potentialWaypoints = Sets.difference(this.waypoints, waypointConnections.keySet());
+ 
+@@ -90,6 +_,7 @@
+     }
+ 
+     public void removePlayer(final ServerPlayer player) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.removePlayer(player)); return; } // Weft - areas
+         this.connections.row(player).values().removeIf(connection -> {
+             connection.disconnect();
+             return true;
+@@ -99,11 +_,13 @@
+     }
+ 
+     public void breakAllConnections() {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.breakAllConnections()); return; } // Weft - areas
+         this.connections.values().forEach(WaypointTransmitter.Connection::disconnect);
+         this.connections.clear();
+     }
+ 
+     public void remakeConnections(final WaypointTransmitter waypoint) {
++        if (weft.state.Shared.isShared()) { WAITING.change(() -> this.remakeConnections(waypoint)); return; } // Weft - areas
+         if (!this.locatorBarEnabled) return; // Paper - optimize ServerWaypointManager with locator bar disabled
+         for (ServerPlayer player : this.players) {
+             this.createConnection(player, waypoint);
+@@ -113,6 +_,31 @@
+     public Set<WaypointTransmitter> transmitters() {
+         return this.waypoints;
+     }
++
++    // Weft start - areas
++    /** For the notes of moves: he may have left the level after it. */
++    public boolean weft$receives(ServerPlayer player) {
++        return this.players.contains(player);
++    }
++
++    /**
++     * Verify mode, after his moves have been written: whoever still has an old place of him, or, if he has the bar and that was written, he of somebody. Null if nobody. That a connection is broken says nothing: Paper too
++     * replaces it only at the next move if the chunk into which somebody went is one that the other one has, and a direction is broken from the start while somebody who was sent far away still has the chunks from before.
++     * And only the way that was written: who looks round without a step writes what he sees himself, and somebody whom a plugin teleports in the tick in which he joins writes nothing, so he has an old place of the first one until one of them moves.
++     */
++    public @org.jspecify.annotations.Nullable String weft$stale(WaypointTransmitter who, boolean receives) {
++        if (this.locatorBarEnabled) {
++            for (Table.Cell<ServerPlayer, WaypointTransmitter, WaypointTransmitter.Connection> cell : this.connections.cellSet()) {
++                if ((receives ? cell.getRowKey() : cell.getColumnKey()) == who && (cell.getValue() instanceof WaypointTransmitter.BlockConnection block ? block.distanceManhattan() > 0
++                    : cell.getValue() instanceof WaypointTransmitter.ChunkConnection chunk ? chunk.distanceChessboard() > 0
++                    : cell.getColumnKey() instanceof net.minecraft.world.entity.LivingEntity source && !WaypointTransmitter.isReallyFar(source, cell.getRowKey()))) {
++                    return cell.getValue().getClass().getSimpleName() + " of " + cell.getColumnKey() + " for " + cell.getRowKey() + " has an old place";
++                }
++            }
++        }
++        return null;
++    }
++    // Weft end - areas
+ 
+     // Paper start - optimize ServerWaypointManager with locator bar disabled
+     // Avoid a gamerule lookup for each player

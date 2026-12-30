@@ -1,0 +1,74 @@
+--- a/net/minecraft/network/chat/ComponentSerialization.java
++++ b/net/minecraft/network/chat/ComponentSerialization.java
+@@ -35,9 +_,69 @@
+ 
+ public class ComponentSerialization {
+     public static final Codec<Component> CODEC = Codec.recursive("Component", ComponentSerialization::createCodec);
+-    public static final StreamCodec<RegistryFriendlyByteBuf, Component> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
++    public static final StreamCodec<RegistryFriendlyByteBuf, Component> STREAM_CODEC = weft$codec(net.minecraft.nbt.NbtAccounter::defaultQuota); // Weft - texts for many players
+     public static final StreamCodec<RegistryFriendlyByteBuf, Optional<Component>> OPTIONAL_STREAM_CODEC = STREAM_CODEC.apply(ByteBufCodecs::optional);
+-    public static final StreamCodec<RegistryFriendlyByteBuf, Component> TRUSTED_STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistriesTrusted(CODEC);
++    public static final StreamCodec<RegistryFriendlyByteBuf, Component> TRUSTED_STREAM_CODEC = weft$codec(net.minecraft.nbt.NbtAccounter::unlimitedHeap); // Weft - texts for many players
++    // Weft start - texts for many players
++    /** {@link ByteBufCodecs#fromCodecWithRegistries} for texts, with the bytes that are known already. */
++    private static StreamCodec<RegistryFriendlyByteBuf, Component> weft$codec(final java.util.function.Supplier<net.minecraft.nbt.NbtAccounter> accounter) {
++        final StreamCodec<RegistryFriendlyByteBuf, Component> original = ByteBufCodecs.fromCodecWithRegistries(CODEC, accounter);
++        final StreamCodec<ByteBuf, net.minecraft.nbt.Tag> tagCodec = ByteBufCodecs.tagCodec(accounter);
++        return new StreamCodec<>() {
++            @Override
++            public Component decode(final RegistryFriendlyByteBuf input) {
++                return original.decode(input);
++            }
++
++            @Override
++            public void encode(final RegistryFriendlyByteBuf output, final Component value) {
++                if (value instanceof final io.papermc.paper.adventure.AdventureComponent wrapper && weft.net.TextBytes.SWITCH.on()) {
++                    final net.kyori.adventure.text.Component text = wrapper.adventure$component();
++                    final byte[] bytes = weft.net.TextBytes.get(text);
++                    if (bytes != null && !weft.Weft.VERIFY) {
++                        output.writeBytes(bytes);
++                        return;
++                    }
++                    final int start = output.writerIndex();
++                    this.encodeNew(output, value);
++                    if (bytes != null) {
++                        weft.net.TextBytes.verify(text, bytes, output, start);
++                    } else {
++                        weft.net.TextBytes.put(text, output, start);
++                    }
++                    return;
++                }
++                final weft.text.WrittenText written = weft.text.WrittenText.of(value);
++                if (written != null) {
++                    final byte[] bytes = written.bytes();
++                    if (bytes != null && !weft.Weft.VERIFY) {
++                        output.writeBytes(bytes);
++                        return;
++                    }
++                    final int start = output.writerIndex();
++                    final Component source = bytes == null ? written.source(value) : value; // to compare
++                    this.encodeNew(output, source);
++                    written.written(source, output, start);
++                    return;
++                }
++                this.encodeNew(output, value);
++            }
++
++            private void encodeNew(final RegistryFriendlyByteBuf output, final Component value) {
++                // Weft start - plain texts without a codec
++                final net.minecraft.nbt.Tag quick = weft.text.QuickTag.of(value);
++                if (quick != null && !weft.Weft.VERIFY) {
++                    tagCodec.encode(output, quick);
++                    return;
++                }
++                final int start = output.writerIndex();
++                // Weft end - plain texts without a codec
++                original.encode(output, value);
++                if (quick != null) weft.text.QuickTag.check(quick, output.slice(start, output.writerIndex() - start), value); // Weft - plain texts without a codec
++            }
++        };
++    }
++    // Weft end - texts for many players
+     public static final StreamCodec<RegistryFriendlyByteBuf, Optional<Component>> TRUSTED_OPTIONAL_STREAM_CODEC = TRUSTED_STREAM_CODEC.apply(
+         ByteBufCodecs::optional
+     );

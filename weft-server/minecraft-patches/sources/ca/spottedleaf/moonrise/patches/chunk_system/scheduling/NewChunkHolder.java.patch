@@ -1,0 +1,454 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
+@@ -80,7 +_,7 @@
+         TickThread.ensureTickThread(this.world, this.chunkX, this.chunkZ, "Cannot sync load entity data off-main");
+         final CompoundTag entityChunk;
+         final ChunkEntitySlices ret;
+-        final ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++        final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ); // Weft - lane
+         try {
+             if (this.entityChunk != null && (transientChunk || !this.entityChunk.isTransient())) {
+                 return this.entityChunk;
+@@ -117,7 +_,7 @@
+                 entityChunk = null;
+             }
+         } finally {
+-            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+         }
+ 
+         if (!transientChunk) {
+@@ -158,13 +_,14 @@
+         final List<GenericDataLoadTaskCallback> completeWaiters;
+         ChunkLoadTask.EntityDataLoadTask entityDataLoadTask = null;
+         boolean scheduleEntityTask = false;
+-        ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++        ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ); // Weft - lane
+         try {
+             final List<GenericDataLoadTaskCallback> waiters = this.entityDataLoadTaskWaiters;
+             this.entityDataLoadTask = null;
+             if (result != null) {
+                 this.entityDataLoadTaskWaiters = null;
+-                this.pendingEntityChunk = result.left() == null ? EMPTY_ENTITY_CHUNK : result.left();
++                this.weft$noEntitiesInFile = weft.save.NoEntities.is(result.left()); // Weft - no entity delete
++                this.pendingEntityChunk = result.left() == null || this.weft$noEntitiesInFile ? EMPTY_ENTITY_CHUNK : result.left(); // Weft - no entity delete
+                 if (result.right() != null) {
+                     LOGGER.error("Unhandled entity data load exception, data data will be lost: ", result.right());
+                 }
+@@ -194,7 +_,7 @@
+                 }
+             }
+         } finally {
+-            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+         }
+ 
+         if (scheduleEntityTask) {
+@@ -208,11 +_,11 @@
+             }
+         }
+ 
+-        schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++        schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ); // Weft - lane
+         try {
+             this.checkUnload();
+         } finally {
+-            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+         }
+     }
+ 
+@@ -279,7 +_,7 @@
+         final List<GenericDataLoadTaskCallback> completeWaiters;
+         ChunkLoadTask.PoiDataLoadTask poiDataLoadTask = null;
+         boolean schedulePoiTask = false;
+-        ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++        ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ); // Weft - lane
+         try {
+             final List<GenericDataLoadTaskCallback> waiters = this.poiDataLoadTaskWaiters;
+             this.poiDataLoadTask = null;
+@@ -315,7 +_,7 @@
+                 }
+             }
+         } finally {
+-            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+         }
+ 
+         if (schedulePoiTask) {
+@@ -328,11 +_,11 @@
+                 callback.acceptCompleted(result);
+             }
+         }
+-        schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++        schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ); // Weft - lane
+         try {
+             this.checkUnload();
+         } finally {
+-            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+         }
+     }
+ 
+@@ -440,7 +_,7 @@
+         @Override
+         public boolean cancel() {
+             final NewChunkHolder holder = this.chunkHolder;
+-            final ReentrantAreaLock.Node schedulingLock = holder.scheduler.schedulingLockArea.lock(holder.chunkX, holder.chunkZ);
++            final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(holder.scheduler.schedulingLockArea, holder.chunkX, holder.chunkZ); // Weft - lane
+             try {
+                 if (!this.completed) {
+                     this.completed = true;
+@@ -449,7 +_,7 @@
+                 }
+                 return false;
+             } finally {
+-                holder.scheduler.schedulingLockArea.unlock(schedulingLock);
++                weft.lane.Locks.unlock(holder.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+             }
+         }
+     }
+@@ -872,6 +_,7 @@
+     }
+ 
+     void unloadStage2(final UnloadState state) {
++        if (weft.Weft.VERIFY) weft.Verify.check("unloads beside a save", !this.weft$saves, () -> "chunk " + this.chunkX + " " + this.chunkZ + " in " + WorldUtil.getWorldName(this.world)); // Weft - areas
+         this.unloadState = null;
+         final ChunkAccess chunk = state.chunk();
+         final ChunkEntitySlices entityChunk = state.entityChunk();
+@@ -904,12 +_,12 @@
+             this.saveEntities(entityChunk, true, entityWrite);
+ 
+             if (entityChunk.unload()) {
+-                final ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++                final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ); // Weft - lane
+                 try {
+                     entityChunk.setTransient(true);
+                     this.entityChunk = entityChunk;
+                 } finally {
+-                    this.scheduler.schedulingLockArea.unlock(schedulingLock);
++                    weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+                 }
+             } else {
+                 ((ChunkSystemServerLevel)this.world).moonrise$getEntityLookup().entitySectionUnload(this.chunkX, this.chunkZ);
+@@ -1168,7 +_,7 @@
+     }
+ 
+     private void onFullChunkLoadChange(final boolean loaded, final List<NewChunkHolder> changedFullStatus) {
+-        final ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ, NEIGHBOUR_RADIUS);
++        final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ, NEIGHBOUR_RADIUS); // Weft - lane
+         try {
+             for (int dz = -NEIGHBOUR_RADIUS; dz <= NEIGHBOUR_RADIUS; ++dz) {
+                 for (int dx = -NEIGHBOUR_RADIUS; dx <= NEIGHBOUR_RADIUS; ++dx) {
+@@ -1185,7 +_,7 @@
+                 }
+             }
+         } finally {
+-            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+         }
+     }
+ 
+@@ -1201,6 +_,7 @@
+ 
+     // only to be called on the main thread, no locks need to be held
+     public boolean handleFullStatusChange(final List<NewChunkHolder> changedFullStatus) {
++        this.world.weft$areas.reachAround(this.chunkX, this.chunkZ); // Weft - areas
+         TickThread.ensureTickThread(this.world, this.chunkX, this.chunkZ, "Cannot update full status thread off-main");
+ 
+         boolean ret = false;
+@@ -1211,6 +_,7 @@
+         }
+ 
+         this.processingFullStatus = true;
++        ++this.scheduler.chunkHolderManager.weft$statusChangesBegun; // Weft - block entity count
+         try {
+             for (;;) {
+                 // check if we have any remaining work to do
+@@ -1223,17 +_,18 @@
+ 
+                 if (pending == current) {
+                     if (pending == FullChunkStatus.INACCESSIBLE) {
+-                        final ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++                        final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ); // Weft - lane
+                         try {
+                             this.checkUnload();
+                         } finally {
+-                            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++                            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+                         }
+                     }
+                     return ret;
+                 }
+ 
+                 ret = true;
++                if (weft.engine.HopperPrecheck.FEATURE.enabled()) weft.engine.HopperPrecheck.appeared(); // Weft - hopper precheck - a load can get here without a poll
+ 
+                 // note: because the chunk system delays any ticket downgrade to the chunk holder manager tick, we
+                 //       do not need to consider cases where the ticket level may decrease during this call by asynchronous
+@@ -1302,6 +_,7 @@
+                 }
+             }
+         } finally {
++            ++this.scheduler.chunkHolderManager.weft$statusChangesDone; // Weft - block entity count
+             this.processingFullStatus = false;
+         }
+     }
+@@ -1472,6 +_,11 @@
+ 
+         this.currentChunk = newChunk;
+         this.currentGenStatus = newStatus;
++        // Weft start - the chunk loader of the players goes on between two ticks
++        if (newStatus == ChunkStatus.EMPTY || newStatus == ChunkStatus.FULL) {
++            ((ChunkSystemServerLevel)this.world).moonrise$getPlayerChunkLoader().weft$progress(newStatus == ChunkStatus.FULL);
++        }
++        // Weft end
+         final ChunkCompletion completion = new ChunkCompletion(newChunk, newStatus);
+         CHUNK_COMPLETION_ARRAY_HANDLE.setVolatile(this.chunkCompletions, newStatus.getIndex(), completion);
+         this.lastChunkCompletion = completion;
+@@ -1621,14 +_,14 @@
+             }
+             final List<NewChunkHolder> changedLoadStatus = new ArrayList<>();
+             // theoretically, we could schedule a chunk at the max radius which performs another max radius access. So we need to double the radius.
+-            final ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ, 2 * ChunkTaskScheduler.getMaxAccessRadius());
++            final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ, 2 * ChunkTaskScheduler.getMaxAccessRadius()); // Weft - lane
+             try {
+                 for (int i = 0, len = neighbours.size(); i < len; ++i) {
+                     neighbours.get(i).removeNeighbourUsingChunk();
+                 }
+                 this.onChunkGenComplete(access, taskStatus, tasks, changedLoadStatus);
+             } finally {
+-                this.scheduler.schedulingLockArea.unlock(schedulingLock);
++                weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock); // Weft - lane
+             }
+             this.scheduler.chunkHolderManager.addChangedStatuses(changedLoadStatus);
+ 
+@@ -1655,6 +_,63 @@
+ 
+     private static final MoonriseRegionFileIO.RegionFileType[] REGION_FILE_TYPES = MoonriseRegionFileIO.RegionFileType.values();
+ 
++    // Weft start - areas
++    /** The area of the chunk saves it at the end of its next tick. False if there is no such area or nothing to save, then {@link #save} is quick. */
++    boolean weft$saveLater() {
++        if (!(this.getCurrentChunk() instanceof final LevelChunk chunk)) {
++            return false;
++        }
++        final PoiChunk poi = this.getPoiChunk();
++        final ChunkEntitySlices entities = this.getEntityChunk();
++        final boolean hasEntities = entities != null && !entities.isTransient() && (!this.lastEntitySaveNull || entities.weft$size() != 0);
++        return (!weft.save.Unchanged.isSaved(chunk) || poi != null && poi.isDirty() || hasEntities) && weft.area.AreaRun.saveLater(this.world.weft$areas.at(this.chunkX, this.chunkZ), () -> { // by its place: a chunk that is not FULL any more keeps the area that it had
++            if (this.getCurrentChunk() != chunk) {
++                return; // it was unloaded meanwhile, and saved then
++            }
++            if (weft.area.Here.ownsLand(this.world, this.chunkX, this.chunkZ) && weft.save.WholeSave.mayBegin(chunk) && weft.save.WholeSave.run(() -> this.weft$save())) {
++                return;
++            }
++            // the land has gone to another area since, or the chunk is not FULL any more and says the area of then, or something in it belongs to somebody else: who saves does not wait for that, an unload could come in between
++            weft.lane.Lane.call(() -> {
++                weft.lane.Lane.reach(this.world, this.chunkX, this.chunkZ);
++                if (this.getCurrentChunk() == chunk) {
++                    this.save(false);
++                }
++            });
++        });
++    }
++
++    private volatile boolean weft$saves; // only with -Dweft.verify=true: the thread of an area is in the middle of it
++
++    private void weft$save() {
++        if (weft.Weft.VERIFY) this.weft$saves = true;
++        try {
++            this.save(false);
++        } finally {
++            if (weft.Weft.VERIFY) this.weft$saves = false;
++        }
++    }
++
++    /** Before something that was read of this chunk goes to the file, but for the unload itself: that has saved it before it emptied it, and what is read of it since is worth nothing. */
++    private boolean weft$mayWrite(final Object part) {
++        weft.save.WholeSave.beforeWriting();
++        if (part == this.currentChunk || part == this.poiChunk || part instanceof final ChunkEntitySlices entities && part == this.entityChunk && !entities.isTransient()) { // the first stage of an unload can come at any moment
++            if (weft.Weft.VERIFY) weft.save.WholeSave.isWhole(true, null);
++            return true;
++        }
++        // an unload has taken it out of here. Until its second stage, which waits for the area, all of it is still there
++        final boolean isWhole;
++        final ReentrantAreaLock.Node schedulingLock = weft.lane.Locks.lock(this.scheduler.schedulingLockArea, this.chunkX, this.chunkZ);
++        try {
++            final UnloadState state = this.unloadState;
++            isWhole = state != null && (part == state.chunk() || part == state.entityChunk() || part == state.poiChunk());
++        } finally {
++            weft.lane.Locks.unlock(this.scheduler.schedulingLockArea, schedulingLock);
++        }
++        return weft.save.WholeSave.isWhole(isWhole, () -> part.getClass().getSimpleName() + " of chunk " + this.chunkX + " " + this.chunkZ + " in " + WorldUtil.getWorldName(this.world));
++    }
++    // Weft end - areas
++
+     public SaveStat save(final boolean shutdown) {
+         TickThread.ensureTickThread(this.world, this.chunkX, this.chunkZ, "Cannot save data off-main");
+ 
+@@ -1690,7 +_,7 @@
+         final boolean forceNoSaveChunk = PlatformHooks.get().forceNoSave(chunk);
+ 
+         // can only synchronously save worldgen chunks during shutdown
+-        boolean canSaveChunk = !forceNoSaveChunk && (chunk != null && ((shutdown || chunk instanceof LevelChunk) && chunk.isUnsaved()));
++        boolean canSaveChunk = !forceNoSaveChunk && (chunk != null && ((shutdown || chunk instanceof LevelChunk) && !weft.save.Unchanged.isSaved(chunk))); // Weft - unchanged chunks
+         boolean canSavePOI = !forceNoSaveChunk && (poi != null && poi.isDirty());
+         boolean canSaveEntities = entities != null;
+ 
+@@ -1719,10 +_,11 @@
+     });
+ 
+     private boolean saveChunk(final ChunkAccess chunk, final boolean unloading, final Completable<CompoundTag>[] chunkSave) {
+-        if (!chunk.isUnsaved()) {
++        if (weft.save.Unchanged.isSaved(chunk) /* Weft - unchanged chunks */ || weft.worldgen.GenPipe.notWorthSaving(chunk)) { // Weft - chunks that hold nothing but what the seed says
+             return false;
+         }
+         try {
++            final SerializableChunkData weft$before = weft.world.LentSection.paper(this.world, chunk); // Weft - lent sections
+             final SerializableChunkData chunkData;
+ 
+             DO_NOT_COPY_SAVED_DATA.set(Boolean.valueOf(unloading));
+@@ -1731,25 +_,23 @@
+             } finally {
+                 DO_NOT_COPY_SAVED_DATA.set(Boolean.FALSE);
+             }
++            final SerializableChunkData weft$after = weft.world.LentSection.paper(this.world, chunk); // Weft - lent sections
++            if (!unloading && !this.weft$mayWrite(chunk)) return false; // Weft - areas
+             PlatformHooks.get().chunkSyncSave(this.world, chunk, chunkData);
+ 
+             chunk.tryMarkSaved();
++            weft.save.Unchanged.written(chunk); // Weft - unchanged chunks
+ 
+             final Completable<CompoundTag> completable = new Completable<>();
+ 
+-            final Runnable run = () -> {
+-                final CompoundTag data;
+-                try {
+-                    data = chunkData.write();
+-                } catch (final Throwable thr) {
+-                    LOGGER.error("Failed to save chunk data (" + NewChunkHolder.this.chunkX + "," + NewChunkHolder.this.chunkZ + ") in world '" + WorldUtil.getWorldName(NewChunkHolder.this.world) + "'", thr);
+-
+-                    completable.completeExceptionally(thr);
+-                    return;
+-                }
+-
+-                completable.complete(data);
+-            };
++            // Weft start - save flow - a class instead of a lambda, which would keep the data
++            final ChunkAccess weft$written = chunk;
++            final weft.save.SaveFlow.Load weft$load = weft.save.SaveFlow.load(chunkData);
++            final Runnable run = new weft.save.SaveFlow.Pack(chunkData, weft$before, weft$after, weft$load, completable, (final Throwable thr) -> {
++                LOGGER.error("Failed to save chunk data (" + NewChunkHolder.this.chunkX + "," + NewChunkHolder.this.chunkZ + ") in world '" + WorldUtil.getWorldName(NewChunkHolder.this.world) + "'", thr);
++                if (!unloading) weft$written.weft$notWritten(); // else nobody has it any more
++            });
++            // Weft end - save flow
+ 
+             final PrioritisedExecutor.PrioritisedTask task;
+             if (unloading) {
+@@ -1759,21 +_,27 @@
+                 task = this.scheduler.saveExecutor.createTask(run);
+             }
+ 
+-            task.queue();
+-
+-            MoonriseRegionFileIO.scheduleSave(
+-                this.world, this.chunkX, this.chunkZ, completable, task, MoonriseRegionFileIO.RegionFileType.CHUNK_DATA, Priority.NORMAL
+-            );
++            // Weft start - save flow - the write is known before the task can run, so whoever wants the chunk back always finds it
++            try {
++                MoonriseRegionFileIO.weft$scheduleSave(
++                    this.world, this.chunkX, this.chunkZ, completable, task, MoonriseRegionFileIO.RegionFileType.CHUNK_DATA, Priority.NORMAL, weft$load
++                );
++            } finally {
++                task.queue();
++            }
++            // Weft end - save flow
+             if (chunkSave != null) {
+                 chunkSave[0] = completable;
+             }
+         } catch (final Throwable thr) {
++            weft.save.WholeSave.passOn(thr); // Weft - areas
+             LOGGER.error("Failed to save chunk data (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "'", thr);
+         }
+ 
+         return true;
+     }
+ 
++    private boolean weft$noEntitiesInFile; // Weft - no entity delete - and nobody has written any since the chunk was loaded
+     private boolean lastEntitySaveNull;
+     private boolean saveEntities(final ChunkEntitySlices entities, final boolean unloading, final Completable<CompoundTag>[] entitySave) {
+         try {
+@@ -1783,7 +_,7 @@
+                     // result in double adding the entities
+                     return false;
+                 }
+-                final CompoundTag save = entities.save();
++                final CompoundTag save = entities.weft$saveLast(); // Weft - areas
+                 if (save == null) {
+                     // we have no entities to add to the existing chunk
+                     return false;
+@@ -1806,6 +_,7 @@
+                     this.world, this.chunkX, this.chunkZ, toWrite, null, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA, Priority.NORMAL
+                 );
+                 this.lastEntitySaveNull = false;
++                this.weft$noEntitiesInFile = false; // Weft - no entity delete
+                 if (entitySave != null) {
+                     entitySave[0] = toWrite;
+                 }
+@@ -1813,17 +_,26 @@
+                 return true;
+             }
+ 
+-            final CompoundTag save = entities.save();
++            final CompoundTag save = unloading ? entities.weft$saveLast() : entities.save(); // Weft - areas
++            if (!unloading && !this.weft$mayWrite(entities)) return false; // Weft - areas
+             if (save == null && this.lastEntitySaveNull) {
+                 return false;
+             }
+ 
++            // Weft start - no entity delete
++            if (save == null && this.weft$noEntitiesInFile) {
++                weft.save.NoEntities.check(this.world, this.chunkX, this.chunkZ);
++            } else {
++            this.weft$noEntitiesInFile = false;
++            // Weft end - no entity delete
+             MoonriseRegionFileIO.scheduleSave(this.world, this.chunkX, this.chunkZ, save, MoonriseRegionFileIO.RegionFileType.ENTITY_DATA);
++            } // Weft - no entity delete
+             this.lastEntitySaveNull = save == null;
+             if (entitySave != null) {
+                 entitySave[0] = Completable.completed(save);
+             }
+         } catch (final Throwable thr) {
++            weft.save.WholeSave.passOn(thr); // Weft - areas
+             LOGGER.error("Failed to save entity data (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "'", thr);
+         }
+ 
+@@ -1833,8 +_,18 @@
+     private boolean lastPoiSaveNull;
+     private boolean savePOI(final PoiChunk poi, final boolean unloading, final Completable<CompoundTag>[] poiSave) {
+         try {
+-            final CompoundTag save = poi.save();
++            // Weft start - areas - not marked as saved behind it: a villager of another area can take a point here while they are read
+             poi.setDirty(false);
++            final CompoundTag save;
++            boolean weft$isRead = false;
++            try {
++                save = poi.save();
++                weft$isRead = unloading || this.weft$mayWrite(poi);
++            } finally {
++                if (!weft$isRead) poi.setDirty(true);
++            }
++            if (!weft$isRead) return false;
++            // Weft end - areas
+             if (save == null && this.lastPoiSaveNull) {
+                 return false;
+             }
+@@ -1845,6 +_,7 @@
+                 poiSave[0] = Completable.completed(save);
+             }
+         } catch (final Throwable thr) {
++            weft.save.WholeSave.passOn(thr); // Weft - areas
+             LOGGER.error("Failed to save poi data (" + this.chunkX + "," + this.chunkZ + ") in world '" + WorldUtil.getWorldName(this.world) + "'", thr);
+         }
+ 

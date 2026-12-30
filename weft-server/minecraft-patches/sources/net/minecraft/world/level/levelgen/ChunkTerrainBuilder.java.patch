@@ -1,0 +1,78 @@
+--- a/net/minecraft/world/level/levelgen/ChunkTerrainBuilder.java
++++ b/net/minecraft/world/level/levelgen/ChunkTerrainBuilder.java
+@@ -63,8 +_,19 @@
+         , final net.minecraft.server.level.ServerLevel serverLevel
+         , final org.bukkit.craftbukkit.generator.@Nullable CustomChunkGenerator customGenerator
+     ) {
+-        final boolean generateSurface = customGenerator == null || customGenerator.shouldGenerateSurface(chunk);
+-        final boolean generateNoise = customGenerator == null || customGenerator.shouldGenerateNoise(chunk);
++        // Weft start - world generation
++        this.weft$fillChunk(chunk, noiseChunk, carvingMask, serverLevel, customGenerator, customGenerator == null || customGenerator.shouldGenerateSurface(chunk),
++            customGenerator == null || customGenerator.shouldGenerateNoise(chunk));
++    }
++
++    /** For who has asked the plugin already. */
++    public void weft$fillChunk(final ChunkAccess chunk, final NoiseChunk noiseChunk, final @Nullable CarvingMask carvingMask
++        , final net.minecraft.server.level.ServerLevel serverLevel
++        , final org.bukkit.craftbukkit.generator.@Nullable CustomChunkGenerator customGenerator
++        , final boolean generateSurface
++        , final boolean generateNoise
++    ) {
++        // Weft end - world generation
+         final BlockState noiseFallbackBlockState = customGenerator == null ? null : customGenerator.getLegacyDefaultNoiseBlockState();
+     // Paper end - custom chunk generator support
+         DensityVolume volume = noiseChunk.volume();
+@@ -73,7 +_,7 @@
+             section.acquire();
+         }
+ 
+-        final NoiseColumnProvider noiseColumnProvider = noiseColumnProviderFor(chunk, noiseChunk, serverLevel, customGenerator, generateNoise); // Paper - custom chunk generator support
++        final NoiseColumnProvider noiseColumnProvider = noiseColumnProviderFor(chunk, noiseChunk, customGenerator == null ? null : weft$storage(chunk, serverLevel), customGenerator, generateNoise); // Paper - custom chunk generator support; Weft - world generation
+         try {
+             for (int x = 0; x < volume.sizeX(); x++) {
+                 int blockX = volume.blockX(x);
+@@ -249,27 +_,32 @@
+     // convert the proto chunks blocks back into noise block states between AIR, the fluids and SOLID for any other block.
+     private static final Holder<Biome> SKIP_SURFACE_BIOME = Holder.direct(null);
+ 
+-    interface NoiseColumnProvider {
++    public interface NoiseColumnProvider { // Weft - world generation - public
+         NoiseColumn prepareColumn(int x, int z);
+     }
+ 
+-    private NoiseColumnProvider noiseColumnProviderFor(
+-        final ChunkAccess chunk,
+-        final NoiseChunk noiseChunk,
+-        final net.minecraft.server.level.ServerLevel serverLevel,
+-        final org.bukkit.craftbukkit.generator.@Nullable CustomChunkGenerator customGenerator,
+-        final boolean generateNoise
+-    ) {
+-        if (customGenerator == null) return noiseChunk::prepareColumn;
+-
+-        final DensityVolume volume = noiseChunk.volume();
+-        final net.minecraft.world.level.chunk.ProtoChunk generatorStorage = new net.minecraft.world.level.chunk.ProtoChunk(
++    // Weft start - world generation - on its own, public and static, and who calls it has the storage
++    public static net.minecraft.world.level.chunk.ProtoChunk weft$storage(final ChunkAccess chunk, final net.minecraft.server.level.ServerLevel serverLevel) {
++        return new net.minecraft.world.level.chunk.ProtoChunk(
+             chunk.getPos(),
+             net.minecraft.world.level.chunk.UpgradeData.EMPTY,
+             serverLevel,
+             serverLevel.palettedContainerFactory(),
+             null
+         );
++    }
++
++    public static NoiseColumnProvider noiseColumnProviderFor(
++        final ChunkAccess chunk,
++        final NoiseChunk noiseChunk,
++        final net.minecraft.world.level.chunk.@Nullable ProtoChunk generatorStorage,
++        // Weft end - world generation
++        final org.bukkit.craftbukkit.generator.@Nullable CustomChunkGenerator customGenerator,
++        final boolean generateNoise
++    ) {
++        if (customGenerator == null) return noiseChunk::prepareColumn;
++
++        final DensityVolume volume = noiseChunk.volume();
+ 
+         // The generator wants a prefilled noise chunk from mojang.
+         // This concept no longer exists. So instead we just consider all SOLID blocks stone, no matter the dimension as a "good enough" fallback.

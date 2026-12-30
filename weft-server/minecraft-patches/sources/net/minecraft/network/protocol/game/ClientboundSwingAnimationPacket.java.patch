@@ -1,0 +1,18 @@
+--- a/net/minecraft/network/protocol/game/ClientboundSwingAnimationPacket.java
++++ b/net/minecraft/network/protocol/game/ClientboundSwingAnimationPacket.java
+@@ -24,6 +_,15 @@
+         this(entity.getId(), hand, animation);
+     }
+ 
++    // Weft start - the bytes of small packets without the codec, see weft.net.QuickBytes
++    @Override
++    public int weft$put(byte[] out, int at) {
++        at = weft.net.QuickBytes.varInt(out, weft.net.QuickBytes.varInt(out, at, weft.net.QuickBytes.SWING), this.entityId);
++        at = weft.net.QuickBytes.varInt(out, at, this.hand.ordinal()); // which is its number
++        return weft.net.QuickBytes.varInt(out, weft.net.QuickBytes.varInt(out, at, this.animation.type().getId()), this.animation.duration());
++    }
++    // Weft end - the bytes of small packets without the codec
++
+     @Override
+     public PacketType<ClientboundSwingAnimationPacket> type() {
+         return GamePacketTypes.CLIENTBOUND_SWING_ANIMATION;

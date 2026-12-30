@@ -1,0 +1,179 @@
+--- a/net/minecraft/world/level/levelgen/NoiseChunk.java
++++ b/net/minecraft/world/level/levelgen/NoiseChunk.java
+@@ -19,12 +_,20 @@
+ public class NoiseChunk implements AutoCloseable {
+     private final RandomState randomState;
+     private final DensityVolume volume;
+-    private final Aquifer aquifer;
++    // Weft start - world generation
++    private @Nullable Aquifer aquifer; // these four are made when they are asked for: who computes the chunk another way does not need them
++    private final DensityFunction weft$finalDensity;
++    private final Aquifer.@Nullable Config weft$aquiferConfig;
++    private final Aquifer.FluidPicker weft$globalFluidPicker;
++    public final @Nullable Beardifier weft$beard;
++    public final net.minecraft.world.level.levelgen.blending.Blender.@Nullable OutputBuffer weft$blend;
++    private weft.worldgen.@Nullable Terrain weft$terrain; // it has the blocks of the noise
++    // Weft end - world generation
+     private final DensityBufferPool bufferPool;
+     private final SamplerContext samplerContext;
+     private final DensitySamplerSet cachingSamplers;
+-    private final ScopedDensityBuffer densityBuffer;
+-    private final int[] columnMaxYs;
++    private @Nullable ScopedDensityBuffer densityBuffer; // Weft - world generation
++    private int @Nullable [] columnMaxYs; // Weft - world generation
+     private final NoiseColumn mutableColumn;
+ 
+     public NoiseChunk(
+@@ -43,19 +_,50 @@
+         // Paper end - optimise chunk generation - use thread local allocator
+         this.samplerContext = SamplerContext.builder().setUserFields(samplerFields).useBufferArena(this.bufferPool).enableCaches().build();
+         this.cachingSamplers = randomState.samplersWithContext(this.samplerContext);
++        // Weft start - world generation
++        this.weft$finalDensity = finalDensity;
++        this.weft$aquiferConfig = aquifer;
++        this.weft$globalFluidPicker = globalFluidPicker;
++        this.weft$beard = samplerFields.get(Beardifier.CONTEXT_KEY);
++        this.weft$blend = samplerFields.get(net.minecraft.world.level.levelgen.blending.Blender.weft$BUFFER_KEY);
++        this.mutableColumn = new NoiseColumn(volume.minBlockY(), volume.sizeY());
++    }
++
++    /** From here on the blocks of the noise are those of the terrain. */
++    public void weft$serve(final weft.worldgen.@Nullable Terrain terrain) {
++        this.weft$terrain = terrain;
++    }
++
++    public SamplerContext weft$samplerContext() {
++        return this.samplerContext;
++    }
++
++    private Aquifer weft$makeAquifer() {
++        final Aquifer.Config aquifer = this.weft$aquiferConfig;
++        final RandomState randomState = this.randomState;
+         ProfilerFiller profiler = Profiler.get();
+         if (aquifer != null && !SharedConstants.DEBUG_DISABLE_AQUIFERS) {
+             try (Zone var8 = profiler.zone("initializeAquifer")) {
+-                this.aquifer = aquifer.create(
+-                    this.cachingSamplers, randomState.getOrCreateRandomFactory(Identifier.withDefaultNamespace("aquifer")), volume, globalFluidPicker
++                return aquifer.create(
++                    this.cachingSamplers, randomState.getOrCreateRandomFactory(Identifier.withDefaultNamespace("aquifer")), this.volume, this.weft$globalFluidPicker
+                 );
+             }
+         } else {
+-            this.aquifer = Aquifer.createDisabled(globalFluidPicker);
++            return Aquifer.createDisabled(this.weft$globalFluidPicker);
+         }
++    }
+ 
++    /** What the constructor does in Paper, in the same order. Before anybody asks {@link #cachingSamplers} for single blocks: they remember what was computed for the whole chunk. */
++    public void weft$compute() {
++        if (this.columnMaxYs != null) {
++            return;
++        }
++        final DensityVolume volume = this.volume;
++        this.weft$paperAquifer();
++        ProfilerFiller profiler = Profiler.get();
++        // Weft end - world generation
+         try (Zone var17 = profiler.zone("sampleDensityBuffer")) {
+-            this.densityBuffer = this.cachingSamplers.get(finalDensity).sampleVolume(volume);
++            this.densityBuffer = this.cachingSamplers.get(this.weft$finalDensity).sampleVolume(volume); // Weft - world generation
+         }
+ 
+         try (Zone var18 = profiler.zone("findColumnMaxYs")) {
+@@ -67,9 +_,48 @@
+                 }
+             }
+         }
+-
+-        this.mutableColumn = new NoiseColumn(volume.minBlockY(), volume.sizeY());
+-    }
++    }
++
++    // Weft start - world generation
++    /** Paper's object, also if {@link #aquifer} is Weft's. */
++    public Aquifer weft$paperAquifer() {
++        if (this.aquifer == null) {
++            this.aquifer = this.weft$makeAquifer();
++        }
++        return this.aquifer;
++    }
++
++    /** The highest height with a block, counted from the lowest, or -1. */
++    public int weft$highest() {
++        this.weft$compute();
++        int highest = -1;
++        for (final int columnMaxY : this.columnMaxYs) {
++            highest = Math.max(highest, columnMaxY);
++        }
++        return highest;
++    }
++
++    /** {@link #prepareColumn} from the blocks of the terrain. */
++    private NoiseColumn weft$prepareColumn(final weft.worldgen.Cells cells, final int x, final int z) {
++        final NoiseColumn column = this.mutableColumn;
++        Arrays.fill(column.blocks, NoiseColumn.AIR);
++        column.fluidUpdates.clear();
++        column.topIndexY = cells.surface[z << 4 | x] + cells.minY - this.volume.minBlockY() - 1;
++        column.surfaceGradientX = cells.surface[z << 4 | Math.min(x + 1, 15)] - cells.surface[z << 4 | Math.max(x - 1, 0)];
++        column.surfaceGradientZ = cells.surface[Math.min(z + 1, 15) << 4 | x] - cells.surface[Math.max(z - 1, 0) << 4 | x];
++        final int base = cells.at(x, this.volume.minBlockY(), z);
++        for (int y = 0; y <= column.topIndexY; y++) {
++            final int id = cells.ids[base + y] & 255;
++            if (id != 0) {
++                column.blocks[y] = cells.state(id);
++                if (id != weft.worldgen.States.SOLID && cells.updates(base + y)) {
++                    column.fluidUpdates.set(y);
++                }
++            }
++        }
++        return column;
++    }
++    // Weft end - world generation
+ 
+     private static int findColumnMaxY(final DensityVolume volume, final int x, final int z, final ScopedDensityBuffer densityBuffer, final Aquifer aquifer) {
+         int blockX = volume.blockX(x);
+@@ -93,6 +_,12 @@
+     }
+ 
+     public Aquifer aquifer() {
++        // Weft start - world generation
++        if (this.weft$terrain != null) {
++            return this.weft$terrain.aquifer();
++        }
++        this.weft$compute();
++        // Weft end - world generation
+         return this.aquifer;
+     }
+ 
+@@ -101,10 +_,12 @@
+     }
+ 
+     private int getColumnMaxY(final int x, final int z) {
++        this.weft$compute(); // Weft - world generation
+         return this.columnMaxYs[x + z * this.volume.sizeX()];
+     }
+ 
+     public NoiseColumn prepareColumn(final int x, final int z) {
++        if (this.weft$terrain != null) return this.weft$prepareColumn(this.weft$terrain.raw(x, z), x, z); // Weft - world generation
+         int maxY = this.getColumnMaxY(x, z);
+         NoiseColumn column = this.mutableColumn;
+         Arrays.fill(column.blocks, NoiseColumn.AIR);
+@@ -143,6 +_,10 @@
+     }
+ 
+     private int maxBlockY() {
++        // Weft start - world generation
++        if (this.weft$terrain != null) return this.volume.blockY(this.weft$terrain.noise().highest());
++        this.weft$compute();
++        // Weft end - world generation
+         int maxY = Integer.MIN_VALUE;
+ 
+         for (int columnMaxY : this.columnMaxYs) {
+@@ -156,7 +_,7 @@
+ 
+     @Override
+     public void close() {
+-        this.densityBuffer.close();
++        if (this.densityBuffer != null) this.densityBuffer.close(); // Weft - world generation
+         this.samplerContext.clearCaches();
+         // Paper start - optimise chunk generation - use thread local allocator
+         if (!(this.bufferPool instanceof ca.spottedleaf.moonrise.patches.chunk_gen.buffer_alloc.ThreadLocalDensityBufferArena threadLocalDensityBufferArena)) {

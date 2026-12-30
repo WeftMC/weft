@@ -1,0 +1,131 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/util/stream/TicketSet.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/util/stream/TicketSet.java
+@@ -15,18 +_,45 @@
+ 
+     private Ticket[] tickets;
+     private int size;
++    /** Of each ticket its {@code weft$order}. */
++    private long[] weft$orders; // Weft - ticket order
+ 
+     public TicketSet(final int initialCapacity) {
+         this.tickets = new Ticket[initialCapacity];
++        this.weft$orders = new long[initialCapacity]; // Weft - ticket order
+     }
+ 
+-    private TicketSet(final Ticket[] tickets, final int size) {
++    private TicketSet(final Ticket[] tickets, final int size, final long[] orders) { // Weft - ticket order
+         this.tickets = tickets;
+         this.size = size;
+-    }
++        this.weft$orders = orders; // Weft - ticket order
++    }
++
++    // Weft start - ticket order
++    private int weft$find(final Ticket ticket) {
++        return weft.world.TicketOrder.find(this.tickets, this.weft$orders, this.size, ticket);
++    }
++
++    /** Whether there is one of the same type, level and key. */
++    public boolean weft$has(final Ticket ticket) {
++        return this.weft$find(ticket) >= 0;
++    }
++    // Weft end - ticket order
++
++    // Weft start - ticket clock
++    /** Removes this very object, not one that equals it. */
++    public boolean weft$removeSame(final Ticket ticket) {
++        final int index = this.weft$find(ticket);
++        if (index < 0 || this.tickets[index] != ticket) {
++            return false;
++        }
++        this.removeAt(index);
++        return true;
++    }
++    // Weft end - ticket clock
+ 
+     // returns ~<insertion index> when not found, which is always < 0
+-    private static int binarySearch(final Ticket[] tickets, int start, int end, final Ticket key) {
++    public static int binarySearch(final Ticket[] tickets, int start, int end, final Ticket key) { // Weft - ticket order - was private
+         Objects.checkFromToIndex(start, end, tickets.length);
+ 
+         --end; // make inclusive
+@@ -63,6 +_,7 @@
+         }
+         newSize = Math.max(4, newSize);
+         this.tickets = Arrays.copyOf(this.tickets, newSize);
++        this.weft$orders = Arrays.copyOf(this.weft$orders, newSize); // Weft - ticket order
+     }
+ 
+     private void checkCapacity(final int size) {
+@@ -79,15 +_,18 @@
+         if (index != this.size) {
+             // make room
+             System.arraycopy(this.tickets, index, this.tickets, index + 1, this.size - index);
++            System.arraycopy(this.weft$orders, index, this.weft$orders, index + 1, this.size - index); // Weft - ticket order
+         }
+ 
+         ++this.size;
+         this.tickets[index] = ticket;
++        this.weft$orders[index] = ticket.weft$order; // Weft - ticket order
+     }
+ 
+     private void removeAt(final int index) {
+         if (index != --this.size) {
+             System.arraycopy(this.tickets, index + 1, this.tickets, index, this.size - index);
++            System.arraycopy(this.weft$orders, index + 1, this.weft$orders, index, this.size - index); // Weft - ticket order
+         }
+ 
+         this.tickets[this.size] = null;
+@@ -95,7 +_,7 @@
+ 
+     public TicketSet copy() {
+         final int size = this.size;
+-        return new TicketSet(Arrays.copyOf(this.tickets, size), size);
++        return new TicketSet(Arrays.copyOf(this.tickets, size), size, Arrays.copyOf(this.weft$orders, size)); // Weft - ticket order
+     }
+ 
+     public Ticket[] copyBackingArray() {
+@@ -103,7 +_,7 @@
+     }
+ 
+     public Ticket replace(final Ticket object) {
+-        final int index = binarySearch(this.tickets, 0, this.size, object);
++        final int index = this.weft$find(object); // Weft - ticket order
+         if (index >= 0) {
+             final Ticket old = this.tickets[index];
+             this.tickets[index] = object;
+@@ -115,7 +_,7 @@
+     }
+ 
+     public Ticket removeAndGet(final Ticket object) {
+-        final int idx = binarySearch(this.tickets, 0, this.size, object);
++        final int idx = this.weft$find(object); // Weft - ticket order
+ 
+         if (idx < 0) {
+             return null;
+@@ -148,7 +_,7 @@
+ 
+     @Override
+     public boolean add(final Ticket ticket) {
+-        final int index = binarySearch(this.tickets, 0, this.size, ticket);
++        final int index = this.weft$find(ticket); // Weft - ticket order
+ 
+         if (index >= 0) {
+             return false;
+@@ -160,7 +_,7 @@
+ 
+     @Override
+     public boolean remove(final Object value) {
+-        final int idx = binarySearch(this.tickets, 0, this.size, (Ticket)value);
++        final int idx = this.weft$find((Ticket)value); // Weft - ticket order
+ 
+         if (idx < 0) {
+             return false;
+@@ -198,6 +_,7 @@
+         for (; i < len; ++i) {
+             final Ticket curr = tickets[i];
+             if (!ChunkHolderManager.tickTicket(curr)) { // if test throws we're screwed
++                this.weft$orders[lastIndex] = this.weft$orders[i]; // Weft - ticket order
+                 tickets[lastIndex++] = curr;
+             } else {
+                 array[removed++] = curr;

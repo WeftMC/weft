@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.java
++++ b/net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.java
+@@ -29,6 +_,7 @@
+                                 // villager to #selectWinner.
+                                 poiType -> {
+                                     final List<LivingEntity> livingEntities = i.get(nearestEntities);
++                                    if (weft.ai.AiSwitches.POI_COMPETITOR.on() && weft.ai.Competitors.none(body, pos, livingEntities)) return; // Weft - job site competitors
+ 
+                                     Villager winner = body;
+                                     for (final LivingEntity other : livingEntities) {
+@@ -38,6 +_,7 @@
+                                         if (!(other instanceof final Villager otherVillager)) {
+                                             continue;
+                                         }
++                                        weft.area.Gate.looksAt(other); // Weft - areas
+                                         if (!other.isAlive()) {
+                                             continue;
+                                         }

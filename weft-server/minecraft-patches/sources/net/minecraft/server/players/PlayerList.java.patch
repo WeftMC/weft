@@ -1,0 +1,235 @@
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -115,7 +_,7 @@
+     private static final int SEND_PLAYER_INFO_INTERVAL = 600;
+     private static final SimpleDateFormat BAN_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd 'at' HH:mm:ss z", Locale.ROOT);
+     private final MinecraftServer server;
+-    private final List<ServerPlayer> players = new java.util.concurrent.CopyOnWriteArrayList(); // CraftBukkit - ArrayList -> CopyOnWriteArrayList: Iterator safety
++    private final List<ServerPlayer> players = new weft.entity.OnlinePlayers(); // CraftBukkit - ArrayList -> CopyOnWriteArrayList: Iterator safety // Weft - receivers by place - one that tells about changes
+     private final Map<UUID, ServerPlayer> playersByUUID = new HashMap<>();
+     private final UserBanList bans;
+     private final IpBanList ipBans;
+@@ -416,9 +_,42 @@
+         }
+     }
+ 
++    // Weft start - areas
++    /** His area does it in its next tick: writing the files of ten players takes longer than the rest of a tick. */
++    private boolean weft$saveLater(final ServerPlayer player) {
++        if (player.isRemoved() || !player.getEnderPearls().isEmpty() || !weft.area.AreaRun.saveLater(player.weft$area, () -> { // his pearls are saved with him, and can be in other areas
++            if (!player.isRemoved() && weft.area.Here.owns(player) && player.getEnderPearls().isEmpty()) {
++                if (weft.save.WholeSave.run(() -> this.save(player))) return;
++                weft.lane.Lane.call(() -> { // something that is saved with him belongs to somebody else: the server thread does it from the beginning, if he is still here
++                    weft.lane.Lane.reach(player);
++                    if (player.isRemoved()) return; // he was saved then
++                    if (player.getEnderPearls().isEmpty()) {
++                        this.save(player);
++                    } else {
++                        player.lastSave = 0;
++                        this.weft$saveAt = 0L;
++                    }
++                });
++            } else {
++                player.lastSave = 0; // he is due again at once. If he has left, he was saved then
++                this.weft$saveAt = 0L;
++            }
++        })) {
++            return false;
++        }
++        player.lastSave = MinecraftServer.currentTick;
++        return true;
++    }
++
++    /** Before this tick no player is due to be saved, if the interval is still {@link #weft$saveEvery}: nobody has to be asked. Written by the thread of an area, too. */
++    private volatile long weft$saveAt;
++    private int weft$saveEvery;
++    // Weft end - areas
++
+     protected void save(final ServerPlayer player) {
+         if (!player.getBukkitEntity().isPersistent()) return; // CraftBukkit
+         player.lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
++        if (weft.save.PlayerFiles.save(this.playerIo, player)) return; // Weft - files of players on a thread of their own
+         this.playerIo.save(player);
+         ServerStatsCounter stats = player.getStats(); // CraftBukkit
+         if (stats != null) {
+@@ -490,7 +_,7 @@
+ 
+         player.unRide();
+ 
+-        for (ThrownEnderpearl enderpearl : player.getEnderPearls()) {
++        for (ThrownEnderpearl enderpearl : player.weft$enderPearls()) { // Weft - state
+             // Paper start - Allow using old ender pearl behavior
+             if (!enderpearl.level().paperConfig().misc.legacyEnderPearlBehavior) {
+                 enderpearl.setRemoved(Entity.RemovalReason.UNLOADED_WITH_PLAYER, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLAYER_QUIT); // CraftBukkit - add Bukkit remove cause
+@@ -531,6 +_,7 @@
+         // This removes the scoreboard (and player reference) for the specific player in the manager
+         this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
+         // CraftBukkit end
++        weft.save.PlayerFiles.left(); // Weft - files of players on a thread of their own
+         return playerQuitEvent.quitMessage(); // Paper - Adventure
+     }
+ 
+@@ -544,6 +_,7 @@
+     }
+     // Paper end - PlayerLoginEvent
+     public LoginResult canPlayerLogin(final SocketAddress address, final NameAndId nameAndId) { // Paper - PlayerLoginEvent
++        weft.net.LeaveQueue.beforeLogin(this, nameAndId); // Weft - many leaves at once
+         LoginResult whitelistEventResult; // Paper
+         // Paper start - Fix MC-158900
+         UserBanListEntry ban1;
+@@ -635,6 +_,7 @@
+         player.connection.restartClientLoadTimerAfterRespawn();
+         // Paper end
+         Vec3 pos = respawnInfo.position();
++        weft.lane.Api.at(level, pos.x, pos.z); // Weft - lane - Gate.comesTo asks only where the chunk has other coordinates than the one that he comes from
+         player.snapTo(pos.x, pos.y, pos.z, respawnInfo.yRot(), respawnInfo.xRot());
+         player.connection.resetPosition(); // Paper - Fix SPIGOT-1903, MC-98153
+         level.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.POST_TELEPORT, new net.minecraft.world.level.ChunkPos(net.minecraft.util.Mth.floor(pos.x()) >> 4, net.minecraft.util.Mth.floor(pos.z()) >> 4), 1); // Paper - post teleport ticket type
+@@ -695,6 +_,7 @@
+         // Save player file again if they were disconnected
+         if (player.connection.isDisconnected()) {
+             this.save(player);
++            weft.save.PlayerFiles.left(); // Weft - files of players on a thread of their own
+         }
+ 
+         // It's possible for respawn to be in a diff dimension
+@@ -745,10 +_,28 @@
+ 
+     public void tick() {
+         if (++this.sendAllPlayerInfoIn > 600) {
++            // Weft start - the same list for everybody who sees everybody
++            List<ClientboundPlayerInfoUpdatePacket.Entry> weftEverybody = null;
++            if (weft$SHARED_PING.on() && this.players.stream().allMatch(player -> player.getBukkitEntity().isVisibleByDefault())) {
++                weftEverybody = new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY), this.players).entries();
++            }
++            // Weft end - the same list for everybody who sees everybody
+             // CraftBukkit start
+             for (int i = 0; i < this.players.size(); ++i) {
+                 final ServerPlayer target = this.players.get(i);
+ 
++                // Weft start - the same list for everybody who sees everybody
++                if (weftEverybody != null && !target.getBukkitEntity().weft$hasHidden()) {
++                    // Every target gets a packet of its own as before: plugins may change it on the way.
++                    final ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY), weftEverybody);
++                    if (weft.Weft.VERIFY) {
++                        final List<java.util.UUID> expected = this.players.stream().filter(t -> target.getBukkitEntity().canSee(t.getBukkitEntity())).map(ServerPlayer::getUUID).toList();
++                        weft.Verify.check("sharedping", expected.equals(packet.entries().stream().map(ClientboundPlayerInfoUpdatePacket.Entry::profileId).toList()), target::toString);
++                    }
++                    target.connection.send(packet);
++                    continue;
++                }
++                // Weft end - the same list for everybody who sees everybody
+                 target.connection.send(new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY), com.google.common.collect.Collections2.filter(this.players, t -> target.getBukkitEntity().canSee(t.getBukkitEntity()))));
+             }
+             // CraftBukkit end
+@@ -759,7 +_,7 @@
+     // CraftBukkit start - add a world/entity limited version
+     public void broadcastAll(Packet packet, net.minecraft.world.entity.player.Player entityhuman) {
+         for (ServerPlayer entityplayer : this.players) { // Paper - replace for i with for each for thread safety
+-            if (entityhuman != null && !entityplayer.getBukkitEntity().canSee(entityhuman.getBukkitEntity())) {
++            if (entityhuman != null && !entityplayer.weft$canSee(entityhuman)) { // Weft - ask only who hides somebody
+                 continue;
+             }
+             ((ServerPlayer) entityplayer).connection.send(packet); // Paper - replace for i with for each for thread safety
+@@ -805,8 +_,7 @@
+         if (team == null) {
+             this.broadcastSystemMessage(message, false);
+         } else {
+-            for (int i = 0; i < this.players.size(); i++) {
+-                ServerPlayer targetPlayer = this.players.get(i);
++            for (ServerPlayer targetPlayer : this.players) { // Weft - state - not by index: an area thread does this too when somebody dies whom no plugin hears of
+                 if (targetPlayer.getTeam() != team) {
+                     targetPlayer.sendSystemMessage(message);
+                 }
+@@ -939,8 +_,22 @@
+         final ResourceKey<Level> dimension,
+         final Packet<?> packet
+     ) {
+-        for (int i = 0; i < this.players.size(); i++) {
+-            ServerPlayer player = this.players.get(i);
++        // Weft start - receivers by place
++        final ServerLevel weftLevel = weft.entity.PlayerIndex.RECEIVERS.on() && this.players instanceof weft.entity.OnlinePlayers ? this.server.getLevel(dimension) : null;
++        final ServerPlayer[] receivers = weftLevel == null ? null : weftLevel.weft$receivers((weft.entity.OnlinePlayers)this.players, x, y, z, range);
++        final weft.net.Tape weftTape = weft.net.Tape.SWITCH.on() ? weft.net.Tape.here() : null; // Weft - tape
++        if (receivers != null) {
++            if (receivers.length > 1 && weftTape != null && weftTape.broadcast(weftLevel, receivers, except, packet)) return; // Weft - tape
++            for (final ServerPlayer receiver : receivers) {
++                if (receiver != except && (except == null || receiver.weft$canSee(except))) {
++                    receiver.connection.send(packet);
++                }
++            }
++            return;
++        }
++        // Weft end - receivers by place
++        if (weftTape != null && weftTape.broadcast(this.players, except, x, y, z, range, dimension, packet)) return; // Weft - tape
++        for (ServerPlayer player : this.players) { // Weft - state - not by index: the server thread takes somebody out meanwhile
+             // CraftBukkit start - Test if player receiving packet can see the source of the packet
+             if (except != null && !player.getBukkitEntity().canSee(except.getBukkitEntity())) {
+                continue;
+@@ -960,21 +_,32 @@
+     public void saveAll() {
+         // Paper start - Incremental chunk and player saving
+         this.saveAll(-1);
++        weft.save.PlayerFiles.awaitAll(); // Weft - files of players on a thread of their own
+     }
+     public void saveAll(final int interval) {
++        if (interval != -1 && interval == this.weft$saveEvery && MinecraftServer.currentTick < this.weft$saveAt && weft.area.Areas.divides()) return; // Weft - areas
+         // Paper end - Incremental chunk and player saving
+         io.papermc.paper.util.MCUtil.ensureMain("Save Players" , () -> { // Paper - Ensure main
+         // Paper start - Incremental chunk and player saving
+             int numSaved = 0;
+             final long now = MinecraftServer.currentTick;
+-            for (final ServerPlayer player : this.players) {
++        // Weft start - areas
++        long weftFirst = now;
++        this.weft$saveEvery = interval;
++        this.weft$saveAt = interval == -1 ? 0L : Long.MAX_VALUE;
++        // Weft end - areas
++        for (final ServerPlayer player : this.players) {
+             if (interval == -1 || now - player.lastSave >= interval) {
++                if (interval == -1 || !this.weft$saveLater(player)) // Weft - areas
+                 this.save(player);
+                 if (interval != -1 && ++numSaved >= io.papermc.paper.configuration.GlobalConfiguration.get().players.autoSave.maxPerTick()) {
++                    this.weft$saveAt = 0L; // Weft - areas - the others in the next tick
+                     break;
+                 }
+             }
++            weftFirst = Math.min(weftFirst, player.lastSave); // Weft - areas
+             }
++            if (interval != -1 && this.weft$saveAt != 0L) this.weft$saveAt = weftFirst + interval; // Weft - areas
+         // Paper end - Incremental chunk and player saving
+         return null; }); // Paper - ensure main
+     }
+@@ -1112,6 +_,24 @@
+         // Paper end - Configurable player collision
+     }
+ 
++    private static final weft.Switch weft$SHARED_PING = weft.Switch.of("sharedping", true); // Weft - the same list for everybody who sees everybody
++
++    // Weft start - only ask those who see the board
++    /** Whether {@link #players} contains this object. */
++    public boolean weft$contains(ServerPlayer player) {
++        int index = player.weft$listIndex;
++        if (index >= 0 && index < this.players.size() && this.players.get(index) == player) {
++            return true;
++        }
++        index = this.players.size();
++        do {
++            --index;
++        } while (index >= 0 && this.players.get(index) != player);
++        player.weft$listIndex = index;
++        return index >= 0;
++    }
++    // Weft end - only ask those who see the board
++
+     public void broadcastSystemMessage(final Component message, final boolean overlay) {
+         this.broadcastSystemMessage(message, player -> message, overlay);
+     }
+@@ -1295,6 +_,7 @@
+         // Paper start - API for updating recipes on clients
+     }
+     public void reloadTagData() {
++        weft.net.RegistryCache.invalidate(); // Weft - registry cache
+         this.broadcastAll(new ClientboundUpdateTagsPacket(TagNetworkSerialization.serializeTagsToNetwork(this.registries)));
+         // CraftBukkit start
+         // this.reloadRecipes(); // Paper - do not reload recipes just because tag data was reloaded

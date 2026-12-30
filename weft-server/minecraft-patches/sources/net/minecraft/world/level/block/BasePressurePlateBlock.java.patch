@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/BasePressurePlateBlock.java
++++ b/net/minecraft/world/level/block/BasePressurePlateBlock.java
+@@ -97,6 +_,7 @@
+ 
+     private void checkPressed(final @Nullable Entity sourceEntity, final Level level, final BlockPos pos, final BlockState state, final int oldSignal) {
+         int signal = this.getSignalStrength(level, pos);
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has taken it while the area waited for the events of who stands on it: the old one would be written back
+         boolean wasPressed = oldSignal > 0;
+         boolean isPressed = signal > 0;
+ 

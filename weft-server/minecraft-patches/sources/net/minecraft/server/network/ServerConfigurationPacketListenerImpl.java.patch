@@ -1,0 +1,75 @@
+--- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
+@@ -100,6 +_,8 @@
+     }
+ 
+     public void startConfiguration() {
++        weft.player.JoinFiles.expect(this.server, this.gameProfile.id()); // Weft - files of who joins
++        weft.player.JoinChunks.expect(this.server, this.gameProfile.id()); // Weft - chunks for who joins
+         new io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent(this.paperConnection).callEvent(); // Paper
+         this.send(new ClientboundCustomPayloadPacket(new BrandPayload(this.server.getServerModName())));
+         this.paperConnection.sendSupportedChannels(); // Paper - send supported plugin channels during configuration
+@@ -183,7 +_,11 @@
+         if (this.synchronizeRegistriesTask == null || this.currentTask != this.synchronizeRegistriesTask) {  // Paper - validate before sending
+             throw new IllegalStateException("Unexpected response from client: received pack selection, but no negotiation ongoing");
+         }
+-
++        // Weft start - registry cache
++        if (weft.net.RegistryCache.SWITCH.on() && weft.net.RegistryCache.isStock(this.connection)) {
++            this.synchronizeRegistriesTask.weft$handleResponse(packet.knownPacks(), this::send);
++        } else
++        // Weft end - registry cache
+         this.synchronizeRegistriesTask.handleResponse(packet.knownPacks(), this::send);
+         this.finishCurrentTask(SynchronizeRegistriesTask.TYPE);
+     }
+@@ -198,7 +_,27 @@
+     public void handleConfigurationFinished(final ServerboundFinishConfigurationPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.server.packetProcessor());
+         this.finishCurrentTask(JoinWorldTask.TYPE);
+-        this.connection.setupOutboundProtocol(GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(this.server.registryAccess())));
++        this.connection.setupOutboundProtocol(this.weft$playProtocol()); // Weft - write the same bytes to several players
++        // Weft start - join queue
++        if (weft.net.JoinQueue.SWITCH.enabled()) {
++            weft.net.JoinQueue.placeOrWait(this.server, this, packet);
++        } else {
++            this.weft$place();
++        }
++    }
++
++    /** The client only reads again once the inbound protocol is set up while it is placed, and gets no keep alive packets until then. */
++    public boolean weft$waitingToJoin;
++
++    // Weft start - write the same bytes to several players, see weft.net.StockPipeline
++    private net.minecraft.network.ProtocolInfo<?> weft$playProtocol() {
++        return this.connection.weft$playProtocol = GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(this.server.registryAccess()));
++    }
++    // Weft end - write the same bytes to several players
++
++    /** The rest of {@link #handleConfigurationFinished}. */
++    public void weft$place() {
++        // Weft end - join queue
+ 
+         try {
+             PlayerList playerList = this.server.getPlayerList();
+@@ -222,6 +_,12 @@
+ 
+     @Override
+     public void tick() {
++        // Weft start - join queue
++        if (this.weft$waitingToJoin) {
++            if (this.prepareSpawnTask != null) this.prepareSpawnTask.keepAlive(); // the chunks where he is placed must not go meanwhile
++            return;
++        }
++        // Weft end - join queue
+         this.keepConnectionAlive();
+         ConfigurationTask task = this.currentTask;
+         if (task != null) {
+@@ -273,7 +_,7 @@
+     // Paper start
+     @Override
+     public void disconnectAsync(final net.minecraft.network.DisconnectionDetails disconnectionInfo) {
+-        if (this.cserver.isPrimaryThread()) {
++        if (ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) { // Weft - lane
+             this.disconnect(disconnectionInfo);
+             return;
+         }

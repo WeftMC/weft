@@ -1,0 +1,58 @@
+--- a/net/minecraft/world/level/entity/EntityTickList.java
++++ b/net/minecraft/world/level/entity/EntityTickList.java
+@@ -11,25 +_,55 @@
+ public class EntityTickList {
+     private final ca.spottedleaf.moonrise.common.list.IteratorSafeOrderedReferenceSet<net.minecraft.world.entity.Entity> entities = new ca.spottedleaf.moonrise.common.list.IteratorSafeOrderedReferenceSet<>(); // Paper - rewrite chunk system
+ 
++    // Weft start - areas
++    public ca.spottedleaf.moonrise.common.list.IteratorSafeOrderedReferenceSet<net.minecraft.world.entity.Entity> weft$entities() {
++        return this.entities;
++    }
++    /** What the plan of a team knows about them, or null if there was none. */
++    public weft.team.@Nullable Cards weft$cards;
++    /** Whether a team runs their turns. */
++    public final weft.team.Worth weft$worth = new weft.team.Worth();
++    // Weft end - areas
++
+     private void ensureActiveIsNotIterated() {
+         // Paper - rewrite chunk system
+     }
+ 
+     public void add(final Entity entity) {
+         this.ensureActiveIsNotIterated();
++        weft.team.Team.checkRight(entity); // Weft - team
+         this.entities.add(entity); // Paper - rewrite chunk system
+     }
+ 
+     public void remove(final Entity entity) {
+         this.ensureActiveIsNotIterated();
++        weft.team.Team.checkRight(entity); // Weft - team
+         this.entities.remove(entity); // Paper - rewrite chunk system
++        if (this.weft$cards != null) this.weft$cards.removed(entity); // Weft - team
+     }
+ 
+     public boolean contains(final Entity entity) {
+         return this.entities.contains(entity); // Paper - rewrite chunk system
+     }
+ 
++    // Weft start - lane
++    /** @param onServerThread see {@link weft.entity.EntityAhead#forEach} */
++    public void weft$forEach(final Consumer<Entity> entity, final java.util.function.@Nullable Supplier<Consumer<Entity>> onServerThread) {
++        if (onServerThread != null && weft.entity.EntityAhead.SWITCH.on()) {
++            weft.entity.EntityAhead.forEach(this.entities, entity, onServerThread);
++        } else {
++            this.forEach(entity);
++        }
++    }
++    // Weft end - lane
++
+     public void forEach(final Consumer<Entity> output) {
++        // Weft start - read ahead
++        if (weft.entity.EntityAhead.SWITCH.on()) {
++            weft.entity.EntityAhead.forEach(this.entities, output);
++            return;
++        }
++        // Weft end - read ahead
+         // Paper start - rewrite chunk system
+         // To ensure nothing weird happens with dimension travelling, do not iterate over new entries...
+         // (by dfl iterator() is configured to not iterate over new entries)

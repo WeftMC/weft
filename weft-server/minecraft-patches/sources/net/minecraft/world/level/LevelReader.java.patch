@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/LevelReader.java
++++ b/net/minecraft/world/level/LevelReader.java
+@@ -192,11 +_,11 @@
+     }
+ 
+     default OrderedBlockMatcher findBlocksInBoxByManhattanDistance(final BlockPos origin, final int range) {
+-        return this.findBlocksIn(BlockPos.withinBoxByManhattanDistance(origin, range, range, range));
++        return this.findBlocksIn(BlockPos.withinBoxByManhattanDistance(origin, range, range, range)).weft$around(origin, range, range); // Weft - block scans
+     }
+ 
+     default OrderedBlockMatcher findBlocksInBoxByManhattanDistance(final BlockPos origin, final int rangeXZ, final int rangeY) {
+-        return this.findBlocksIn(BlockPos.withinBoxByManhattanDistance(origin, rangeXZ, rangeY, rangeXZ));
++        return this.findBlocksIn(BlockPos.withinBoxByManhattanDistance(origin, rangeXZ, rangeY, rangeXZ)).weft$around(origin, rangeXZ, rangeY); // Weft - block scans
+     }
+ 
+     default OrderedBlockMatcher findBlocksInManhattan(final BlockPos origin, final int range) {

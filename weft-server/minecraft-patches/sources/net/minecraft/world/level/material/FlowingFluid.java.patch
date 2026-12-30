@@ -1,0 +1,252 @@
+--- a/net/minecraft/world/level/material/FlowingFluid.java
++++ b/net/minecraft/world/level/material/FlowingFluid.java
+@@ -44,7 +_,7 @@
+         map.defaultReturnValue((byte)127);
+         return map;
+     });
+-    private final Map<FluidState, VoxelShape> shapes = new IdentityHashMap<>();
++    private final Map<FluidState, VoxelShape> shapes = new java.util.concurrent.ConcurrentHashMap<>(); // Weft - engine - read by workers; fluid states compare by identity
+ 
+     protected FlowingFluid(final Fluid.Properties properties) {
+         super(properties);
+@@ -159,6 +_,7 @@
+                 FluidState newBelowFluid = this.getNewLiquid(level, belowPos, belowState);
+                 if (belowFluid.canBeReplacedWith(level, belowPos, newBelowFluid, Direction.DOWN)
+                     && canHoldSpecificFluid(level, belowPos, belowState, newBelowFluid)) {
++                    if (weft$isFlow(belowState)) { final weft$Around around = new weft$Around(level, pos); final boolean[] flows = {false}; weft.lane.Lane.action(() -> flows[0] = this.weft$flow(level, pos, state, around, Direction.DOWN, belowPos, newBelowFluid)); if (!flows[0]) return; } else { // Weft - lane
+                     // CraftBukkit start
+                     org.bukkit.block.Block source = org.bukkit.craftbukkit.block.CraftBlock.at(level, pos);
+                     org.bukkit.event.block.BlockFromToEvent event = new org.bukkit.event.block.BlockFromToEvent(source, org.bukkit.block.BlockFace.DOWN);
+@@ -169,6 +_,7 @@
+                     }
+                     // CraftBukkit end
+                     this.spreadTo(level, belowPos, belowState, Direction.DOWN, newBelowFluid);
++                    } // Weft - lane
+                     if (this.sourceNeighborCount(level, pos) >= 3) {
+                         this.spreadToSides(level, pos, fluidState, state);
+                     }
+@@ -191,6 +_,7 @@
+ 
+         if (neighbor > 0) {
+             Map<Direction, FluidState> spreads = this.getSpread(level, pos, state);
++            weft$Around weftAround = null; // Weft - lane
+ 
+             for (Entry<Direction, FluidState> entry : spreads.entrySet()) {
+                 Direction spread = entry.getKey();
+@@ -198,6 +_,7 @@
+                 BlockPos neighborPos = pos.relative(spread);
+                 final BlockState neighborState = level.getBlockStateIfLoaded(neighborPos); // Paper - Prevent chunk loading from fluid flowing
+                 if (neighborState == null) continue; // Paper - Prevent chunk loading from fluid flowing
++                if (weft$isFlow(neighborState)) { final weft$Around around = weftAround == null ? weftAround = new weft$Around(level, pos) : weftAround; weft.lane.Lane.action(() -> this.weft$flow(level, pos, state, around, spread, neighborPos, newNeighborFluid)); continue; } // Weft - lane
+                 // CraftBukkit start
+                 org.bukkit.block.Block source = org.bukkit.craftbukkit.block.CraftBlock.at(level, pos);
+                 org.bukkit.event.block.BlockFromToEvent event = new org.bukkit.event.block.BlockFromToEvent(source, org.bukkit.craftbukkit.block.CraftBlock.notchToBlockFace(spread));
+@@ -207,10 +_,83 @@
+                     continue;
+                 }
+                 // CraftBukkit end
++                if (weftAround != null) weftAround.compare(); // Weft - lane
+                 this.spreadTo(level, neighborPos, neighborState, spread, newNeighborFluid); // Paper - Prevent chunk loading from fluid flowing
++                if (weftAround != null) weftAround.look(); // Weft - lane
+             }
+         }
+     }
++
++    // Weft start - lane
++    /**
++     * Whether the server thread has to do it as a whole, from the event until what stood there has fallen out and gone: nobody else may break it meanwhile. Also for those who only hear of the blocks around: the area would
++     * wait for them in the middle of the spread, and somebody could put a block where it flows to next.
++     */
++    private static boolean weft$isFlow(final BlockState state) {
++        return weft.lane.Steps.isStep(org.bukkit.event.block.BlockFromToEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())
++            || !state.isAir() && !(state.getBlock() instanceof LiquidBlockContainer) && (weft.lane.Steps.isBreak(io.papermc.paper.event.block.BlockBreakBlockEvent.getHandlerList())
++                || weft.lane.Steps.isStep(com.destroystokyo.paper.event.block.BlockDestroyEvent.getHandlerList()));
++    }
++
++    /**
++     * What stands at the source and at the five places it can flow to behind the last thing that this spread has done itself, and which of them somebody else has changed since, for this direction or for one before. He can do that
++     * while the area waits for its turn, and also between the end of a turn and the moment when the area goes on. What the spread has changed itself does not count: water flows over the lava beside it also if that has just
++     * become obsidian by the direction before.
++     */
++    private static final class weft$Around {
++        private static final Direction[] TO = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
++        private final ServerLevel level;
++        private final BlockPos[] at = new BlockPos[TO.length + 1];
++        private final BlockState[] seen = new BlockState[TO.length + 1];
++        private int other;
++
++        private weft$Around(final ServerLevel level, final BlockPos from) {
++            this.level = level;
++            for (int i = 0; i < TO.length; ++i) this.at[i] = from.relative(TO[i]);
++            this.at[TO.length] = from;
++            this.look();
++        }
++
++        private void look() {
++            for (int i = 0; i < this.at.length; ++i) this.seen[i] = this.level.getBlockStateIfLoaded(this.at[i]);
++        }
++
++        private void compare() {
++            for (int i = 0; i < this.at.length; ++i) if (this.level.getBlockStateIfLoaded(this.at[i]) != this.seen[i]) this.other |= 1 << i;
++        }
++
++        private boolean isOther(final BlockPos pos) {
++            for (int i = 0; i < this.at.length; ++i) if (this.at[i].equals(pos)) return (this.other & 1 << i) != 0;
++            return false;
++        }
++    }
++
++    /** The event and the flowing. If somebody else has changed one of the two places while the area waited, it is what is there now that counts, as if he had come first. */
++    private boolean weft$flow(final ServerLevel level, final BlockPos from, final BlockState source, final weft$Around around, final Direction direction, final BlockPos to, final FluidState fluid) {
++        around.compare();
++        final boolean flows = this.weft$flows(level, from, source, around, direction, to, fluid);
++        around.look();
++        return flows;
++    }
++
++    private boolean weft$flows(final ServerLevel level, final BlockPos from, final BlockState source, final weft$Around around, final Direction direction, final BlockPos to, final FluidState fluid) {
++        final BlockState nowTo = level.getBlockState(to);
++        FluidState comes = fluid;
++        final boolean otherFrom = around.isOther(from);
++        if (otherFrom || around.isOther(to)) {
++            final BlockState nowFrom = otherFrom ? level.getBlockState(from) : source;
++            if (!nowFrom.getFluidState().is(this)) return false;
++            comes = this.getNewLiquid(level, to, nowTo);
++            if (comes.isEmpty() || !this.canMaybePassThrough(level, from, nowFrom, direction, to, nowTo, nowTo.getFluidState())
++                || !nowTo.getFluidState().canBeReplacedWith(level, to, comes, direction) || !canHoldSpecificFluid(level, to, nowTo, comes)) return false;
++        }
++        final org.bukkit.event.block.BlockFromToEvent event = new org.bukkit.event.block.BlockFromToEvent(org.bukkit.craftbukkit.block.CraftBlock.at(level, from), org.bukkit.craftbukkit.block.CraftBlock.notchToBlockFace(direction));
++        level.getCraftServer().getPluginManager().callEvent(event);
++        if (event.isCancelled()) return false;
++        this.spreadTo(level, to, nowTo, direction, comes);
++        return true;
++    }
++    // Weft end - lane
+ 
+     protected FluidState getNewLiquid(final ServerLevel level, final BlockPos pos, final BlockState state) {
+         int highestNeighbor = 0;
+@@ -362,6 +_,61 @@
+         return lowest;
+     }
+ 
++    // Weft start - fluid slopes
++    private final boolean weft$plain = weft.entity.ClassInfo.isVanilla(this.getClass());
++
++    /**
++     * The number of steps from a neighbour of the origin to the next hole, 0 if it is one itself. The same as {@link #getSlopeDistance}:
++     * that one also tries longer ways to the same block, but the shortest one decides.
++     */
++    private int weft$slopeDistance(final ServerLevel level, final Direction direction, final weft.entity.SlopeGrid grid) {
++        final int maxDistance = this.getSlopeFindDistance(level);
++        grid.start(direction);
++        final int start = grid.neighbour(grid.origin(), direction);
++        if (this.weft$isHole(level, start, grid)) {
++            return 0;
++        }
++        for (int distance = 1; distance <= maxDistance; ++distance) {
++            for (int left = grid.waiting(); left > 0; --left) {
++                final int from = grid.leaveNext();
++                for (final Direction next : weft$HORIZONTAL) {
++                    final int to = grid.neighbour(from, next);
++                    if (grid.isEntered(to) || distance == 1 && next == direction.getOpposite()) {
++                        continue;
++                    }
++                    final BlockState state = grid.state(level, to);
++                    // the two halves of canPassThrough
++                    if (state != null && this.weft$canHold(level, to, grid) && canPassThroughWall(next, level, grid.pos(from), grid.state(level, from), grid.pos(to), state)) {
++                        if (this.weft$isHole(level, to, grid)) {
++                            return distance;
++                        }
++                        grid.enter(to);
++                    }
++                }
++            }
++        }
++        return 1000;
++    }
++
++    private boolean weft$canHold(final ServerLevel level, final int cell, final weft.entity.SlopeGrid grid) {
++        if (grid.canHold[cell] == 0) {
++            final BlockState state = grid.state(level, cell);
++            grid.canHold[cell] = (byte)(!this.isSourceBlockOfThisType(state.getFluidState()) && canHoldFluid(level, grid.pos(cell), state, this.getFlowing(8)) ? 1 : -1);
++        }
++        return grid.canHold[cell] > 0;
++    }
++
++    private boolean weft$isHole(final ServerLevel level, final int cell, final weft.entity.SlopeGrid grid) {
++        if (grid.isHole[cell] == 0) {
++            final BlockPos below = grid.pos(cell).below();
++            grid.isHole[cell] = (byte)(this.isWaterHole(level, grid.pos(cell), grid.state(level, cell), below, level.getBlockState(below)) ? 1 : -1);
++        }
++        return grid.isHole[cell] > 0;
++    }
++
++    private static final Direction[] weft$HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
++    // Weft end - fluid slopes
++
+     private boolean isWaterHole(
+         final BlockGetter level, final BlockPos topPos, final BlockState topState, final BlockPos bottomPos, final BlockState bottomState
+     ) {
+@@ -420,6 +_,10 @@
+         int lowest = 1000;
+         Map<Direction, FluidState> result = new EnumMap<>(Direction.class);
+         FlowingFluid.SpreadContext context = null;
++        // Weft start - fluid slopes
++        final boolean weftFast = weft.entity.SlopeGrid.SWITCH.on() && this.weft$plain && this.getSlopeFindDistance(level) <= weft.entity.SlopeGrid.MAX_DISTANCE;
++        weft.entity.SlopeGrid weftGrid = null;
++        // Weft end - fluid slopes
+ 
+         for (Direction direction : Direction.Plane.HORIZONTAL) {
+             BlockPos testPos = pos.relative(direction);
+@@ -429,11 +_,23 @@
+             if (this.canMaybePassThrough(level, pos, state, direction, testPos, testState, testFluidState)) {
+                 FluidState newFluid = this.getNewLiquid(level, testPos, testState);
+                 if (canHoldSpecificFluid(level, testPos, testState, newFluid)) {
+-                    if (context == null) {
++                    if (context == null && (!weftFast || weft.Weft.VERIFY)) { // Weft - fluid slopes
+                         context = new FlowingFluid.SpreadContext(level, pos);
+                     }
+ 
+                     int distance;
++                    // Weft start - fluid slopes
++                    if (weftFast) {
++                        if (weftGrid == null) {
++                            weftGrid = new weft.entity.SlopeGrid(pos);
++                        }
++                        distance = this.weft$slopeDistance(level, direction, weftGrid);
++                        if (weft.Weft.VERIFY) {
++                            final int real = context.isHole(testPos) ? 0 : this.getSlopeDistance(level, testPos, 1, direction.getOpposite(), testState, context);
++                            weft.Verify.check("fluidtick.slope", distance == real, () -> pos + " " + direction);
++                        }
++                    } else
++                    // Weft end - fluid slopes
+                     if (context.isHole(testPos)) {
+                         distance = 0;
+                     } else {
+@@ -538,8 +_,24 @@
+     public VoxelShape getShape(final FluidState state, final BlockGetter level, final BlockPos pos) {
+         return state.getAmount() == 9 && hasSameAbove(state, level, pos)
+             ? Shapes.block()
+-            : this.shapes.computeIfAbsent(state, fluidState -> Shapes.box(0.0, 0.0, 0.0, 1.0, fluidState.getHeight(level, pos), 1.0));
+-    }
++            : this.weft$shape(state, level, pos); // Weft - engine
++    }
++
++    // Weft start - engine
++    private VoxelShape weft$shape(final FluidState state, final BlockGetter level, final BlockPos pos) {
++        final VoxelShape shape = this.shapes.get(state);
++        if (shape != null) {
++            return shape;
++        }
++        // the first caller's position decides the shape for good, so it has to be the same caller as without workers
++        if (weft.engine.WeftEngine.inLoop()) throw weft.engine.WeftAbort.INSTANCE;
++        weft.area.Gate.outside(weft.area.Cause.FLUID_SHAPE); // Weft - areas
++        // not inside computeIfAbsent: getHeight reads the world, which may load a chunk and lead back to this map
++        final VoxelShape created = Shapes.box(0.0, 0.0, 0.0, 1.0, state.getHeight(level, pos), 1.0);
++        final VoxelShape first = this.shapes.putIfAbsent(state, created);
++        return first == null ? created : first;
++    }
++    // Weft end - engine
+ 
+     private record BlockStatePairKey(BlockState first, BlockState second, Direction direction) {
+         @Override

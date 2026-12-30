@@ -1,0 +1,34 @@
+--- a/net/minecraft/world/entity/Leashable.java
++++ b/net/minecraft/world/entity/Leashable.java
+@@ -124,6 +_,7 @@
+     private static <E extends Entity & Leashable> void dropLeash(final E entity, final boolean sendPacket, final boolean dropLead) {
+         Leashable.LeashData leashData = entity.getLeashData();
+         if (leashData != null && leashData.leashHolder != null) {
++            weft.area.Gate.changes(entity, weft.area.Cause.LEASH); // Weft - areas - the holder lets go of all it holds
+             entity.setLeashData(null);
+             entity.onLeashRemoved();
+             if (entity.level() instanceof ServerLevel level) {
+@@ -147,6 +_,7 @@
+         }
+ 
+         if (leashData != null && leashData.leashHolder != null) {
++            weft.area.Gate.looksAt(leashData.leashHolder); // Weft - areas
+             if (!entity.canInteractWithLevel() || !leashData.leashHolder.canInteractWithLevel()) {
+                 // Paper start - Expand EntityUnleashEvent
+                 final org.bukkit.event.entity.EntityUnleashEvent event = new org.bukkit.event.entity.EntityUnleashEvent(
+@@ -341,6 +_,7 @@
+     }
+ 
+     private static <E extends Entity & Leashable> void setLeashedTo(final E entity, final Entity holder, final boolean synch) {
++        weft.area.Gate.changes(entity, weft.area.Cause.LEASH); // Weft - areas
+         Leashable.LeashData leashData = entity.getLeashData();
+         if (leashData == null) {
+             leashData = new Leashable.LeashData(holder);
+@@ -348,6 +_,7 @@
+         } else {
+             Entity oldHolder = leashData.leashHolder;
+             leashData.setLeashHolder(holder);
++            if (entity instanceof Mob mob) weft.spawn.MobLedger.changed(mob); // Weft - mob ledger
+             if (oldHolder != null && oldHolder != holder) {
+                 oldHolder.notifyLeasheeRemoved(entity);
+             }

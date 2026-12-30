@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/biome/NoiseBiomeChunk.java
++++ b/net/minecraft/world/level/biome/NoiseBiomeChunk.java
+@@ -41,6 +_,12 @@
+         final PalettedContainerFactory containerFactory, final NoiseBiomeResolver noiseBiomeResolver, final LevelHeightAccessor heightAccessor
+     ) {
+         int minSectionY = heightAccessor.getMinSectionY() - QuartPos.toSection(this.minQuartY);
++        // Weft start - world generation
++        if (noiseBiomeResolver instanceof final weft.worldgen.climate.WholeSections sections) {
++            sections.fill(containerFactory, this.noiseBiomeSections, minSectionY, heightAccessor.getSectionsCount(), this.minQuartY);
++            return;
++        }
++        // Weft end - world generation
+ 
+         for (int i = minSectionY; i < heightAccessor.getSectionsCount(); i++) {
+             int minQuartYInSection = this.minQuartY + i * 4;

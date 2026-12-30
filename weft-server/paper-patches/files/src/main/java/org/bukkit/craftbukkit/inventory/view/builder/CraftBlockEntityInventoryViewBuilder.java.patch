@@ -1,0 +1,10 @@
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftBlockEntityInventoryViewBuilder.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftBlockEntityInventoryViewBuilder.java
+@@ -37,6 +_,7 @@
+ 
+     @Override
+     protected AbstractContainerMenu buildContainer(final ServerPlayer player) {
++        weft.lane.Api.at(this.world, this.position); // Weft - lane
+         final Level level = this.world != null ? this.world : player.level();
+         if (this.position == null) {
+             return buildFakeBlockEntity(player, level, player.blockPosition());

@@ -1,0 +1,76 @@
+--- a/net/minecraft/world/entity/npc/villager/Villager.java
++++ b/net/minecraft/world/entity/npc/villager/Villager.java
+@@ -202,6 +_,7 @@
+         Brain<Villager> oldBrain = this.getBrain();
+         oldBrain.stopAll(level, this);
+         this.brain = BRAIN_PROVIDER.makeBrain(this, oldBrain.pack());
++        this.brain.weft$owner = this; // Weft - areas
+         this.registerBrainGoals(this.getBrain());
+     }
+ 
+@@ -360,6 +_,7 @@
+     }
+ 
+     public void restock() {
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.VillagerReplenishTradeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.restock(); }); return; } // Weft - lane - nobody else may give it other trades while they are gone through
+         this.updateDemand();
+ 
+         for (MerchantOffer offer : this.getOffers()) {
+@@ -417,6 +_,7 @@
+     private void catchUpDemand() {
+         int missedUpdates = 2 - this.numberOfRestocksToday;
+         if (missedUpdates > 0) {
++            if (weft.lane.Steps.isStep(org.bukkit.event.entity.VillagerReplenishTradeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) this.catchUpDemand(); }); return; } // Weft - lane - as in restock
+             for (MerchantOffer offer : this.getOffers()) {
+                 // CraftBukkit start
+                 org.bukkit.event.entity.VillagerReplenishTradeEvent event = new org.bukkit.event.entity.VillagerReplenishTradeEvent((org.bukkit.entity.Villager) this.getBukkitEntity(), offer.asBukkit());
+@@ -643,7 +_,7 @@
+             Optional<NearestVisibleLivingEntities> witnesses = this.brain.getMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES);
+             if (!witnesses.isEmpty()) {
+                 witnesses.get()
+-                    .findAll(ReputationEventHandler.class::isInstance)
++                    .weft$findAll(ReputationEventHandler.class) // Weft - areas - the others are not looked at
+                     .forEach(witness -> serverLevel.onReputationEvent(ReputationEventType.VILLAGER_KILLED, murderer, (ReputationEventHandler)witness));
+             }
+         }
+@@ -709,6 +_,7 @@
+     }
+ 
+     public void eatAndDigestFood() {
++        weft.area.Gate.writes(this, weft.area.Cause.OTHER_ENTITY); // Weft - areas - both parents eat in the turn of one
+         this.eatUntilFull();
+         this.digestFood(12);
+     }
+@@ -872,6 +_,8 @@
+     public void gossip(final ServerLevel level, final Villager target, final long timestamp) {
+         if ((timestamp < this.lastGossipTime || timestamp >= this.lastGossipTime + 1200L)
+             && (timestamp < target.lastGossipTime || timestamp >= target.lastGossipTime + 1200L)) {
++            weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
++            weft.area.Gate.changes(target, weft.area.Cause.GOSSIP); // Weft - areas
+             int newGossip = this.gossips.transferFrom(target.gossips, this.random, 10);
+             this.lastGossipTime = timestamp;
+             target.lastGossipTime = timestamp;
+@@ -888,6 +_,7 @@
+         if (this.lastGossipDecayTime == 0L) {
+             this.lastGossipDecayTime = timestamp;
+         } else if (timestamp >= this.lastGossipDecayTime + 24000L) {
++            weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
+             this.gossips.decay();
+             this.lastGossipDecayTime = timestamp;
+         }
+@@ -928,6 +_,7 @@
+ 
+     @Override
+     public void onReputationEventFrom(final ReputationEventType type, final Entity source) {
++        weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
+         if (type == ReputationEventType.ZOMBIE_VILLAGER_CURED) {
+             this.gossips.add(source.getUUID(), GossipType.MAJOR_POSITIVE, 20);
+             this.gossips.add(source.getUUID(), GossipType.MINOR_POSITIVE, 25);
+@@ -964,6 +_,7 @@
+     }
+ 
+     public void setGossips(final GossipContainer gossips) {
++        weft.area.Gate.changes(this, weft.area.Cause.GOSSIP); // Weft - areas
+         this.gossips.putAll(gossips);
+     }
+ 

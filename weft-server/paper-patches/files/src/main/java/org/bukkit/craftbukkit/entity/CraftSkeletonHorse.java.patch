@@ -1,0 +1,10 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftSkeletonHorse.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftSkeletonHorse.java
+@@ -12,6 +_,7 @@
+ 
+     @Override
+     public net.minecraft.world.entity.animal.equine.SkeletonHorse getHandle() {
++        weft.lane.Api.entity(this.entity); // Weft - lane
+         return (net.minecraft.world.entity.animal.equine.SkeletonHorse) this.entity;
+     }
+ 

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/StrawBedBlock.java
++++ b/net/minecraft/world/level/block/StrawBedBlock.java
+@@ -34,6 +_,7 @@
+     }
+ 
+     private void destroyBed(final Level level, final BlockPos pos) {
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has put something there while the area waited: it would be gone
+         level.playSound(null, pos, SoundEvents.STRAW_BED_BREAK_LEAVE, SoundSource.BLOCKS);
+         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+     }

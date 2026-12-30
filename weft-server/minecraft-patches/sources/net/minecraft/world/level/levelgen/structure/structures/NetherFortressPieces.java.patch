@@ -1,0 +1,17 @@
+--- a/net/minecraft/world/level/levelgen/structure/structures/NetherFortressPieces.java
++++ b/net/minecraft/world/level/levelgen/structure/structures/NetherFortressPieces.java
+@@ -1612,12 +_,12 @@
+             super(west, north, getRandomHorizontalDirection(random));
+ 
+             for (NetherFortressPieces.PieceWeight piece : NetherFortressPieces.BRIDGE_PIECE_WEIGHTS) {
+-                piece.placeCount = 0;
++                piece = new NetherFortressPieces.PieceWeight(piece.pieceClass, piece.weight, piece.maxPlaceCount, piece.allowInRow); // Weft - every fortress counts its own pieces: several threads build starts at the same time
+                 this.availableBridgePieces.add(piece);
+             }
+ 
+             for (NetherFortressPieces.PieceWeight piece : NetherFortressPieces.CASTLE_PIECE_WEIGHTS) {
+-                piece.placeCount = 0;
++                piece = new NetherFortressPieces.PieceWeight(piece.pieceClass, piece.weight, piece.maxPlaceCount, piece.allowInRow); // Weft - every fortress counts its own pieces: several threads build starts at the same time
+                 this.availableCastlePieces.add(piece);
+             }
+         }

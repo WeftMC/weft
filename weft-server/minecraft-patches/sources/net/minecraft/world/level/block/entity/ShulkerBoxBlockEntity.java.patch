@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
+@@ -95,6 +_,17 @@
+         this.color = blockState.getBlock() instanceof ShulkerBoxBlock shulkerBoxBlock ? shulkerBoxBlock.getColor() : null;
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        return this.progress == this.progressOld && switch (this.animationStatus) {
++            case CLOSED -> this.progress == 0.0F;
++            case OPENED -> this.progress == 1.0F;
++            default -> false;
++        };
++    }
++    // Weft end - skip idle block entities
++
+     public static void tick(final Level level, final BlockPos pos, final BlockState state, final ShulkerBoxBlockEntity entity) {
+         entity.updateAnimation(level, pos, state);
+     }

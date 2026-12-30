@@ -1,0 +1,31 @@
+--- a/net/minecraft/core/dispenser/GrowPlantDispenseBehavior.java
++++ b/net/minecraft/core/dispenser/GrowPlantDispenseBehavior.java
+@@ -25,20 +_,20 @@
+         // Paper end - Call BlockDispenseEvent
+         java.util.List<org.bukkit.craftbukkit.block.CraftBlockState> capturedBlockStates; // Paper
+         org.bukkit.TreeType treeType; // Paper
+-        level.captureTreeGeneration = true; // CraftBukkit
++        level.weft$captureTree(true); // CraftBukkit // Weft - state
+         try { // Paper
+         if (!BoneMealItem.growCrop(dispensed, level, target) && !BoneMealItem.growWaterPlant(dispensed, level, target, null)) {
+             return DispenseBehavior.DispenseResult.failure();
+         }
+         // Paper start
+         } finally {
+-            level.captureTreeGeneration = false;
+-
+-            capturedBlockStates = new java.util.ArrayList<>(level.capturedBlockStates.values());
+-            level.capturedBlockStates.clear();
+-
+-            treeType = net.minecraft.world.level.block.SaplingBlock.treeType;
+-            net.minecraft.world.level.block.SaplingBlock.treeType = null;
++            level.weft$captureTree(false); // Weft - state
++
++            capturedBlockStates = new java.util.ArrayList<>(level.weft$capturedStates().values()); // Weft - state
++            level.weft$capturedStates().clear(); // Weft - state
++
++            treeType = weft.state.TurnState.now().treeType; // Weft - state
++            weft.state.TurnState.now().treeType = null; // Weft - state
+         }
+         // Paper end
+         // CraftBukkit start

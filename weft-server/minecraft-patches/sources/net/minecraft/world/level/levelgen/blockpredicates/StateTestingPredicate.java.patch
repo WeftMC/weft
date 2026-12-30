@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/levelgen/blockpredicates/StateTestingPredicate.java
++++ b/net/minecraft/world/level/levelgen/blockpredicates/StateTestingPredicate.java
+@@ -24,5 +_,12 @@
+         return this.test(level.getBlockState(origin.offset(this.offset)));
+     }
+ 
++    // Weft start - basalt deltas
++    @Override
++    public final boolean weft$test(final LevelAccessor level, final BlockPos pos, final BlockState at) {
++        return this.offset == Vec3i.ZERO || this.offset.equals(Vec3i.ZERO) ? this.test(at) : this.test(level, pos);
++    }
++    // Weft end - basalt deltas
++
+     protected abstract boolean test(final BlockState state);
+ }

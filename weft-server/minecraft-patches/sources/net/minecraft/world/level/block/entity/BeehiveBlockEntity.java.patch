@@ -1,0 +1,45 @@
+--- a/net/minecraft/world/level/block/entity/BeehiveBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BeehiveBlockEntity.java
+@@ -172,6 +_,15 @@
+     }
+ 
+     public void addOccupant(final Bee bee) {
++        if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityEnterBlockEvent.getHandlerList(), org.bukkit.event.entity.EntityRemoveEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.world.GenericGameEvent.getHandlerList(), org.bukkit.event.block.BlockReceiveGameEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (bee.isAlive() && !this.isRemoved()) this.addOccupant(bee); }); return; } // Weft - lane - nobody may break the hive in the middle, and a bee that has died meanwhile does not go in
++        // Weft start - areas - two bees of a crowd can come to the same hive in one tick, and somebody else can have broken it
++        if (this.level != null && weft.area.Areas.isAsking()) {
++            weft.area.Gate.outside(weft.area.Cause.BLOCK_ENTITY);
++            if (this.isRemoved()) {
++                return;
++            }
++        }
++        // Weft end - areas
+         if (this.stored.size() < this.maxBees) { // CraftBukkit
+             // CraftBukkit start
+             if (this.level != null) {
+@@ -328,7 +_,26 @@
+         }
+     }
+ 
++    // Weft start - skip idle block entities
++    @Override
++    public boolean weft$isIdle(final net.minecraft.server.level.ServerLevel level, final net.minecraft.world.level.chunk.LevelChunk chunk) {
++        return this.stored.isEmpty();
++    }
++    // Weft end - skip idle block entities
++    // Weft start - lane
++    /** Whether a bee wants to leave in this tick, see {@link BeeData#tick}. */
++    private boolean weft$isAnyReady() {
++        for (final BeehiveBlockEntity.BeeData data : this.stored) {
++            if (data.exitTickCounter > data.occupant.minTicksInHive) {
++                return true;
++            }
++        }
++        return false;
++    }
++    // Weft end - lane
++
+     public static void serverTick(final Level level, final BlockPos blockPos, final BlockState state, final BeehiveBlockEntity entity) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList()) && entity.weft$isAnyReady()) weft.lane.Lane.call(() -> { if (!entity.isRemoved()) tickOccupants(level, blockPos, entity.getBlockState(), entity.stored, entity.savedFlowerPos); }); else // Weft - lane - a bee is in the world before it has left the hive, and then honey is written: somebody else could take the hive with the bee in it, and it would be written back
+         tickOccupants(level, blockPos, state, entity.stored, entity.savedFlowerPos);
+         if (!entity.stored.isEmpty() && level.getRandom().nextDouble() < 0.005) {
+             double x = blockPos.getX() + 0.5;

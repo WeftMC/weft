@@ -1,0 +1,133 @@
+--- a/net/minecraft/network/PacketProcessor.java
++++ b/net/minecraft/network/PacketProcessor.java
+@@ -11,7 +_,7 @@
+ 
+ public class PacketProcessor implements AutoCloseable {
+     private static final Logger LOGGER = LogUtils.getLogger();
+-    private final Queue<PacketProcessor.ListenerAndPacket<?>> packetsToBeHandled = new ConcurrentLinkedQueue<>();
++    private final Queue<Runnable> packetsToBeHandled = new ConcurrentLinkedQueue<>(); // Weft - areas - a ListenerAndPacket, or what PacketRound makes of it
+     private final Thread runningThread;
+     private boolean closed;
+ 
+@@ -25,16 +_,39 @@
+             return false;
+         }
+ 
+-        final PacketProcessor.ListenerAndPacket<?> task = this.packetsToBeHandled.poll();
++        final Runnable task = this.packetsToBeHandled.poll(); // Weft - areas
+         if (task == null) {
+             return false;
+         }
+ 
+-        task.handle();
++        this.weft$run(task); // Weft - areas
+         return true;
+     }
+     // Paper end - improve tick loop
+ 
++    // Weft start - areas
++    /** Server thread: what {@link #executeSinglePacket} would handle next, or null. For a player in the game a {@link weft.area.PacketRound.Queued}. */
++    public final @org.jspecify.annotations.Nullable Runnable weft$next() {
++        return this.closed ? null : this.packetsToBeHandled.peek();
++    }
++
++    /** Server thread: {@link #weft$next} is not in the queue any more. */
++    public final void weft$take() {
++        this.packetsToBeHandled.remove();
++    }
++
++    /** Server thread: handles one that was taken out of the queue. */
++    public final void weft$run(final Runnable packet) {
++        packet.run();
++        if (!weft.net.News.isEmpty()) weft.net.News.flushIfDue(); // Weft - flush rule between ticks
++    }
++
++    /** Any thread: whether something is in the queue. */
++    public final boolean weft$hasPackets() {
++        return !this.closed && this.packetsToBeHandled.peek() != null;
++    }
++    // Weft end - areas
++
+     public boolean isSameThread() {
+         return Thread.currentThread() == this.runningThread;
+     }
+@@ -46,8 +_,16 @@
+         // Paper start - improve tick loop
+         // wake up main thread inbetween ticks to process packets
+         final boolean isEmpty = this.packetsToBeHandled.isEmpty();
+-        final ListenerAndPacket<T> toAdd = new PacketProcessor.ListenerAndPacket<>(listener, packet);
++        // Weft start - areas, count client ticks, wake the main thread once
++        final net.minecraft.server.network.ServerGamePacketListenerImpl weftPlayer = listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game ? game : null;
++        final boolean weftSoon = weft.net.MainWaker.SWITCH.on() && weft.net.MainWaker.mayWait(packet);
++        final Runnable toAdd = weft.area.PacketRound.task(packet, listener, new PacketProcessor.ListenerAndPacket<>(listener, packet, weftPlayer == null ? 0 : weftPlayer.weft$clientTicks.before(), weftSoon));
+         this.packetsToBeHandled.add(toAdd);
++        if (weftPlayer != null) weftPlayer.weft$clientTicks.sent();
++        if (weft.net.MainWaker.SWITCH.on()) {
++            weft.net.MainWaker.wake(this.runningThread, weftSoon);
++        } else
++        // Weft end - areas, count client ticks, wake the main thread once
+         if (isEmpty || this.packetsToBeHandled.peek() == toAdd) {
+             // only unpark if we are the first packet OR are at the head of the queue
+             // we unpark if we are at the head in case the main thread emptied the queue
+@@ -60,7 +_,7 @@
+     public void processQueuedPackets() {
+         if (!this.closed) {
+             while (!this.packetsToBeHandled.isEmpty()) {
+-                this.packetsToBeHandled.poll().handle();
++                this.weft$run(this.packetsToBeHandled.poll()); // Weft - areas
+             }
+         }
+     }
+@@ -72,6 +_,16 @@
+ 
+     // Paper start - detailed watchdog information
+     public static final java.util.concurrent.ConcurrentLinkedDeque<PacketListener> packetProcessing = new java.util.concurrent.ConcurrentLinkedDeque<>();
++    // Weft start - areas
++    /** The first one of {@link #packetProcessing} for the calling thread: while areas run, those of other threads are in there as well. */
++    public static @org.jspecify.annotations.Nullable PacketListener weft$sender() {
++        final weft.area.Here here = weft.area.Here.orNull();
++        if (here != null && here.turn.sender != null) {
++            return here.turn.sender;
++        }
++        return weft.area.AreaRun.isBeside() ? null : packetProcessing.peekFirst();
++    }
++    // Weft end - areas
+     static final java.util.concurrent.atomic.AtomicLong totalMainThreadPacketsProcessed = new java.util.concurrent.atomic.AtomicLong();
+ 
+     public static long getTotalProcessedPackets() {
+@@ -92,8 +_,24 @@
+         void onPacketError(Packet<?> packet, Exception cause) throws ReportedException;
+     }
+ 
+-    private record ListenerAndPacket<T extends PacketListener & PacketProcessor.Handler>(T listener, Packet<? super T> packet) {
++    // Weft - count client ticks, wake the main thread once - how many client ticks had ended when it arrived, and whether it has let the main thread sleep
++    record ListenerAndPacket<T extends PacketListener & PacketProcessor.Handler>(T listener, Packet<? super T> packet, int weft$ticks, boolean weft$soon) implements Runnable {
++        // Weft start - areas
++        @Override
++        public void run() {
++            this.handle();
++        }
++        // Weft end - areas
+         public void handle() {
++            final long weftStart = weft.Timings.start(); // Weft - timings
++            // Weft start - count client ticks, wake the main thread once
++            if (this.weft$soon) weft.net.MainWaker.handledMove();
++            final net.minecraft.server.network.ServerGamePacketListenerImpl weftPlayer = this.listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game ? game : null;
++            if (weftPlayer != null) weftPlayer.weft$clientTicks(weftPlayer.weft$clientTicks.until(this.weft$ticks));
++            // Weft end - count client ticks, wake the main thread once
++            final weft.turn.Turn weftTurn = weft.area.Here.now().turn; // Weft - areas
++            final PacketListener weftSender = weftTurn.sender; // Weft - areas
++            weftTurn.sender = this.listener; // Weft - areas
+             packetProcessing.push(this.listener); // Paper - detailed watchdog information
+             try { // Paper - detailed watchdog information
+             if (this.listener.shouldHandleMessage(this.packet)) {
+@@ -113,6 +_,9 @@
+             } finally {
+                 totalMainThreadPacketsProcessed.getAndIncrement();
+                 packetProcessing.pop();
++                weftTurn.sender = weftSender; // Weft - areas
++                if (weftPlayer != null) weftPlayer.weft$clientTicks.handled(); // Weft - count client ticks
++                weft.Timings.endPacket(weftStart); // Weft - timings
+             }
+             // Paper end - detailed watchdog information
+         }

@@ -1,0 +1,64 @@
+--- a/net/minecraft/world/level/levelgen/RandomState.java
++++ b/net/minecraft/world/level/levelgen/RandomState.java
+@@ -31,6 +_,10 @@
+     private static final int MAX_BUFFER_POOLS = 16;
+     private static final int MAX_BUFFER_AGE_TICKS = 20;
+     private final long seed;
++    // Weft start - world generation
++    public net.minecraft.world.level.levelgen.@org.jspecify.annotations.Nullable NoiseGeneratorSettings weft$settings; // what this was made from
++    public volatile weft.worldgen.@org.jspecify.annotations.Nullable Steps weft$steps;
++    // Weft end - world generation
+     private final PositionalRandomFactory random;
+     private final HolderGetter<NormalNoise> noises;
+     private final NoiseRouter router;
+@@ -41,12 +_,17 @@
+     private final DensityFunctionCompiler densityFunctionCompiler;
+     private final ReentrantLock densityBufferPoolLock = new ReentrantLock();
+     private final List<DensityBufferPool> densityBufferPools = new ArrayList<>(16);
++    private volatile Climate.@org.jspecify.annotations.Nullable Sampler weft$climate; // Weft - world generation
+ 
+     @VisibleForTesting
+     public static RandomState createForTesting(final HolderGetter<NormalNoise> noises, final long seed, final NoiseGeneratorSettings generatorSettings) {
+         NoiseSettings noiseSettings = generatorSettings.noiseSettings();
+         VerticalAnchor.Context verticalAnchors = new VerticalAnchor.Context(noiseSettings.minY(), noiseSettings.height(), generatorSettings.seaLevel());
+-        return new RandomState(noises, seed, generatorSettings.useLegacyRandomSource(), generatorSettings.noiseRouter(), verticalAnchors);
++        // Weft start - world generation
++        final RandomState state = new RandomState(noises, seed, generatorSettings.useLegacyRandomSource(), generatorSettings.noiseRouter(), verticalAnchors);
++        state.weft$settings = generatorSettings;
++        return state;
++        // Weft end - world generation
+     }
+ 
+     public static RandomState createForGenerator(
+@@ -55,7 +_,11 @@
+         VerticalAnchor.Context verticalAnchors = VerticalAnchor.Context.from(generator, heightAccessor);
+         if (generator instanceof NoiseBasedChunkGenerator noiseGenerator) {
+             NoiseGeneratorSettings settings = noiseGenerator.generatorSettings().value();
+-            return new RandomState(noises, seed, settings.useLegacyRandomSource(), settings.noiseRouter(), verticalAnchors);
++            // Weft start - world generation
++            final RandomState state = new RandomState(noises, seed, settings.useLegacyRandomSource(), settings.noiseRouter(), verticalAnchors);
++            state.weft$settings = settings;
++            return state;
++            // Weft end - world generation
+         } else {
+             return new RandomState(noises, seed, false, NoiseRouterData.none(), verticalAnchors);
+         }
+@@ -134,6 +_,18 @@
+     }
+ 
+     public Climate.Sampler createClimateSampler(final SamplerContext context) {
++        // Weft start - world generation - the samplers are looked up once: a function can be a large tree, and all of it is the key
++        if (weft.worldgen.climate.Structures.SWITCH.on()) {
++            Climate.Sampler unbound = this.weft$climate;
++            if (unbound == null) {
++                this.weft$climate = unbound = this.router.createClimateSampler(this.samplersWithContext(SamplerContext.EMPTY_UNCACHED));
++            }
++            return new Climate.Sampler(
++                unbound.temperature().sampler().bind(context), unbound.humidity().sampler().bind(context), unbound.continentalness().sampler().bind(context),
++                unbound.erosion().sampler().bind(context), unbound.depth().sampler().bind(context), unbound.weirdness().sampler().bind(context)
++            );
++        }
++        // Weft end - world generation
+         return this.router.createClimateSampler(this.samplersWithContext(context));
+     }
+ 

@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/levelgen/placement/HeightRangePlacement.java
++++ b/net/minecraft/world/level/levelgen/placement/HeightRangePlacement.java
+@@ -38,6 +_,13 @@
+         return inputDomain;
+     }
+ 
++    // Weft start - feature positions without lists
++    @Override
++    public void weft$positions(final weft.worldgen.Positions positions, final int next, final BlockPos pos) {
++        positions.next(next, pos.atY(this.height.sample(positions.random, positions.context.verticalAnchorContext())));
++    }
++    // Weft end - feature positions without lists
++
+     @Override
+     public MapCodec<HeightRangePlacement> codec() {
+         return CODEC;

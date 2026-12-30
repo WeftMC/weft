@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/decoration/Cushion.java
++++ b/net/minecraft/world/entity/decoration/Cushion.java
+@@ -143,6 +_,7 @@
+     @Override
+     public void thunderHit(final ServerLevel level, final LightningBolt lightningBolt) {
+         if (!this.isRemoved()) {
++            if (weft.lane.Steps.isStep(org.bukkit.event.entity.EntityRemoveEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (!this.isRemoved()) { this.kill(level, this.damageSources().lightningBolt()); this.dropItem(level, lightningBolt); } }); return; } // Weft - lane - nobody else may break it between the event of its end and its end: it would drop twice
+             this.kill(level, this.damageSources().lightningBolt());
+             this.dropItem(level, lightningBolt);
+         }

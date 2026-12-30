@@ -1,0 +1,302 @@
+--- a/net/minecraft/world/entity/item/ItemEntity.java
++++ b/net/minecraft/world/entity/item/ItemEntity.java
+@@ -141,8 +_,79 @@
+     }
+     // Paper end - EAR 2
+ 
++    // Weft start - items at rest
++    public ItemStack weft$stack; // the one in the entity data, no initial value as in Entity
++    /** What the last turn found if the ground stopped the item where it was, see weft.entity.ItemRest. */
++    public int weft$restGate;
++    private double weft$restSpeed;
++    private double weft$restFriction;
++
++    @Override
++    public void weft$dataChanged(final int id, final Object value) {
++        super.weft$dataChanged(id, value);
++        if (id == DATA_ITEM.id()) {
++            this.weft$stack = (ItemStack) value;
++        }
++    }
++
+     @Override
+     public void tick() {
++        if (weft.entity.ItemRest.isAtRest(this)) {
++            if (weft.Weft.VERIFY) {
++                weft.entity.TurnCheck.compare("item.rest", this, this::weft$lie, this::weft$tick);
++            } else {
++                this.weft$lie();
++            }
++            return;
++        }
++        final long weftObserved = weft.entity.ItemRest.observe(this);
++        if (weftObserved == 0L) {
++            this.weft$tick();
++            return;
++        }
++        final Vec3 weftMovement = this.getDeltaMovement();
++        final int weftPlace = this.weft$place;
++        this.weft$restSpeed = this.getBlockSpeedFactor();
++        this.weft$restFriction = this.level().getBlockState(this.getBlockPosBelowThatAffectsMyMovement()).getBlock().getFriction() * this.getAirDrag();
++        this.weft$tick();
++        weft.entity.ItemRest.learn(this, weftObserved, weftPlace, this.weft$slowDown(weftMovement.add(0.0, -this.getGravity(), 0.0)));
++    }
++
++    /** Whether the item would still be there after another turn. */
++    public final boolean weft$isYoung() {
++        return this.age < this.despawnRate - 1;
++    }
++
++    /** What is left of a movement on the ground after Entity.move and tick. The factors have to be applied one after the other. */
++    private Vec3 weft$slowDown(final Vec3 movement) {
++        return new Vec3(movement.x * this.weft$restSpeed * this.weft$restFriction, 0.0, movement.z * this.weft$restSpeed * this.weft$restFriction);
++    }
++
++    /** A turn on the ground. */
++    private void weft$lie() {
++        this.weft$askInBlockState();
++        if (this.pickupDelay > 0 && this.pickupDelay != INFINITE_PICKUP_DELAY) {
++            this.pickupDelay--;
++        }
++        this.xo = this.getX();
++        this.yo = this.getY();
++        this.zo = this.getZ();
++        final Vec3 before = this.getDeltaMovement();
++        Vec3 after = before.add(0.0, -0.04, 0.0); // getDefaultGravity
++        if (weft.entity.ItemRest.isMoveTurn(this)) {
++            after = this.weft$slowDown(after);
++        }
++        this.setDeltaMovement(after);
++        if (this.age != INFINITE_LIFETIME) {
++            this.age++;
++        }
++        if (after.subtract(before).lengthSqr() > 0.01) {
++            this.needsSync = true;
++        }
++    }
++
++    private void weft$tick() {
++        // Weft end - items at rest
+         if (this.getItem().isEmpty()) {
+             this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DESPAWN); // CraftBukkit - add Bukkit remove cause
+         } else {
+@@ -154,7 +_,7 @@
+             this.xo = this.getX();
+             this.yo = this.getY();
+             this.zo = this.getZ();
+-            Vec3 oldMovement = this.getDeltaMovement();
++            Vec3 deltaMovement = this.getDeltaMovement();
+             if (this.isInWater() && this.getFluidHeight(FluidTags.WATER) > 0.1F) {
+                 this.setUnderwaterMovement();
+             } else if (this.isInLava() && this.getFluidHeight(FluidTags.LAVA) > 0.1F) {
+@@ -166,7 +_,7 @@
+             if (this.level().isClientSide()) {
+                 this.noPhysics = false;
+             } else {
+-                this.noPhysics = !this.level().noCollision(this, this.getBoundingBox().deflate(1.0E-7));
++                this.noPhysics = !weft.entity.Room.noCollision(this, this, this.getBoundingBox().deflate(1.0E-7)); // Weft - items
+                 if (this.noPhysics) {
+                     this.moveTowardsClosestSpace(this.getX(), (this.getBoundingBox().minY + this.getBoundingBox().maxY) / 2.0, this.getZ());
+                 }
+@@ -189,18 +_,18 @@
+ 
+                 this.setDeltaMovement(this.getDeltaMovement().multiply(groundFriction, airDrag, groundFriction));
+                 if (this.onGround()) {
+-                    Vec3 movement = this.getDeltaMovement();
+-                    if (movement.y < 0.0) {
+-                        this.setDeltaMovement(movement.multiply(1.0, -0.5, 1.0));
++                    Vec3 deltaMovement1 = this.getDeltaMovement();
++                    if (deltaMovement1.y < 0.0) {
++                        this.setDeltaMovement(deltaMovement1.multiply(1.0, -0.5, 1.0));
+                     }
+                 }
+             }
+ 
+-            boolean moved = Mth.floor(this.xo) != Mth.floor(this.getX())
++            boolean flag = Mth.floor(this.xo) != Mth.floor(this.getX())
+                 || Mth.floor(this.yo) != Mth.floor(this.getY())
+                 || Mth.floor(this.zo) != Mth.floor(this.getZ());
+-            int rate = moved ? 2 : 40;
+-            if (this.tickCount % rate == 0 && !this.level().isClientSide() && this.isMergable()) {
++            int i = flag ? 2 : 40;
++            if (this.tickCount % i == 0 && !this.level().isClientSide() && this.isMergable()) {
+                 this.mergeWithNeighbours();
+             }
+ 
+@@ -210,8 +_,8 @@
+ 
+             this.needsSync = this.needsSync | this.updateFluidInteraction();
+             if (!this.level().isClientSide()) {
+-                double value = this.getDeltaMovement().subtract(oldMovement).lengthSqr();
+-                if (value > 0.01) {
++                double d = this.getDeltaMovement().subtract(deltaMovement).lengthSqr();
++                if (d > 0.01) {
+                     this.needsSync = true;
+                 }
+             }
+@@ -282,6 +_,17 @@
+         ItemStack thisItemStack = this.getItem();
+         ItemStack otherItemStack = other.getItem();
+         if (Objects.equals(this.target, other.target) && areMergable(thisItemStack, otherItemStack)) {
++            if (weft.lane.Steps.isStep(org.bukkit.event.entity.ItemMergeEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.isAlive() && other.isAlive()) this.tryToMerge(other); }); return; } // Weft - lane
++            // Weft start - areas - a cart with a hopper that has taken it puts the stack into its bag as a copy: what this turn has read before it waited is still full
++            if (weft.area.Areas.isAsking()) {
++                weft.area.Gate.takes(other, weft.area.Cause.OTHER_ENTITY);
++                thisItemStack = this.getItem();
++                otherItemStack = other.getItem();
++                if (!this.isAlive() || !other.isAlive() || !areMergable(thisItemStack, otherItemStack)) {
++                    return;
++                }
++            }
++            // Weft end - areas
+             if (otherItemStack.getCount() < thisItemStack.getCount()) {
+                 merge(this, thisItemStack, other, otherItemStack);
+             } else {
+@@ -313,6 +_,10 @@
+             return;
+         }
+         // CraftBukkit end
++        // Weft start - areas - one of the two is not the entity whose turn it is
++        weft.area.Gate.writes(toItem, weft.area.Cause.OTHER_ENTITY);
++        weft.area.Gate.writes(fromItem, weft.area.Cause.OTHER_ENTITY);
++        // Weft end - areas
+         merge(toItem, toStack, fromStack);
+         toItem.pickupDelay = Math.max(toItem.pickupDelay, fromItem.pickupDelay);
+         toItem.age = Math.min(toItem.age, fromItem.age);
+@@ -338,6 +_,8 @@
+ 
+     @Override
+     public final boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
++        weft.area.Gate.takes(this, weft.area.Cause.DAMAGE); // Weft - areas - what is in a box falls out before the item has gone
++        if (weft.lane.Steps.isBroken()) return weft.lane.Steps.hit(source, this, () -> !this.isRemoved() && this.hurtServer(level, source, damage)); // Weft - lane - two explosions can reach it in the same tick, and what is in a box falls out once
+         if (this.isInvulnerableToBase(source)) {
+             return false;
+         }
+@@ -412,25 +_,33 @@
+ 
+     @Override
+     public void playerTouch(final Player player) {
++        if (this.pickupDelay <= 0 && (weft.lane.Steps.isStep(org.bukkit.event.player.PlayerAttemptPickupItemEvent.getHandlerList(), org.bukkit.event.player.PlayerPickupItemEvent.getHandlerList()) || weft.lane.Steps.isStep(org.bukkit.event.entity.EntityPickupItemEvent.getHandlerList()))) { final weft.lane.PickUp rest = weft.lane.PickUp.ifRestIsQuiet(); weft.lane.Steps.touch(player, this, () -> this.weft$touch(player, rest)); if (rest != null && rest.item != null) if (rest.isStill(player, this)) this.weft$pickUp(player, rest.item, rest.type, rest.count, rest.flies); else player.weft$isSentAway = true; return; } // Weft - lane
++        // Weft start - lane
++        this.weft$touch(player, null);
++    }
++
++    /** @param rest to write down there what is left after the listeners, or null to do it at once */
++    private void weft$touch(Player entity, weft.lane.@Nullable PickUp rest) {
++        // Weft end - lane
+         if (!this.level().isClientSide()) {
+-            ItemStack itemStack = this.getItem();
+-            Item item = itemStack.getItem();
+-            int orgCount = itemStack.getCount();
++            ItemStack item = this.getItem();
++            Item item1 = item.getItem();
++            int count = item.getCount();
+             // CraftBukkit start - fire PlayerPickupItemEvent
+-            int canHold = player.hasInfiniteMaterials() ? orgCount : player.getInventory().canHold(itemStack); // Paper - Fix creative players not picking up items with a full inventory
+-            int remaining = orgCount - canHold;
++            int canHold = entity.hasInfiniteMaterials() ? count : entity.getInventory().canHold(item); // Paper - Fix creative players not picking up items with a full inventory
++            int remaining = count - canHold;
+             boolean flyAtPlayer = false; // Paper
+             boolean noRoom = false; // Paper - Fix a full inventory saving a -1 pickup delay
+ 
+             // Paper start - PlayerAttemptPickupItemEvent
+             if (this.pickupDelay <= 0) {
+-                org.bukkit.event.player.PlayerAttemptPickupItemEvent attemptEvent = new org.bukkit.event.player.PlayerAttemptPickupItemEvent((org.bukkit.entity.Player) player.getBukkitEntity(), (org.bukkit.entity.Item) this.getBukkitEntity(), remaining);
++                org.bukkit.event.player.PlayerAttemptPickupItemEvent attemptEvent = new org.bukkit.event.player.PlayerAttemptPickupItemEvent((org.bukkit.entity.Player) entity.getBukkitEntity(), (org.bukkit.entity.Item) this.getBukkitEntity(), remaining);
+                 this.level().getCraftServer().getPluginManager().callEvent(attemptEvent);
+ 
+                 flyAtPlayer = attemptEvent.getFlyAtPlayer();
+                 if (attemptEvent.isCancelled()) {
+                     if (flyAtPlayer) {
+-                        player.take(this, orgCount);
++                        entity.take(this, count);
+                     }
+ 
+                     return;
+@@ -438,37 +_,37 @@
+             }
+ 
+             if (this.pickupDelay <= 0 && canHold > 0) {
+-                itemStack.setCount(canHold);
++                item.setCount(canHold);
+                 // Call legacy event
+-                org.bukkit.event.player.PlayerPickupItemEvent playerEvent = new org.bukkit.event.player.PlayerPickupItemEvent((org.bukkit.entity.Player) player.getBukkitEntity(), (org.bukkit.entity.Item) this.getBukkitEntity(), remaining);
++                org.bukkit.event.player.PlayerPickupItemEvent playerEvent = new org.bukkit.event.player.PlayerPickupItemEvent((org.bukkit.entity.Player) entity.getBukkitEntity(), (org.bukkit.entity.Item) this.getBukkitEntity(), remaining);
+                 playerEvent.setCancelled(!playerEvent.getPlayer().getCanPickupItems());
+                 this.level().getCraftServer().getPluginManager().callEvent(playerEvent);
+                 flyAtPlayer = playerEvent.getFlyAtPlayer(); // Paper
+                 if (playerEvent.isCancelled()) {
+-                    itemStack.setCount(orgCount); // SPIGOT-5294 - restore count
++                    item.setCount(count); // SPIGOT-5294 - restore count
+                     // Paper start
+                     if (flyAtPlayer) {
+-                        player.take(this, orgCount);
++                        entity.take(this, count);
+                     }
+                     // Paper end
+                     return;
+                 }
+ 
+                 // Call newer event afterwards
+-                org.bukkit.event.entity.EntityPickupItemEvent entityEvent = new org.bukkit.event.entity.EntityPickupItemEvent(player.getBukkitEntity(), (org.bukkit.entity.Item) this.getBukkitEntity(), remaining);
++                org.bukkit.event.entity.EntityPickupItemEvent entityEvent = new org.bukkit.event.entity.EntityPickupItemEvent(entity.getBukkitEntity(), (org.bukkit.entity.Item) this.getBukkitEntity(), remaining);
+                 entityEvent.setCancelled(!entityEvent.getEntity().getCanPickupItems());
+                 this.level().getCraftServer().getPluginManager().callEvent(entityEvent);
+                 if (entityEvent.isCancelled()) {
+-                    itemStack.setCount(orgCount); // SPIGOT-5294 - restore count
++                    item.setCount(count); // SPIGOT-5294 - restore count
+                     return;
+                 }
+ 
+                 // Update the ItemStack if it was changed in the event
+                 ItemStack current = this.getItem();
+-                if (!itemStack.equals(current)) {
+-                    itemStack = current;
++                if (!item.equals(current)) {
++                    item = current;
+                 } else {
+-                    itemStack.setCount(canHold + remaining); // = i
++                    item.setCount(canHold + remaining); // = i
+                 }
+ 
+                 // Possibly < 0; fix here so we do not have to modify code below
+@@ -479,16 +_,25 @@
+             }
+             // CraftBukkit end
+             // Paper end - PlayerAttemptPickupItemEvent
+-            if (!noRoom && this.pickupDelay == 0 && (this.target == null || this.target.equals(player.getUUID())) && player.getInventory().add(itemStack)) { // Paper - Fix a full inventory saving a -1 pickup delay
++            // Weft start - lane
++            if (noRoom) return; // the rest would do nothing
++            if (rest != null) rest.leave(item, item1, count, flyAtPlayer, entity, this); else this.weft$pickUp(entity, item, item1, count, flyAtPlayer);
++        }
++    }
++
++    private void weft$pickUp(Player entity, ItemStack item, Item item1, int count, boolean flyAtPlayer) {
++        {
++            // Weft end - lane
++            if (this.pickupDelay == 0 && (this.target == null || this.target.equals(entity.getUUID())) && entity.getInventory().add(item)) { // Paper - Fix a full inventory saving a -1 pickup delay
+                 if (flyAtPlayer) // Paper - PlayerPickupItemEvent
+-                player.take(this, orgCount);
+-                if (itemStack.isEmpty()) {
++                entity.take(this, count);
++                if (item.isEmpty()) {
+                     this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.PICKUP); // CraftBukkit - add Bukkit remove cause
+-                    itemStack.setCount(orgCount);
++                    item.setCount(count);
+                 }
+ 
+-                player.awardStat(Stats.ITEM_PICKED_UP.get(item), orgCount);
+-                player.onItemPickup(this);
++                entity.awardStat(Stats.ITEM_PICKED_UP.get(item1), count);
++                entity.onItemPickup(this);
+             }
+         }
+     }
+@@ -506,6 +_,7 @@
+ 
+     @Override
+     public @Nullable Entity teleport(final TeleportTransition transition) {
++        if (weft.lane.Lane.isJourney(this, transition)) return weft.lane.Lane.travel(this, transition, () -> this.teleport(transition)); // Weft - lane - with what follows here, once
+         Entity entity = super.teleport(transition);
+         if (!this.level().isClientSide() && entity instanceof ItemEntity item) {
+             item.mergeWithNeighbours();

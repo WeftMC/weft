@@ -1,0 +1,145 @@
+--- a/net/minecraft/server/PlayerAdvancements.java
++++ b/net/minecraft/server/PlayerAdvancements.java
+@@ -61,6 +_,12 @@
+     private boolean isFirstPacket = true;
+     private final Codec<PlayerAdvancements.Data> codec;
+     private final Map<CriterionTrigger<?>, Map<PlayerAdvancements.TriggerInstanceKey, ? extends CriterionTriggerInstance>> activeTriggers = new IdentityHashMap<>();
++    // Weft start - passive blocks - which of them the criteria for entered blocks ask for, see InsideBlocks
++    public int weft$asked = -1;
++    @Nullable
++    public Object weft$askedBy; // no Set: Citizens clears every field of that type in this class
++    public int weft$askedByCount;
++    // Weft end - passive blocks
+ 
+     public PlayerAdvancements(
+         final DataFixer dataFixer, final PlayerList playerList, final ServerAdvancementManager manager, final Path playerSavePath, final ServerPlayer player
+@@ -78,6 +_,7 @@
+     }
+ 
+     public void clearTriggers() {
++        this.weft$asked = -1; // Weft - passive blocks
+         this.activeTriggers.clear();
+     }
+ 
+@@ -110,6 +_,7 @@
+     }
+ 
+     private void load(final ServerAdvancementManager manager) {
++        weft.save.PlayerFiles.await(this.playerSavePath); // Weft - files of players on a thread of their own
+         if (Files.isRegularFile(this.playerSavePath)) {
+             try (Reader reader = Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
+                 JsonElement json = StrictJsonParser.parse(reader);
+@@ -128,6 +_,7 @@
+ 
+     public void save() {
+         if (io.papermc.paper.configuration.GlobalConfiguration.get().advancements.disableSaving) return; // Spigot
++        weft.save.PlayerFiles.await(this.playerSavePath); // Weft - files of players on a thread of their own
+         JsonElement json = this.codec.encodeStart(JsonOps.INSTANCE, this.asData()).getOrThrow();
+ 
+         try {
+@@ -141,6 +_,48 @@
+         }
+     }
+ 
++    // Weft start - files of players on a thread of their own
++    /** The first half of {@link #save}: what is to be written. Null if there is nothing. */
++    public weft.save.PlayerFiles.@Nullable Write weft$take() {
++        if (io.papermc.paper.configuration.GlobalConfiguration.get().advancements.disableSaving) return null; // Spigot
++        final Map<Identifier, AdvancementProgress> map = new LinkedHashMap<>(); // asData, but with progress that does not change any more
++        this.progress.forEach((advancementHolder, progress) -> {
++            final AdvancementProgress copy = progress.weft$copyOfProgress();
++            if (copy != null) {
++                map.put(advancementHolder.id(), copy);
++            }
++        });
++        return weft.save.PlayerFiles.checked(new weft.save.PlayerFiles.Write() {
++            @Override
++            public Path path() {
++                return PlayerAdvancements.this.playerSavePath;
++            }
++
++            @Override
++            public void write() {
++                PlayerAdvancements.weft$write(PlayerAdvancements.this.codec, new PlayerAdvancements.Data(map), this.path());
++            }
++        }, "advancements", out -> {
++            try (Writer writer = new java.io.OutputStreamWriter(out, StandardCharsets.UTF_8)) {
++                GSON.toJson(this.codec.encodeStart(JsonOps.INSTANCE, this.asData()).getOrThrow(), GSON.newJsonWriter(writer));
++            }
++        });
++    }
++
++    /** The second half. Any thread. */
++    private static void weft$write(final Codec<PlayerAdvancements.Data> codec, final PlayerAdvancements.Data data, final Path path) {
++        final JsonElement json = codec.encodeStart(JsonOps.INSTANCE, data).getOrThrow();
++        try {
++            FileUtil.createDirectoriesSafe(path.getParent());
++            try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
++                GSON.toJson(json, GSON.newJsonWriter(writer));
++            }
++        } catch (JsonIOException | IOException e) {
++            LOGGER.error("Couldn't save player advancements to {}", path, e);
++        }
++    }
++    // Weft end - files of players on a thread of their own
++
+     private void applyFrom(final ServerAdvancementManager manager, final PlayerAdvancements.Data data) {
+         data.forEach((id, progress) -> {
+             AdvancementHolder advancement = manager.get(id);
+@@ -166,6 +_,8 @@
+     }
+ 
+     public boolean award(final AdvancementHolder holder, final String criterion) {
++        if (weft.lane.Lane.isForeign(this.player)) return weft.lane.Lane.foreign(this.player, () -> this.award(holder, criterion)); // Weft - lane
++        weft.area.Gate.writes(this.player, weft.area.Cause.OTHER_ENTITY); // Weft - areas
+         boolean result = false;
+         AdvancementProgress progress = this.getOrStartProgress(holder);
+         boolean wasDone = progress.isDone();
+@@ -207,6 +_,8 @@
+     }
+ 
+     public boolean revoke(final AdvancementHolder advancement, final String criterion) {
++        if (weft.lane.Lane.isForeign(this.player)) return weft.lane.Lane.foreign(this.player, () -> this.revoke(advancement, criterion)); // Weft - lane
++        weft.area.Gate.writes(this.player, weft.area.Cause.OTHER_ENTITY); // Weft - areas
+         boolean result = false;
+         AdvancementProgress progress = this.getOrStartProgress(advancement);
+         boolean wasDone = progress.isDone();
+@@ -243,7 +_,7 @@
+         AdvancementProgress advancementProgress = this.getOrStartProgress(holder);
+         if (!advancementProgress.isDone()) {
+             for (Entry<String, Criterion<?>> entry : holder.value().criteria().entrySet()) {
+-                CriterionProgress criterionProgress = advancementProgress.getCriterion(entry.getKey());
++                CriterionProgress criterionProgress = advancementProgress.weft$look(entry.getKey()); // Weft - nothing achieved yet
+                 if (criterionProgress != null && !criterionProgress.isDone()) {
+                     this.addListener(entry.getValue(), new PlayerAdvancements.TriggerInstanceKey(holder, entry.getKey()));
+                 }
+@@ -255,7 +_,7 @@
+         AdvancementProgress advancementProgress = this.getOrStartProgress(holder);
+ 
+         for (Entry<String, Criterion<?>> entry : holder.value().criteria().entrySet()) {
+-            CriterionProgress criterionProgress = advancementProgress.getCriterion(entry.getKey());
++            CriterionProgress criterionProgress = advancementProgress.weft$look(entry.getKey()); // Weft - nothing achieved yet
+             if (criterionProgress != null && (criterionProgress.isDone() || advancementProgress.isDone())) {
+                 this.removeListener(entry.getValue().trigger(), new PlayerAdvancements.TriggerInstanceKey(holder, entry.getKey()));
+             }
+@@ -337,10 +_,11 @@
+     }
+ 
+     private <T extends CriterionTriggerInstance> Map<PlayerAdvancements.TriggerInstanceKey, T> getOrCreateTriggerMapForType(final CriterionTrigger<T> type) {
+-        return (Map<PlayerAdvancements.TriggerInstanceKey, T>)this.activeTriggers.computeIfAbsent(type, var0 -> new HashMap<>());
++        return (Map<PlayerAdvancements.TriggerInstanceKey, T>)this.activeTriggers.computeIfAbsent(type, var0 -> var0 instanceof net.minecraft.advancements.triggers.InventoryChangeTrigger ? new weft.entity.ItemCriteria.Listeners() : new HashMap<>()); // Weft - ask only criteria for this item
+     }
+ 
+     private <T extends CriterionTriggerInstance> void addListener(final Criterion<T> typeAndInstance, final PlayerAdvancements.TriggerInstanceKey criterion) {
++        this.weft$asked = -1; // Weft - passive blocks
+         this.getOrCreateTriggerMapForType(typeAndInstance.trigger()).put(criterion, typeAndInstance.triggerInstance());
+     }
+ 
+@@ -349,6 +_,7 @@
+     }
+ 
+     private <T extends CriterionTriggerInstance> void removeListener(final CriterionTrigger<T> type, final PlayerAdvancements.TriggerInstanceKey criterion) {
++        this.weft$asked = -1; // Weft - passive blocks
+         Map<PlayerAdvancements.TriggerInstanceKey, T> map = this.getTriggerMapForType(type);
+         if (map != null) {
+             map.remove(criterion);

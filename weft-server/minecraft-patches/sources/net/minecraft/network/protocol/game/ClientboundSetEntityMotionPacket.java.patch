@@ -1,0 +1,17 @@
+--- a/net/minecraft/network/protocol/game/ClientboundSetEntityMotionPacket.java
++++ b/net/minecraft/network/protocol/game/ClientboundSetEntityMotionPacket.java
+@@ -21,6 +_,14 @@
+         this(entity.getId(), entity.getDeltaMovement());
+     }
+ 
++    // Weft start - the bytes of small packets without the codec, see weft.net.QuickBytes
++    @Override
++    public int weft$put(final byte[] out, int at) {
++        at = weft.net.QuickBytes.varInt(out, weft.net.QuickBytes.varInt(out, at, weft.net.QuickBytes.MOTION), this.id);
++        return weft.net.Tape.writeLow(out, at, this.movement);
++    }
++    // Weft end - the bytes of small packets without the codec
++
+     @Override
+     public PacketType<ClientboundSetEntityMotionPacket> type() {
+         return GamePacketTypes.CLIENTBOUND_SET_ENTITY_MOTION;

@@ -1,0 +1,128 @@
+--- a/net/minecraft/world/item/enchantment/Enchantment.java
++++ b/net/minecraft/world/item/enchantment/Enchantment.java
+@@ -123,6 +_,16 @@
+     }
+ 
+     public boolean matchingSlot(final EquipmentSlot slot) {
++        // Weft start - enchantment kinds - without a stream
++        if (weft.entity.EnchantmentKinds.SWITCH.on()) {
++            for (final EquipmentSlotGroup group : this.definition.slots()) {
++                if (group.test(slot)) {
++                    return true;
++                }
++            }
++            return false;
++        }
++        // Weft end - enchantment kinds
+         return this.definition.slots().stream().anyMatch(group -> group.test(slot));
+     }
+ 
+@@ -191,10 +_,8 @@
+     }
+ 
+     public boolean isImmuneToDamage(final ServerLevel serverLevel, final int enchantmentLevel, final Entity victim, final DamageSource source) {
+-        LootContext context = damageContext(serverLevel, enchantmentLevel, victim, source);
+-
+         for (ConditionalEffect<DamageImmunity> filteredEffect : this.getEffects(EnchantmentEffectComponents.DAMAGE_IMMUNITY)) {
+-            if (filteredEffect.matches(context)) {
++            if (weft.entity.EnchantmentConditions.matches(filteredEffect, serverLevel, enchantmentLevel, victim, source)) { // Weft - enchantment conditions
+                 return true;
+             }
+         }
+@@ -210,12 +_,13 @@
+         final DamageSource source,
+         final MutableFloat protection
+     ) {
+-        applyEffects(
+-            this.getEffects(EnchantmentEffectComponents.DAMAGE_PROTECTION),
+-            damageContext(serverLevel, enchantmentLevel, victim, source),
+-            protection,
+-            (e, v) -> e.process(enchantmentLevel, victim.getRandom(), v)
+-        );
++        // Weft start - enchantment conditions
++        for (final ConditionalEffect<EnchantmentValueEffect> effect : this.getEffects(EnchantmentEffectComponents.DAMAGE_PROTECTION)) {
++            if (weft.entity.EnchantmentConditions.matches(effect, serverLevel, enchantmentLevel, victim, source)) {
++                protection.setValue(effect.effect().process(enchantmentLevel, victim.getRandom(), protection.floatValue()));
++            }
++        }
++        // Weft end - enchantment conditions
+     }
+ 
+     public void modifyDurabilityChange(final ServerLevel serverLevel, final int enchantmentLevel, final ItemStack itemStack, final MutableFloat change) {
+@@ -335,7 +_,7 @@
+         final Entity victim,
+         final DamageSource damageSource
+     ) {
+-        if (effect.matches(damageContext(serverLevel, enchantmentLevel, victim, damageSource))) {
++        if (weft.entity.EnchantmentConditions.matches(effect.requirements(), serverLevel, enchantmentLevel, victim, damageSource)) { // Weft - enchantment conditions
+             Entity target = switch (effect.affected()) {
+                 case ATTACKER -> damageSource.getEntity();
+                 case DAMAGING_ENTITY -> damageSource.getDirectEntity();
+@@ -348,6 +_,7 @@
+     }
+ 
+     public void doPostPiercingAttack(final ServerLevel serverLevel, final int enchantmentLevel, final EnchantedItemInUse item, final Entity user) {
++        if (weft.entity.EnchantmentConditions.none(this.getEffects(EnchantmentEffectComponents.POST_PIERCING_ATTACK))) return; // Weft - enchantment conditions
+         applyEffects(
+             this.getEffects(EnchantmentEffectComponents.POST_PIERCING_ATTACK),
+             entityContext(serverLevel, enchantmentLevel, user, user.position()),
+@@ -395,6 +_,7 @@
+     }
+ 
+     public void tick(final ServerLevel serverLevel, final int enchantmentLevel, final EnchantedItemInUse item, final Entity entity) {
++        if (weft.entity.EnchantmentConditions.none(this.getEffects(EnchantmentEffectComponents.TICK))) return; // Weft - enchantment conditions
+         applyEffects(
+             this.getEffects(EnchantmentEffectComponents.TICK),
+             entityContext(serverLevel, enchantmentLevel, entity, entity.position()),
+@@ -403,6 +_,7 @@
+     }
+ 
+     public void onProjectileSpawned(final ServerLevel serverLevel, final int enchantmentLevel, final EnchantedItemInUse weapon, final Entity projectile) {
++        if (weft.entity.EnchantmentConditions.none(this.getEffects(EnchantmentEffectComponents.PROJECTILE_SPAWNED))) return; // Weft - enchantment conditions
+         applyEffects(
+             this.getEffects(EnchantmentEffectComponents.PROJECTILE_SPAWNED),
+             entityContext(serverLevel, enchantmentLevel, projectile, projectile.position()),
+@@ -418,6 +_,7 @@
+         final Vec3 position,
+         final BlockState hitBlock
+     ) {
++        if (weft.entity.EnchantmentConditions.none(this.getEffects(EnchantmentEffectComponents.HIT_BLOCK))) return; // Weft - enchantment conditions
+         applyEffects(
+             this.getEffects(EnchantmentEffectComponents.HIT_BLOCK),
+             blockHitContext(serverLevel, enchantmentLevel, projectile, position, hitBlock),
+@@ -432,6 +_,7 @@
+         final ItemInstance itemStack,
+         final MutableFloat value
+     ) {
++        if (weft.entity.EnchantmentConditions.none(this.getEffects(effectType))) return; // Weft - enchantment conditions
+         applyEffects(
+             this.getEffects(effectType),
+             itemContext(serverLevel, enchantmentLevel, itemStack),
+@@ -448,6 +_,7 @@
+         final Entity entity,
+         final MutableFloat value
+     ) {
++        if (weft.entity.EnchantmentConditions.none(this.getEffects(effectType))) return; // Weft - enchantment conditions
+         applyEffects(
+             this.getEffects(effectType),
+             entityContext(serverLevel, enchantmentLevel, entity, entity.position()),
+@@ -465,12 +_,13 @@
+         final DamageSource damageSource,
+         final MutableFloat value
+     ) {
+-        applyEffects(
+-            this.getEffects(effectType),
+-            damageContext(serverLevel, enchantmentLevel, victim, damageSource),
+-            value,
+-            (e, v) -> e.process(enchantmentLevel, victim.getRandom(), v)
+-        );
++        // Weft start - enchantment conditions
++        for (final ConditionalEffect<EnchantmentValueEffect> effect : this.getEffects(effectType)) {
++            if (weft.entity.EnchantmentConditions.matches(effect, serverLevel, enchantmentLevel, victim, damageSource)) {
++                value.setValue(effect.effect().process(enchantmentLevel, victim.getRandom(), value.floatValue()));
++            }
++        }
++        // Weft end - enchantment conditions
+     }
+ 
+     public static LootContext damageContext(final ServerLevel serverLevel, final int enchantmentLevel, final Entity victim, final DamageSource source) {

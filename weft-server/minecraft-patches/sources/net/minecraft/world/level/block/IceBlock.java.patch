@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/block/IceBlock.java
++++ b/net/minecraft/world/level/block/IceBlock.java
+@@ -81,6 +_,7 @@
+             return;
+         }
+         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(state));
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(this)) return; // Weft - lane - somebody else has put another block there while the area waited: that one would be gone
+         if (waterEvaporates) {
+             // Paper end - call BlockFadeEvent
+             level.removeBlock(pos, false);

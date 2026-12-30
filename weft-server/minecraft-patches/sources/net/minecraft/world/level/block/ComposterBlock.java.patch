@@ -1,0 +1,44 @@
+--- a/net/minecraft/world/level/block/ComposterBlock.java
++++ b/net/minecraft/world/level/block/ComposterBlock.java
+@@ -174,6 +_,7 @@
+     }
+ 
+     public static BlockState extractProduce(final Entity sourceEntity, final BlockState state, final Level level, final BlockPos pos) {
++        if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList())) return weft.lane.Lane.ask(() -> level.getBlockState(pos) == state ? extractProduce(sourceEntity, state, level, pos) : state); // Weft - lane - the bone meal and the empty composter are one step: a composter that somebody else takes in between would come back
+         // CraftBukkit start
+         if (!(sourceEntity instanceof Player)) {
+             BlockState emptyState = ComposterBlock.empty(sourceEntity, state, org.bukkit.craftbukkit.util.DummyLevelAccessor.INSTANCE, pos);
+@@ -224,6 +_,7 @@
+         if (!event.callEvent()) { // check for cancellation of entity event (non entity event can't be cancelled cause of hoppers)
+             return null;
+         }
++        if (weft.lane.Lane.isCall() && !level.getBlockState(pos).is(state.getBlock())) return null; // Weft - lane - somebody else has taken it while the area waited: the old one would be written back
+         layersToAdd = event.getLevelsToRaise();
+         // Paper end - call compost events
+         if (layersToAdd > 0) {
+@@ -320,6 +_,8 @@
+             this.pos = pos;
+         }
+ 
++        public boolean weft$isGone() { return this.level.getBlockState(this.pos) != this.state; } // Weft - lane - it writes what it has seen
++
+         @Override
+         public int getMaxStackSize() {
+             return 1;
+@@ -349,6 +_,7 @@
+                 // Paper start - call compost events
+                 BlockState newState = ComposterBlock.addLayer(null, this.state, serverLevel, this.pos, compostable, contents);
+                 if (newState == null) {
++                    if (weft.lane.Lane.isCall() && !this.level.getBlockState(this.pos).is(this.state.getBlock())) Block.popResource(serverLevel, this.pos, this.removeItemNoUpdate(0)); // Weft - lane - somebody else has taken the composter while the area waited: what a hopper has put in is not lost with it
+                     return;
+                 }
+                 // Paper end - call compost events
+@@ -371,6 +_,8 @@
+             this.level = level;
+             this.pos = pos;
+         }
++
++        public boolean weft$isGone() { return this.level.getBlockState(this.pos) != this.state; } // Weft - lane - it writes what it has seen
+ 
+         @Override
+         public int getMaxStackSize() {

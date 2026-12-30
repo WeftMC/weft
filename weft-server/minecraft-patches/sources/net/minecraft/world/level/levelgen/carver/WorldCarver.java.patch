@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/level/levelgen/carver/WorldCarver.java
++++ b/net/minecraft/world/level/levelgen/carver/WorldCarver.java
+@@ -33,6 +_,7 @@
+         final CarverOutput output,
+         final WorldCarver.CarveSkipChecker skipChecker
+     ) {
++        if (output.weft$ellipsoid(x, y, z, horizontalRadius, verticalRadius)) return; // Weft - world generation
+         double centerX = chunkPos.getMiddleBlockX();
+         double centerZ = chunkPos.getMiddleBlockZ();
+         double maxDelta = 16.0 + horizontalRadius * 2.0;

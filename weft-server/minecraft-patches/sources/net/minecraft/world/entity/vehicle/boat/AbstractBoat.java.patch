@@ -1,0 +1,14 @@
+--- a/net/minecraft/world/entity/vehicle/boat/AbstractBoat.java
++++ b/net/minecraft/world/entity/vehicle/boat/AbstractBoat.java
+@@ -334,9 +_,9 @@
+                         && this.hasEnoughSpaceFor(entity)
+                         && entity instanceof LivingEntity
+                         && !entity.is(EntityTypeTags.CANNOT_BE_PUSHED_ONTO_BOATS)) {
+-                        entity.startRiding(this);
++                        weft.lane.PluginTurns.on(entity, () -> entity.startRiding(this));
+                     } else {
+-                        this.push(entity);
++                        weft.lane.PluginTurns.on(entity, () -> this.push(entity));
+                     }
+                 }
+             }
