@@ -1,7 +1,7 @@
 <p align="center">
 <img src="docs/assets/opening.webp" alt="Weft. Same plugins, shorter ticks. A Minecraft server forked from Paper. The picture shows 400 bots on Weft 1.21.4." width="100%">
 <!-- versions: written by docs/assets/make.py, change them there -->
-<a href="https://github.com/jayden0903/weft/releases/tag/1.21.4-build.7"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.21.4-dark.svg"><img src="docs/assets/version-1.21.4-light.svg" alt="Download Weft for Minecraft 1.21.4. Beta, Java 21." width="50%"></picture></a><a href="https://github.com/jayden0903/weft/releases/tag/26.3-build.2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-26.3-dark.svg"><img src="docs/assets/version-26.3-light.svg" alt="Download Weft for Minecraft 26.3. Beta, Java 25." width="50%"></picture></a><a href="https://github.com/jayden0903/weft/releases/tag/1.21.11-build.1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.21.11-dark.svg"><img src="docs/assets/version-1.21.11-light.svg" alt="Download Weft for Minecraft 1.21.11. Beta, Java 21." width="50%"></picture></a><a href="https://github.com/jayden0903/weft/releases/tag/1.20.1-build.6"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.20.1-dark.svg"><img src="docs/assets/version-1.20.1-light.svg" alt="Download Weft for Minecraft 1.20.1. Beta, Java 17 or newer." width="50%"></picture></a>
+<a href="https://github.com/jayden0903/weft/releases/tag/1.21.4-build.7"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.21.4-dark.svg"><img src="docs/assets/version-1.21.4-light.svg" alt="Download Weft for Minecraft 1.21.4. Beta, Java 21." width="100%"></picture></a><a href="https://github.com/jayden0903/weft/releases/tag/26.3-build.2"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-26.3-dark.svg"><img src="docs/assets/version-26.3-light.svg" alt="Download Weft for Minecraft 26.3. Beta, Java 25." width="50%"></picture></a><a href="https://github.com/jayden0903/weft/releases/tag/26.2-build.1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-26.2-dark.svg"><img src="docs/assets/version-26.2-light.svg" alt="Download Weft for Minecraft 26.2. Beta, Java 25." width="50%"></picture></a><a href="https://github.com/jayden0903/weft/releases/tag/1.21.11-build.1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.21.11-dark.svg"><img src="docs/assets/version-1.21.11-light.svg" alt="Download Weft for Minecraft 1.21.11. Beta, Java 21." width="50%"></picture></a><a href="https://github.com/jayden0903/weft/releases/tag/1.20.1-build.6"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/version-1.20.1-dark.svg"><img src="docs/assets/version-1.20.1-light.svg" alt="Download Weft for Minecraft 1.20.1. Beta, Java 17 or newer." width="50%"></picture></a>
 <!-- /versions -->
 </p>
 
@@ -12,7 +12,7 @@
 
 <!-- sources: written by docs/assets/make.py, change them there -->
 <p align="center">
-  <sub>Planned by 5 January: 26.2, 26.4.1 · <a href="https://github.com/jayden0903/weft/releases">All releases</a> · Source:&nbsp;<a href="https://github.com/jayden0903/weft/tree/ver/1.21.4">ver/1.21.4</a>, <a href="https://github.com/jayden0903/weft/tree/ver/26.3">ver/26.3</a>, <a href="https://github.com/jayden0903/weft/tree/ver/1.21.11">ver/1.21.11</a>, <a href="https://github.com/jayden0903/weft/tree/ver/1.20.1">ver/1.20.1</a></sub>
+  <sub>Planned by 5 January: 26.4.1 · <a href="https://github.com/jayden0903/weft/releases">All releases</a> · Source:&nbsp;<a href="https://github.com/jayden0903/weft/tree/ver/1.21.4">ver/1.21.4</a>, <a href="https://github.com/jayden0903/weft/tree/ver/26.3">ver/26.3</a>, <a href="https://github.com/jayden0903/weft/tree/ver/26.2">ver/26.2</a>, <a href="https://github.com/jayden0903/weft/tree/ver/1.21.11">ver/1.21.11</a>, <a href="https://github.com/jayden0903/weft/tree/ver/1.20.1">ver/1.20.1</a></sub>
 </p>
 <!-- /sources -->
 
@@ -66,7 +66,7 @@
 - **Plugins stay as they are.** Their code stays on the main thread. Weft has no plugin API of its own: build against Paper's.
 - **Less repeated work.** Weft leaves out what Paper does again every tick for nothing.
 - **Several tick threads** with 4 or more processors. `one-thread=true` in `config/weft.properties` turns them off.
-- **Skript runs faster.** On 1.21.4 with Skript 2.10.0 to 2.16.2, on 1.20.1 with 2.9.1 to 2.12.2, on 1.21.11 with 2.10.0 to 2.17.2, on 26.3 with 2.17.1 and 2.17.2. Other releases run unchanged.
+- **Skript runs faster.** On 1.21.4 with Skript 2.10.0 to 2.16.2, on 1.20.1 with 2.9.1 to 2.12.2, on 1.21.11 with 2.10.0 to 2.17.2, on 26.2 with 2.15.0 to 2.17.2, on 26.3 with 2.17.1 and 2.17.2. Other releases run unchanged.
 - **Optimizations have switches** (`/weft flags`). `-Dweft.<name>=false` turns one off, `-Dweft.all=false` turns all of them off.
 - **Checked against Paper.** [What differs](docs/compatibility.md)
 

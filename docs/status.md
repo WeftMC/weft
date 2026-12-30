@@ -57,7 +57,7 @@ This is build 7 for Minecraft 1.21.4. Each version of Minecraft has a branch of 
 ## In progress
 
 - PvP with 200 fighters on 4 vCPUs: held in 11 of 16 runs with beta 4
-- Other Minecraft versions. 1.20.1, 1.21.11 and 26.3 are out as betas. 26.2 and 26.4.1 are next
+- Other Minecraft versions. 1.20.1, 1.21.11, 26.2 and 26.3 are out as betas. 26.4.1 is next
 - Crowded places on several cores: about 3 times faster is the limit of the present design. Another design for PvP with many plugins, split by kind of work instead of by place, was tried: at most 1.4 times faster by calculation, so only its cheap parts stay
 
 ## Other branches
