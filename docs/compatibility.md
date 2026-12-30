@@ -71,6 +71,8 @@ On a Mac with 18 processors and Java 25. Weft ran with several threads and its d
 | Things that a plugin takes away while they come into the world: stayed | 55 in 35,596 moments | 0 in 271,795 |
 | Full composters that are broken while a villager empties them: came back | 9,882 of 9,882 | 0 of 4,414 |
 
+The row with doors and trap doors counts items. Doors and trap doors themselves can come back, see [Known and open](#known-and-open).
+
 The numbers before were made with settings that make such moments frequent.
 
 In a wider test a plugin hears almost every event, and in the middle of it takes blocks and items away or puts others there, somewhere else, with nearly every kind of block and thing of the game that does something by itself:
@@ -87,7 +89,7 @@ In another test a plugin takes or changes the blocks of 10,368 small places whil
 - A world of 26.3 does not open with 26.2, on Paper neither: the start stays at "Preparing spawn area".
 - A plugin moves, changes and takes away about 400 pigs, armor stands, items, boats and carts and 6,600 blocks for a minute, while land is unloaded and saved all the time and worlds come and go. Then the server stops, and a new start counts everything. In two runs, one of them read by Paper afterwards: nothing lost, nothing twice, no block different. In each run the test lost track of 7 pigs that had sat in boats and found them after the new start. On Paper alone it was the same with 8 pigs.
 - The same with everything on the borders of chunks or a hair beside them, in two of three runs while a plugin asks for land without a break, over 60,000 chunks a minute: nothing lost, nothing twice, no block different (1,205 things and 20,565 blocks). The test lost track of 5 to 8 pigs that had sat in boats and found them after the new start, on Paper of 6.
-- The same with the process killed right after `save-all flush`: no block different, and 17 of the 403 things were missing that had been teleported in the last seconds. On Paper it was 15 of 398. Killed without saving first, 128 things were missing and 284 blocks were older, on Paper 150 and 280.
+- The same with the process killed right after `save-all flush`: no block different, and 17 of the 403 things were missing that had been teleported in the last seconds. On Paper it was 15 of 398. Killed without saving first, 128 things were missing, 28 were there twice and 284 blocks were older, on Paper 150, 22 and 280.
 - **Chests and armor stands in land that is saved in the moment in which it is unloaded:** a test plugin aims at just that moment all the time, with an autosave every 170 ticks and no delay before land is unloaded. No server is set up like that. Before the repair, 32 and 28 of 1,050 chests were empty in the files at the end of two runs, and 16 and 14 armor stands were gone. Now none was, in three runs with the code of this release, one of them with slowed down processors and one with all comparisons: 1,050 chests in the files each time, and 7,784 chests and 3,892 armor stands that were looked at when their land came back. The same on Paper, in one run.
 
 **Very many chunks without a break:** a plugin on a server with 3 GB keeps 50 chunks on their way over a world that exists already, for 150 seconds. At most 21,892 chunks waited to be unloaded, they did not become more and more, and the server kept its 20 ticks a second. Before the repair there were up to 45,293, the memory was nearly full, and Weft loaded less than half as many chunks in the same time.
@@ -110,7 +112,7 @@ With builds of the day before: everything else. What has come since then is also
 - **Long runs:** those on this page lasted a few minutes.
 - **Old land with a density of its own** (from before 1.18), and plugins that make land.
 - **Plugins** that are not in the list below.
-- **Repairs found by reading the code only.** No test has shown these faults, before or after: trades that a plugin gives to a villager in the moment in which he rises a level.
+- **Repairs found by reading the code only.** No test has shown these faults, before or after: trades that a plugin gives to a villager in the moment in which he rises a level, and potent sulfur, creaking hearts, trial spawners and copper golems that become a statue, when somebody takes them away in just the wrong moment.
 
 ## Plugins on 26.2
 
@@ -144,6 +146,7 @@ Citizens could not be tried: its libraries were not at hand.
 
 ## Known and open
 
+- **Changed in the middle of an event about something else:** if a plugin changes a block or kills a mob far away while an event about another one is running, the old state can be written back. Only with several tick threads. In a test that does this without a break: doors 15 of 5,499, trap doors 18 of 5,493, blaze powder in brewing stands 7 too many of 636,672, mobs that were killed while they turned into another one 77 of 2,451, bees that were killed on their way into the hive 32 of 3,770, blocks put into a nether portal while it is lit 101 of 3,793. On Paper 26.2 and with `one-thread=true` it was 0 each time. The next build repairs this.
 - **Many players and many items on the ground in one fight:** the network threads can be full. There is no fixed number of players: what counts is players times items, because every item is shown to everybody within 96 blocks. The ticks go on, but packets wait, up to 26 seconds in a test, players who have died can respawn late, and some lose the connection. This was seen with Weft for 1.21.4 and 1.21.11, whose code is the same there, with about 140 bots in one fight on 8 processors and 5,000 to 9,000 items on the ground. With 26.2 nobody has tried a fight of that size. Fewer items on the ground help, and lower values under `entity-tracking-range` in `spigot.yml`, for example `misc: 32` and 48 for players, animals and monsters: things and players are then seen from less far away. More `netty-threads` only help if the machine has processors to spare. `/weft net` shows how long packets wait. More about it in [Options](options.md#network-threads).
 - **Kicked for flying in such fights:** Weft waits longer before it throws somebody out while his network thread is late. With 26.2 that part has only a unit test, and in the big fights with 1.21.4 a few were still kicked. Somebody who really flies and also fills his network thread is thrown out up to 30 seconds later than on Paper.
 - **`entity-activation-range` at 0** in `spigot.yml` keeps every mob awake all the time, however far away it is. That costs a lot in every tick, on Paper too. Leave the default values, and set 0 only for the kinds of mobs that your farms need.
@@ -155,3 +158,7 @@ Citizens could not be tried: its libraries were not at hand.
 - **Stopping while new land is being made:** the line "Accessing poi chunk off-main" can be in the log. Seen once, with Weft for 1.21.11. The code is Paper's, but it was not seen on Paper.
 - **Told to end while it still starts:** if the process gets the signal to end while a plugin is still being enabled, it can stay until it is killed. Seen on Paper too, in the same moment. `stop` in the console and the signal after the start work.
 - **Dead and healed:** if a script heals somebody who has died before he respawns, he may not be able to move until he dies again. This happens on Paper too. In the tests with bots it came 4 times in 799 deaths with all comparisons switched on, never in 204 deaths without them, and never in 524 deaths on Paper 26.2. With Weft and Paper for 1.21.11 it came about equally often, 8 times in 2,759 deaths and 3 times in 1,693.
+- **An armor stand that a plugin puts beside somebody who joins,** on land that is not loaded yet: the object that the plugin holds stays invalid more often than on Paper. The armor stand itself is there.
+- **Mobs far from all players** wake up for a moment now and then. If a world is split into many areas, they may do that a little less often than on Paper. With Weft for 1.21.4 it was up to 17% less for mobs that move, and up to a third less for mobs that stand still. It was not counted with 26.2.
+- **An error of GrimAC with a shield:** seen once in an hour on Linux with Weft for 26.3, a `NullPointerException` in `resolveBlockedDamage`. The lines are Paper's, but it was not seen on Paper.
+- **An addon of Skript that compares two texts** with a gradient, rainbow or transition by `equals` can get "the same" where Paper says "not the same".

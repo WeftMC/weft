@@ -4,7 +4,7 @@ This is Weft for Minecraft 26.2, made from Paper 26.2 build 135. Each version of
 
 ## What is in it
 
-The optimizations of Weft for 1.21.11 and 26.3, with all repairs that were known on 30 December 2026. Where 26.2 has another rule than these versions, Weft follows 26.2. The generation of new land comes from Weft for 1.21.11.
+The optimizations and repairs of Weft for 1.21.11 and 26.3, and more repairs. What is still open is in [Known and open](compatibility.md#known-and-open). Where 26.2 has another rule than these versions, Weft follows 26.2. The generation of new land comes from Weft for 1.21.11.
 
 | Feature | Default |
 |---|---|
