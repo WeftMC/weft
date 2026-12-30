@@ -375,7 +375,7 @@
              return null;
          }
  
-+        if (transformReason != null && weft.lane.Steps.isBreak(EntityTransformEvent.getHandlerList(), EntityRemoveEvent.getHandlerList())) { final Mob[] weft$new = new Mob[1]; weft.lane.Lane.call(() -> weft$new[0] = this.convertTo(entityType, params, spawnReason, afterConversion, transformReason, creatureSpawnReason)); return (T) weft$new[0]; } // Weft - lane - the new one is in the world before the old one has gone: somebody else could take that one too
++        if (transformReason != null && weft.lane.Steps.isBreak(EntityTransformEvent.getHandlerList(), EntityRemoveEvent.getHandlerList())) { final Mob[] weft$new = new Mob[1]; final boolean weft$alive = this.isAlive(); weft.lane.Lane.call(() -> { if (!weft$alive || this.isAlive()) weft$new[0] = this.convertTo(entityType, params, spawnReason, afterConversion, transformReason, creatureSpawnReason); }); return (T) weft$new[0]; } // Weft - lane - the new one is in the world before the old one has gone: somebody else could take that one too. And one that somebody has killed meanwhile has left its loot and does not come back as another one
          T newMob = (T)entityType.create(this.level(), spawnReason);
          if (newMob == null) {
              return null;

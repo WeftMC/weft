@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/block/InfestedBlock.java
++++ b/net/minecraft/world/level/block/InfestedBlock.java
+@@ -76,6 +_,7 @@
+     private static BlockState getNewStateWithProperties(
+         final Map<BlockState, BlockState> map, final BlockState oldState, final Supplier<BlockState> newStateSupplier
+     ) {
++        synchronized (map) { // Weft - state - the silverfish of several areas fill it
+         return map.computeIfAbsent(oldState, k -> {
+             BlockState newState = newStateSupplier.get();
+ 
+@@ -85,6 +_,7 @@
+ 
+             return newState;
+         });
++        } // Weft - state
+     }
+ 
+     private static <T extends Comparable<T>> BlockState copyProperty(final Property<T> property, final BlockState source, final BlockState target) {

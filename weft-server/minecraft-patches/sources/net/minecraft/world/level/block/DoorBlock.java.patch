@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/DoorBlock.java
 +++ b/net/minecraft/world/level/block/DoorBlock.java
-@@ -232,6 +_,7 @@
+@@ -232,15 +_,27 @@
              if (!org.bukkit.craftbukkit.event.CraftEventFactory.callBinaryRedstoneChange(level, pos, signal)) {
                  return;
              }
@@ -8,3 +8,23 @@
              // Paper end - Call BlockRedstoneEvent
              if (signal != state.getValue(OPEN)) {
                  this.playSound(null, level, pos, signal);
+                 level.gameEvent(null, signal ? GameEvent.BLOCK_OPEN : GameEvent.BLOCK_CLOSE, pos);
++                if (weft.lane.Lane.isCall() && level.getBlockState(pos) != state) { this.weft$power(level, pos, signal); return; } // Weft - lane - the same after this event
+             }
+ 
+             level.setBlock(pos, state.setValue(POWERED, signal).setValue(OPEN, signal), Block.UPDATE_CLIENTS);
+         }
+     }
++
++    // Weft start - lane
++    /** Somebody else has changed the door while the area waited: the signal goes to what stands there now, and if that is no such door any more, nothing is written. */
++    private void weft$power(final Level level, final BlockPos pos, final boolean signal) {
++        final BlockState now = level.getBlockState(pos);
++        if (now.is(this)) {
++            level.setBlock(pos, now.setValue(POWERED, signal).setValue(OPEN, signal), Block.UPDATE_CLIENTS);
++        }
++    }
++    // Weft end - lane
+ 
+     @Override
+     protected boolean canSurvive(final BlockState state, final LevelReader level, final BlockPos pos) {

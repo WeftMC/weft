@@ -66,9 +66,9 @@ public final class Steps {
         return Lane.isCall() && (org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length != 0 || isTold(from) || isTold(to));
     }
 
-    /** Whether listeners run in the middle of a change of this container, because a comparator is told of it. */
+    /** Whether listeners run in the middle of a change of this container, because a comparator is told of it, or because its block is written. */
     public static boolean isTold(final Container container) {
-        return isStep(org.bukkit.event.block.BlockPhysicsEvent.getHandlerList()) && tells(container);
+        return Lane.isCall() && tells(container);
     }
 
     private static boolean tells(final Container container) {
@@ -78,14 +78,22 @@ public final class Steps {
         if (container instanceof final CompoundContainer both) {
             return tells(both.container1) || tells(both.container2);
         }
-        if (!(container instanceof final net.minecraft.world.level.block.entity.BaseContainerBlockEntity of) || of.getLevel() == null) { // a composter, a jukebox, a bookshelf: the block itself becomes another one
-            return true;
+        if (!(container instanceof final net.minecraft.world.level.block.entity.BaseContainerBlockEntity of)) { // a composter, a jukebox, a bookshelf: the block itself becomes another one
+            return isAnyHeard(OF_A_CHANGE) || io.papermc.paper.event.block.CompostItemEvent.getHandlerList().getRegisteredListeners().length != 0;
         }
-        for (final net.minecraft.core.Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) { // as in Level.updateNeighbourForOutputSignal
-            final BlockPos beside = of.getBlockPos().relative(direction);
-            if (of.getLevel().hasChunkAt(beside)) {
-                final net.minecraft.world.level.block.state.BlockState state = of.getLevel().getBlockState(beside);
-                if (state.is(net.minecraft.world.level.block.Blocks.COMPARATOR) || state.isRedstoneConductor(of.getLevel(), beside) && of.getLevel().getBlockState(beside.relative(direction)).is(net.minecraft.world.level.block.Blocks.COMPARATOR)) {
+        if (org.bukkit.event.block.BlockPhysicsEvent.getHandlerList().getRegisteredListeners().length == 0 || of.getLevel() == null) {
+            return false;
+        }
+        return isAtComparator(of.getLevel(), of.getBlockPos());
+    }
+
+    /** The places that {@link Level#updateNeighbourForOutputSignal} looks at. */
+    static boolean isAtComparator(final Level level, final BlockPos pos) {
+        for (final net.minecraft.core.Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            final BlockPos beside = pos.relative(direction);
+            if (level.hasChunkAt(beside)) {
+                final BlockState state = level.getBlockState(beside);
+                if (state.is(net.minecraft.world.level.block.Blocks.COMPARATOR) || state.isRedstoneConductor(level, beside) && level.getBlockState(beside.relative(direction)).is(net.minecraft.world.level.block.Blocks.COMPARATOR)) {
                     return true;
                 }
             }
@@ -372,6 +380,23 @@ public final class Steps {
         return isBreak() || Lane.isCall() && isAnyHeard(OF_A_DISPENSER);
     }
 
+    /** What is called while a block is written: for those beside it, and for whoever hears of it. */
+    private static final HandlerList[] OF_A_CHANGE = {
+        org.bukkit.event.block.BlockPhysicsEvent.getHandlerList(), org.bukkit.event.world.GenericGameEvent.getHandlerList(), org.bukkit.event.block.BlockReceiveGameEvent.getHandlerList()
+    };
+
+    /**
+     * Whether the main thread has to do a step as a whole that writes a block before it writes what belongs to it, because somebody listens to that: a silverfish is in the stone before it has left the world, and if it
+     * died in between it would be there twice. In front of the lambda.
+     */
+    public static boolean isChange() {
+        return Lane.isCall() && isAnyHeard(OF_A_CHANGE);
+    }
+
+    public static boolean isChange(final HandlerList event) {
+        return isStep(event) || isChange();
+    }
+
     /**
      * A mob lets fall what it holds. The item comes into the world first, with its events, and leaves the hand afterwards. If a listener for somebody else has killed the mob or taken the item while the thread waited, nothing
      * is left to do: it has fallen already.
@@ -405,7 +430,7 @@ public final class Steps {
 
     /**
      * Whom an event is about that is put down now, if it is a thing or a mob in the world: if a listener for somebody else removes it before its turn comes, nothing happens to it any more. A chest cart
-     * would break twice otherwise. Not for players: what they have done counts also if they leave. And not if it is about somebody who gets off: cancelled that means that he stays.
+     * would break twice otherwise. Not for players, unless they regain health: what they have done counts also if they leave. And not if it is about somebody who gets off: cancelled that means that he stays.
      */
     @Nullable
     static Entity subject(final Event event) {
@@ -414,7 +439,8 @@ public final class Steps {
         }
         final org.bukkit.entity.Entity about = event instanceof final EntityEvent of ? of.getEntity() : event instanceof final VehicleEvent of ? of.getVehicle() : event instanceof final HangingEvent of ? of.getEntity() : null;
         final Entity entity = about instanceof final CraftEntity made ? made.getHandle() : null;
-        return entity == null || entity instanceof Player || !entity.valid || entity.isRemoved() ? null : entity;
+        // who has died in between gets no health any more: he would be alive behind his death, and could not come back
+        return entity == null || entity instanceof Player && !(event instanceof org.bukkit.event.entity.EntityRegainHealthEvent) || !entity.valid || entity.isRemoved() ? null : entity;
     }
 
     /** Whether no listener has cancelled this event, but the place that it is about has changed while the area waited. For those who have to look at it once more, because nobody else will: a piston that does not move stands still. */
@@ -427,7 +453,7 @@ public final class Steps {
         return true;
     }
 
-    /** A place that an event is about, and what the area thread has seen there; what a piston moves, a tree or a sponge writes beside it. */
+    /** A place that an event is about, and what the area thread has seen there; what a piston moves, a tree, a sponge or a portal writes beside it. */
     record Ground(Level level, BlockPos pos, BlockState state, List<Ground> moved) {
 
         /** Main thread, when the turn of the event has come: whether somebody else has changed it while the area waited. */
@@ -467,13 +493,15 @@ public final class Steps {
             about = event instanceof org.bukkit.event.block.BlockGrowEvent || event instanceof org.bukkit.event.block.BlockFadeEvent || event instanceof org.bukkit.event.block.BlockRedstoneEvent
                 || event instanceof org.bukkit.event.block.BlockIgniteEvent || event instanceof org.bukkit.event.block.BlockBurnEvent || event instanceof org.bukkit.event.block.BlockPistonEvent
                 || event instanceof org.bukkit.event.block.MoistureChangeEvent || event instanceof org.bukkit.event.block.FluidLevelChangeEvent || event instanceof org.bukkit.event.block.CauldronLevelChangeEvent || event instanceof org.bukkit.event.block.SpongeAbsorbEvent
-                || event instanceof io.papermc.paper.event.block.VaultChangeStateEvent ? of.getBlock() : null;
+                || event instanceof org.bukkit.event.block.BlockFertilizeEvent || event instanceof org.bukkit.event.block.LeavesDecayEvent || event instanceof io.papermc.paper.event.block.VaultChangeStateEvent ? of.getBlock() : null;
             if (event instanceof final org.bukkit.event.block.BlockPistonExtendEvent piston) {
                 moved = piston.getBlocks();
             } else if (event instanceof final org.bukkit.event.block.BlockPistonRetractEvent piston) {
                 moved = piston.getBlocks();
             } else if (event instanceof final org.bukkit.event.block.SpongeAbsorbEvent sponge) {
                 written = sponge.getBlocks();
+            } else if (event instanceof final org.bukkit.event.block.BlockFertilizeEvent fertilized) {
+                written = fertilized.getBlocks();
             } else if (event instanceof final org.bukkit.event.block.BlockSpreadEvent spread) {
                 moved = List.of(spread.getSource()); // nothing grows from what has gone
             }
@@ -487,6 +515,9 @@ public final class Steps {
             about = of.getBlock();
         } else if (event instanceof final org.bukkit.event.world.StructureGrowEvent of) {
             about = of.getLocation().getBlock();
+            written = of.getBlocks();
+        } else if (event instanceof final org.bukkit.event.world.PortalCreateEvent of && !of.getBlocks().isEmpty()) {
+            about = of.getBlocks().get(0).getBlock();
             written = of.getBlocks();
         } else {
             about = null;
@@ -509,7 +540,7 @@ public final class Steps {
                 }
             }
         }
-        for (int i = 0; i < written.size(); ++i) { // the leaves of a tree, the water around a sponge: a chest that somebody else has put there meanwhile would be lost
+        for (int i = 0; i < written.size(); ++i) { // the leaves of a tree, the water around a sponge, a portal: a chest that somebody else has put there meanwhile would be lost
             final BlockPos pos = ((org.bukkit.craftbukkit.block.CraftBlockState)written.get(i)).getPosition();
             also.add(new Ground(level, pos, level.getBlockState(pos), List.of()));
         }
@@ -530,6 +561,8 @@ public final class Steps {
             case final BlockEntity block -> block.isRemoved();
             case final Entity entity -> entity.isRemoved();
             case final CompoundContainer both -> isGone(both.container1) || isGone(both.container2);
+            case final net.minecraft.world.level.block.ComposterBlock.InputContainer composter -> composter.weft$isGone();
+            case final net.minecraft.world.level.block.ComposterBlock.OutputContainer composter -> composter.weft$isGone(); // somebody else has taken the bone meal
             default -> false;
         };
     }

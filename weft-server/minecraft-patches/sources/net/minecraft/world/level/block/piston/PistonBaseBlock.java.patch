@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
-@@ -175,6 +_,7 @@
+@@ -175,14 +_,17 @@
                  return false;
              }
  
@@ -8,6 +8,24 @@
              level.setBlock(pos, extendedState, Block.UPDATE_ALL | Block.UPDATE_MOVE_BY_PISTON);
              level.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.5F, random.nextFloat() * 0.25F + 0.6F);
              level.gameEvent(GameEvent.BLOCK_ACTIVATE, pos, GameEvent.Context.of(extendedState));
+         } else if (b0 == TRIGGER_CONTRACT || b0 == TRIGGER_DROP) {
+             if (level.getBlockEntity(pos.relative(direction)) instanceof PistonMovingBlockEntity pistonMovingBlockEntity) {
+                 pistonMovingBlockEntity.finalTick();
++                if (weft.lane.Lane.isCall() && level.getBlockState(pos) != state) return false; // Weft - lane - neighbours were told, and somebody else has taken the piston meanwhile: it would be written back
+             }
+ 
++            final BlockState weft$head = level.getBlockState(pos.relative(direction)); // Weft - lane
+             BlockState movingPistonState = Blocks.MOVING_PISTON
+                 .defaultBlockState()
+                 .setValue(MovingPistonBlock.FACING, direction)
+@@ -228,6 +_,7 @@
+                             }
+                         }
+                         // Paper end - Fix sticky pistons and BlockPistonRetractEvent
++                        if (weft.lane.Lane.isCall() && level.getBlockState(pos.relative(direction)) != weft$head) ((ServerLevel) level).getChunkSource().blockChanged(pos.relative(direction)); else // Weft - lane - somebody else has put something in the place of the head while the area waited: it stays
+                         level.removeBlock(pos.relative(direction), false);
+                     } else {
+                         this.moveBlocks(level, pos, direction, false);
 @@ -299,8 +_,42 @@
          return !state.hasBlockEntity();
      }

@@ -16,6 +16,15 @@
          willRaiseLevel = event.willRaiseLevel();
  
          if (!willRaiseLevel) {
+@@ -462,6 +_,8 @@
+             this.pos = pos;
+         }
+ 
++        public boolean weft$isGone() { return this.level.getBlockState(this.pos) != this.state; } // Weft - lane - it writes what it has seen
++
+         @Override
+         public int getMaxStackSize() {
+             return 1;
 @@ -490,6 +_,7 @@
                  BlockState newState = ComposterBlock.addItem(null, this.state, this.level, this.pos, contents);
                  // Paper start - Add CompostItemEvent and EntityCompostItemEvent
@@ -24,3 +33,12 @@
                      return;
                  }
                  // Paper end - Add CompostItemEvent and EntityCompostItemEvent
+@@ -512,6 +_,8 @@
+             this.level = level;
+             this.pos = pos;
+         }
++
++        public boolean weft$isGone() { return this.level.getBlockState(this.pos) != this.state; } // Weft - lane - it writes what it has seen
+ 
+         @Override
+         public int getMaxStackSize() {

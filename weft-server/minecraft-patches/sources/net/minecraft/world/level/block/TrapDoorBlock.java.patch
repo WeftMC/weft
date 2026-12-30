@@ -8,3 +8,19 @@
                  // Paper end - Call BlockRedstoneEvent
                  // Paper start - break redstone on trapdoors early
                  boolean open = state.getValue(TrapDoorBlock.OPEN) != signal;
+@@ -155,7 +_,15 @@
+                 if (open) {
+                     // Paper end - break redstone on trapdoors early
+                     state = state.setValue(OPEN, signal);
++                    final BlockState weft$before = level.getBlockState(pos); // Weft - lane
+                     this.playSound(null, level, pos, signal);
++                    // Weft start - lane - the same after the game event in it: the signal goes to what stands there now
++                    if (weft.lane.Lane.isCall() && level.getBlockState(pos) != weft$before) {
++                        state = level.getBlockState(pos);
++                        if (!state.is(this)) return;
++                        state = state.setValue(OPEN, signal);
++                    }
++                    // Weft end - lane
+                 }
+ 
+                 level.setBlock(pos, state.setValue(POWERED, signal), Block.UPDATE_CLIENTS);

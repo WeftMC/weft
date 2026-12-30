@@ -53,7 +53,7 @@
  
          @Override
          public void tick() {
-+            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.enderman.isAlive()) this.weft$tick(); }); return; } // Weft - lane - nobody else may kill it between the block and its hands
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList()) || weft.lane.Steps.isChange()) { weft.lane.Lane.call(() -> { if (this.enderman.isAlive()) this.weft$tick(); }); return; } // Weft - lane - nobody else may kill it between the block and its hands
 +            this.weft$tick(); // Weft - lane
 +        }
 +
@@ -105,7 +105,7 @@
  
          @Override
          public void tick() {
-+            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList(), org.bukkit.event.block.BlockPhysicsEvent.getHandlerList())) { weft.lane.Lane.call(() -> { if (this.enderman.isAlive()) this.weft$tick(); }); return; } // Weft - lane - nobody else may kill it between the block and its hands
++            if (weft.lane.Steps.isBreak(org.bukkit.event.entity.EntityChangeBlockEvent.getHandlerList()) || weft.lane.Steps.isChange()) { weft.lane.Lane.call(() -> { if (this.enderman.isAlive()) this.weft$tick(); }); return; } // Weft - lane - nobody else may kill it between the block and its hands
 +            this.weft$tick(); // Weft - lane
 +        }
 +

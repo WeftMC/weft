@@ -4,7 +4,7 @@
                  return;
              }
              // CraftBukkit end
-+            if (weft.lane.Steps.isBreak()) { weft.lane.Steps.atBlock(level, pos, this, () -> { dropResources(state, level, pos); return level.removeBlock(pos, false); }); return; } // Weft - lane - nobody else may break it once more between its item and its end
++            if (weft.lane.Steps.isBreak()) { final BlockState weft$now = level.getBlockState(pos); weft.lane.Lane.call(() -> { if (level.getBlockState(pos) == weft$now) { dropResources(state, level, pos); level.removeBlock(pos, false); } }); return; } // Weft - lane - nobody else may break it once more between its item and its end, and leaves that somebody has put there meanwhile stay
              dropResources(state, level, pos);
              level.removeBlock(pos, false);
          }
