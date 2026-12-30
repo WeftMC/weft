@@ -1,6 +1,6 @@
 # Status
 
-This is Weft for Minecraft 26.4.1, made from Paper 26.4.1 build 93. **Paper itself calls its builds for 26.4.1 beta**, and so is this one. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/jayden0903/weft/releases) are built from these branches. What was tested with a release is in its notes.
+This is Weft for Minecraft 26.4.1, made from Paper 26.4.1 build 93. **Paper itself calls its builds for 26.4.1 beta**, and so is this one. Each version of Minecraft has a branch of its own, and the [releases](https://github.com/WeftMC/weft/releases) are built from these branches. What was tested with a release is in its notes.
 
 The first release for 26.4.1 is `26.4.1-build.1`.
 
